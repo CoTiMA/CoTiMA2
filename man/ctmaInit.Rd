@@ -195,7 +195,8 @@ workflow. It explicitly returns
 ML default and providing standard errors and intervals. Fast development
 diagnostics can skip this post-fit work with
 \code{backendArgs = list(optimcontrol = list(estonly = TRUE))}. Stan has
-no separate \code{uncertainty} entry in its backend-default list.}
+no separate \code{uncertainty} entry in its backend-default list.
+Supplying \code{chains} alone does not select NUTS in recent ctsem versions. Use \code{sampleControl=list(sampler="nuts", chains=4L)} when NUTS is intended. SMC chooses its own number of chains.}
 
 \item{stationary}{Logical, default FALSE. Start the latent within-person
 process in its stationary distribution. This forwards ctsem's stationary

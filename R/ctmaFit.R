@@ -160,6 +160,7 @@
 #'   separate \code{uncertainty} entry here: Bayesian uncertainty is based on
 #'   posterior draws, and optimized fits use ctsem's Stan fitting machinery.
 #'
+#'   Supplying \code{chains} alone does not select NUTS in recent ctsem versions. Use \code{sampleControl=list(sampler="nuts", chains=4L)} when NUTS is intended. SMC chooses its own number of chains.
 #' @importFrom  parallel detectCores
 #' @importFrom  ctsem ctWideToLong ctDeintervalise ctModel ctFit ctCollapse
 #' @importFrom  OpenMx vech2full expm

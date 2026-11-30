@@ -115,3 +115,69 @@ test_that("pooled wrappers and primary rosters preserve Laplace status", {
   expect_true(d[[1]]$laplace_accuracy$applicable)
   expect_false(d[[2]]$laplace_accuracy$applicable)
 })
+
+test_that("reported convergence cannot hide divergences, tail ESS or tree depth", {
+  x<-list(sample=list(sampler="nuts",converged=TRUE,chains=4L,draws=999L,
+    chain_draws=c(100L,120L,130L,140L),divergent=2L,divergent_bound=1L,
+    saturated=3L,max_depth=10L,rhat=c(a=1.001),ess=c(a=600),
+    ess_tail=c(a=5),ess_target=400,target_accept=c(.95,.99)))
+  p<-ctmaFitDiagnostics(x,print=FALSE)$posterior
+  expect_true(p$reported_converged)
+  expect_equal(p$transitions,490)
+  expect_equal(p$divergence_share,2/490)
+  expect_equal(p$divergences_other,1)
+  expect_equal(p$tree_depth_hits,3)
+  expect_equal(p$ess_raw_tail,5)
+  expect_true(p$ess_below_target)
+  output<-paste(capture.output(ctmaFitDiagnostics(x)),collapse="\n")
+  expect_match(output,"maximum-tree-depth hits: 3",fixed=TRUE)
+  expect_match(output,"not an overall sampling-quality verdict",fixed=TRUE)
+  notes<-.ctmaTablesConvergenceNotes(x,list(),"Bayesian")
+  expect_match(paste(notes,collapse=" "),"divergent transitions",fixed=TRUE)
+  expect_match(paste(notes,collapse=" "),"below the recorded target",fixed=TRUE)
+})
+
+test_that("missing or malformed sampler metadata remains unknown", {
+  p<-ctmaFitDiagnostics(list(sample=list(sampler="nuts",rhat_target=1.01,
+    ess_target=400,ess_tail=30,divergent=-1,chains=4)),print=FALSE)$posterior
+  expect_true(is.na(p$rhat_raw))
+  expect_true(is.na(p$ess_raw))
+  expect_true(is.na(p$transitions))
+  expect_true(is.na(p$divergences))
+  expect_true(is.na(p$tree_depth_hits))
+  expect_true(is.na(p$divergence_share))
+  expect_equal(p$ess_raw_tail,30)
+  p<-ctmaFitDiagnostics(list(sample=list(sampler="nuts",chain_draws=c(2,NA),
+    chains=4,draws=100)),print=FALSE)$posterior
+  expect_true(is.na(p$transitions))
+})
+
+test_that("SMC and transformed bulk/tail summaries retain their definitions", {
+  x<-list(sample=list(sampler="smc",converged=TRUE,stage_beta=c(.2,.8),
+    rhat=NA_real_,ess=800,ess_target=400),
+    summary=list(popmeans=data.frame(ess_bulk=700,ess_tail=20,Rhat=NA_real_)))
+  p<-ctmaFitDiagnostics(x,print=FALSE)$posterior
+  expect_false(p$rhat_applicable)
+  expect_false(p$smc_posterior_reached)
+  expect_true(p$ess_below_target)
+  expect_equal(p$ess_transformed_tail,20)
+  expect_equal(p$ess_transformed_bulk,700)
+  notes<-.ctmaSamplingWarnings(p)
+  expect_false(any(grepl("R-hat exceeds",notes,fixed=TRUE)))
+  expect_match(paste(notes,collapse=" "),"did not reach the posterior",fixed=TRUE)
+})
+
+test_that("bundled sampler counts use labelled retained arrays only", {
+  draws<-array(0,c(10,2,3),dimnames=list(iteration=1:10,parameter=c('a','b'),chain=1:3))
+  x<-list(estimation="Bayes",bayes=list(draws=draws,divergences=1,
+    maximum_tree_depth_hits=2,controls=list(max_depth=9,target_accept=.9),
+    summary=data.frame(variable=c('a','b'),rhat=c(1.001,1.002),ess_bulk=c(18,20),ess_tail=c(5,6))))
+  p<-ctmaFitDiagnostics(x,print=FALSE)$posterior
+  expect_equal(p$transitions,30)
+  expect_equal(p$divergence_share,1/30)
+  expect_equal(p$tree_depth_hits,2)
+  expect_equal(p$ess_raw_tail,5)
+  expect_true(is.na(p$ess_below_target))
+  dimnames(x$bayes$draws)<-NULL
+  expect_true(is.na(ctmaFitDiagnostics(x,print=FALSE)$posterior$transitions))
+})

@@ -254,7 +254,8 @@ fits. Fast development diagnostics can skip post-fit uncertainty with
 \code{backendArgs = list(optimcontrol = list(estonly = TRUE))}. By
 contrast, Stan does not use a
 separate \code{uncertainty} entry here: Bayesian uncertainty is based on
-posterior draws, and optimized fits use ctsem's Stan fitting machinery.}
+posterior draws, and optimized fits use ctsem's Stan fitting machinery.
+Supplying \code{chains} alone does not select NUTS in recent ctsem versions. Use \code{sampleControl=list(sampler="nuts", chains=4L)} when NUTS is intended. SMC chooses its own number of chains.}
 
 \item{stationary}{Logical, default FALSE. Start the latent within-person
 process in its stationary distribution. This forwards ctsem's stationary

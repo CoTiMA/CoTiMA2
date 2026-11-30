@@ -167,6 +167,8 @@
   notes <- character()
   for (target in targets) {
     notes <- c(notes, .ctmaLaplaceAccuracyNote(.ctmaStoredLaplaceAccuracy(target)))
+    if(is.list(target$sample)||identical(tolower(target$estimation),"bayes"))
+      notes<-c(notes,.ctmaSamplingWarnings(.ctmaFitChecks(target)$posterior))
     sampling <- is.list(target$sample) || identical(method,"Bayesian")
     optim <- if (is.list(target$optim)) target$optim else target$optimization
     if (sampling) {

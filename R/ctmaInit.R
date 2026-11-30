@@ -111,6 +111,7 @@
 #'   no separate \code{uncertainty} entry in its backend-default list.
 
 #'
+#'   Supplying \code{chains} alone does not select NUTS in recent ctsem versions. Use \code{sampleControl=list(sampler="nuts", chains=4L)} when NUTS is intended. SMC chooses its own number of chains.
 #' @importFrom crayon red blue
 #' @importFrom parallel detectCores
 #' @importFrom ctsem ctDeintervalise ctLongToWide ctIntervalise ctWideToLong ctModel ctFit ctExtract ctCollapse

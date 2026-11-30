@@ -1,3 +1,12 @@
+# CoTiMA2 0.15.2
+
+- Report retained divergence shares, maximum-tree-depth events and source-defined
+  bulk/tail ESS separately from engine-reported sampling convergence. Missing
+  diagnostic fields remain unknown; only recorded ESS targets are used.
+- Add independent sampling-quality warnings to ctmaTables notes.
+- Clarify explicit NUTS selection in fitting help and the User Guide; retain
+  automatic sampler selection for calls that intentionally leave it unspecified.
+
 # CoTiMA2 0.15.1
 
 - Recover optimized ML/MAP values directly from the saved parameter vector when

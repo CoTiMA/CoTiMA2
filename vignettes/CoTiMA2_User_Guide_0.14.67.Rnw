@@ -64,7 +64,7 @@
 
 \vspace{0.5cm}{\large A package for R to perform\\Continuous Time Meta-Analysis\par}
 
-\vspace{1.0cm}{Version 0.15.1\par}
+\vspace{1.0cm}{Version 0.15.2\par}
 
 \vspace{1.0cm}{Christian Dormann\par}
 
@@ -972,6 +972,7 @@ Figure 28 shows how Bayesian estimates using the NUTS sampler could be obtained.
 
 activeDirectory <- "../../" # SET A VALID PATH
 CoTiMAInitFit_6_NUTS <- ctmaInit(primaryStudies = CoTiMAstudyList_6,
+    backend = "stan",
     n.latent = 2,
     activeDirectory = activeDirectory,
     saveSingleStudyModelFit =
@@ -990,7 +991,10 @@ saveRDS(CoTiMAInitFit_6_NUTS, paste0(activeDirectory, "CoTiMAInitFit_6_NUTS.rds"
 Users of the experimental ctsem 4.x Julia backend may alternatively request
 native Bayesian NUTS or SAEM sampling. This route is selected with
 \code{backend="ctsemjulia"}, \code{optimize=FALSE}, and \code{priors=TRUE}.
-Sampler settings belong in \code{backendArgs\$sampleControl}. Common settings
+Sampler settings belong in \code{backendArgs\$sampleControl}. To request
+NUTS explicitly, set \code{sampler = "nuts"}; \code{chains = 4} alone does
+not choose NUTS in recent ctsem versions. Under automatic selection, SMC may
+be chosen and uses its own chain count. Common settings
 include \code{chains}, \code{warmup}, \code{draws}, \code{maxDraws},
 \code{processes}, and \code{seed}. NUTS-specific controls include
 \code{target\_accept}, \code{maxdepth}, \code{minESS}, and
@@ -3959,6 +3963,17 @@ not have the usual between-chain R-hat; this is reported as not applicable,
 with its available ESS retained. A clean report does not certify likelihood
 accuracy or statistical identification.
 
+Recent ctsem versions can report sampling convergence even when divergent
+transitions occurred. CoTiMA2 therefore shows four separate diagnostics:
+R-hat, effective sample size, divergences, and maximum-tree-depth events.
+The convergence flag is retained as the engine reported it. Divergence shares
+use recorded retained chain lengths, including unequal chain lengths. Bulk
+and tail ESS keep their source definitions, and a recorded ESS target is
+reported separately. A low tail ESS can reveal imprecise interval endpoints
+even when the chains agree. Missing diagnostics remain unknown; SMC does
+not receive an artificial R-hat. The same cautions appear in relevant
+\code{ctmaTables()} notes. These reports never extend sampling automatically.
+
 CoTiMA2 explicitly retains \code{uncertainty = "hessian"} within
 \code{optimcontrol} for native optimized fits. Current ctsem 4 defaults to \code{"checked"}; users may
 request that explicitly. This compatibility repair does not change the chosen
@@ -5025,7 +5040,10 @@ See the fit's identification diagnostics for the affected parameters.
 \item[R-hat, ESS, divergences, or maximum tree depth]
 R-hat compares chains. Bulk and tail effective sample sizes summarize
 precision for different parts of the posterior. Divergences and tree
-depth warnings call for a closer check of sampler behavior.
+depth warnings call for a closer check of sampler behavior. An engine's
+convergence flag addresses only part of this review. CoTiMA2 displays these
+diagnostics separately. Low tail ESS means that interval endpoints may still
+be imprecise even when chains agree. Missing diagnostic fields remain unknown.
 \end{description}
 
 \subsection{Study-level drift pooling}

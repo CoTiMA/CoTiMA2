@@ -89,6 +89,11 @@
 #' Source-reported checked and Laplace log likelihoods, log-likelihood SE,
 #' and optimizer predicted gain, resolution and convergence floor are displayed
 #' separately when stored. Missing likelihood methods remain unknown.
+#' Sampling diagnostics report R-hat, source-defined ESS (including tail ESS
+#' where recorded), divergences and maximum-tree-depth events independently of
+#' the engine's convergence flag. Divergence shares use recorded retained chain
+#' lengths only. ESS is compared only with a recorded target; missing fields
+#' remain unknown. These diagnostics do not rerun or extend sampling.
 #' @return Invisibly, a diagnostic list, or study-indexed lists for ctmaInit fits.
 #' @export
 ctmaFitDiagnostics <- function(object, print = TRUE) {
@@ -121,7 +126,7 @@ ctmaFitDiagnostics <- function(object, print = TRUE) {
     if (!is.list(summary)) next
     for (section in names(summary)) {
       tab <- summary[[section]]
-      if (is.data.frame(tab) && any(c("Rhat", "n_eff") %in% names(tab))) {
+      if (is.data.frame(tab) && any(c("Rhat", "n_eff", "ess_bulk", "ess_tail") %in% names(tab))) {
         frames[[paste(slot, section, sep = "$")]] <- tab
       }
     }
@@ -137,7 +142,8 @@ ctmaFitDiagnostics <- function(object, print = TRUE) {
     }
     out
   }
-  list(rhat = values("Rhat"), ess = values("n_eff"))
+  list(rhat = values("Rhat"), ess = values("n_eff"),
+    ess_bulk=values("ess_bulk"),ess_tail=values("ess_tail"))
 }
 
 .ctmaFitChecks <- function(object) {
@@ -156,16 +162,25 @@ ctmaFitDiagnostics <- function(object, print = TRUE) {
       is.data.frame(object$bayes$summary)) {
     tab <- object$bayes$summary
     labels <- if (is.character(tab$variable)) tab$variable else rownames(tab)
+    draws<-object$bayes$draws
+    labelled<-length(dim(draws))==3L && identical(names(dimnames(draws)),
+      c("iteration","parameter","chain"))
     sample <- list(sampler = "nuts", divergent = object$bayes$divergences,
+      saturated=object$bayes$maximum_tree_depth_hits,
+      max_depth=object$bayes$controls$max_depth,
+      target_accept=object$bayes$controls$target_accept,
+      chains=if(labelled) dim(draws)[3L],draws=if(labelled) dim(draws)[1L],
       rhat = if (is.numeric(tab$rhat)) stats::setNames(tab$rhat, labels),
-      ess = if (is.numeric(tab$ess_bulk)) stats::setNames(tab$ess_bulk, labels))
+      ess = if (is.numeric(tab$ess_bulk)) stats::setNames(tab$ess_bulk, labels),
+      ess_bulk=if(is.numeric(tab$ess_bulk)) stats::setNames(tab$ess_bulk,labels),
+      ess_tail=if(is.numeric(tab$ess_tail)) stats::setNames(tab$ess_tail,labels))
     # There is no stored global convergence verdict: leave it unknown.
   }
   sampling <- !is.null(object$sample) || identical(tolower(object$estimation), "bayes")
   sampler <- first(sample$sampler, "unknown")
   rhat_applicable <- !identical(tolower(sampler), "smc")
   stored <- .ctmaStoredPosteriorDiagnostics(object)
-  raw_rhat <- if (is.numeric(sample$rhat)) sample$rhat else numeric()
+  raw_rhat <- if (is.numeric(sample[["rhat",exact=TRUE]])) sample[["rhat",exact=TRUE]] else numeric()
   all_rhat <- c(raw_rhat, stored$rhat)
   finite_max <- function(x) if (any(is.finite(x))) max(x[is.finite(x)]) else NA_real_
   finite_min <- function(x) if (is.numeric(x) && any(is.finite(x))) min(x[is.finite(x)]) else NA_real_
@@ -205,19 +220,19 @@ ctmaFitDiagnostics <- function(object, print = TRUE) {
     saturated = saturated, saturated_parameters = optim$saturated_parameters,
     nonfinite_estimates = if (is.numeric(raw)) any(!is.finite(raw)) else NA,
     scale = scale,
-    posterior = list(sampler = sampler,
+    posterior = c(list(sampler = sampler,
       reported_converged = flag(sample$converged),
-      divergences = first(sample$divergent, NA_integer_),
       rhat_applicable = rhat_applicable,
       nonfinite_rhat = rhat_applicable && length(all_rhat) > 0L && any(!is.finite(all_rhat)),
       rhat_raw = if (rhat_applicable) finite_max(raw_rhat) else NA_real_,
       rhat_transformed = if (rhat_applicable) finite_max(stored$rhat) else NA_real_,
       rhat = if (rhat_applicable) finite_max(all_rhat) else NA_real_,
       worst_rhat_parameter = if (length(worst) && length(names(all_rhat))) names(all_rhat)[worst] else NA_character_,
-      ess_raw = finite_min(sample$ess),
+      ess_raw = finite_min(sample[["ess",exact=TRUE]]),
       ess_transformed = finite_min(stored$ess),
       ess_transformed_definition = "source-reported n_eff",
-      rhat_target = first(sample$rhat_target, 1.01)))
+      rhat_target = first(sample$rhat_target, 1.01)),
+      .ctmaSamplingRecord(sample,stored)))
 }
 
 .ctmaPrintFitChecks <- function(x, label = NULL) {
@@ -279,6 +294,18 @@ ctmaFitDiagnostics <- function(object, print = TRUE) {
   if (x$sampling && isFALSE(x$posterior$rhat_applicable)) cat("    Minimum sample-reported ESS: ",
     format(signif(x$posterior$ess_raw, 4)), "; R-hat is intentionally undefined for SMC.\n", sep = "")
   if (x$sampling && x$posterior$nonfinite_rhat) cat("    Non-finite R-hat values are present.\n")
+  if(x$sampling) {
+    p<-x$posterior
+    cat("    Retained transitions: ",p$transitions,
+      "; divergence share: ",if(is.finite(p$divergence_share))
+        paste0(format(signif(100*p$divergence_share,3)),"%") else "unknown",
+      "; maximum-tree-depth hits: ",p$tree_depth_hits,"\n",sep="")
+    cat("    Minimum raw tail ESS: ",p$ess_raw_tail,
+      "; stored bulk/tail ESS: ",p$ess_transformed_bulk," / ",p$ess_transformed_tail,
+      "; recorded ESS target: ",p$ess_target,"\n",sep="")
+    for(note in .ctmaSamplingWarnings(p)) cat("    ",note,"\n",sep="")
+    cat("    Review R-hat, ESS, divergences and tree depth separately; the reported convergence flag is not an overall sampling-quality verdict.\n")
+  }
   cat("  Optimizer convergence does not establish identification, reliable SEs or likelihood accuracy.\n")
   invisible(x)
 }
