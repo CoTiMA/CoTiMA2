@@ -288,7 +288,9 @@ summary.ctmaCtsemJuliaFit <- function(object, ..., pointEstimate = NULL) {
   answer <- NextMethod("summary")
   if(is.null(pointEstimate)) pointEstimate <- object$argumentList$pointEstimate
   if(is.null(pointEstimate)) pointEstimate <- "auto"
-  answer <- .ctmaPointSummary(answer,object,pointEstimate)
+  interval <- list(...)$timeinterval
+  if(is.null(interval)) interval <- 1
+  answer <- .ctmaPointSummary(answer,object,pointEstimate,timeinterval=interval)
   attr(answer, "cotima_fit_checks") <- .ctmaFitChecks(object)
   class(answer) <- unique(c("summary.ctmaCtsemJuliaFit", class(answer)))
   answer

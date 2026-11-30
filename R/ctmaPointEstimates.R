@@ -84,7 +84,8 @@
   table
 }
 
-.ctmaPointSummary <- function(answer, fit, pointEstimate="auto", optimize=NULL, priors=NULL) {
+.ctmaPointSummary <- function(answer, fit, pointEstimate="auto", optimize=NULL, priors=NULL,
+    timeinterval=1) {
   if(!is.list(answer) || is.data.frame(answer)) return(answer)
   choice<-.ctmaPointChoice(pointEstimate)
   method<-.ctmaPointMethod(fit,optimize,priors)
@@ -97,11 +98,10 @@
     candidate <- .ctmaTablesNative(fit)
     if(!is.null(candidate)) native <- candidate
   }
-  if(!is.null(table_name)) {
-    result <- .ctmaEnsurePointMode(list(parmatrices=answer[[table_name]]),native,
-      method %in% c("ML","MAP","optimized") && choice!="mean")
-    answer[[table_name]] <- result$parmatrices
-  }
+  answer <- .ctmaEnsurePointMode(answer,native,
+      method %in% c("ML","MAP","optimized") && choice!="mean",
+      tableName=if(is.null(table_name)) "parmatrices" else table_name,
+      timeinterval=timeinterval)
   tables<-which(vapply(answer,function(x) (is.data.frame(x)||is.matrix(x)) &&
     any(tolower(colnames(x))=="mean"),logical(1)))
   available<-any(vapply(answer[tables],function(x) any(tolower(colnames(x))=="mode"),logical(1)))
@@ -135,22 +135,28 @@
     "Bayesian point estimates continue to use posterior means by default.")
 }
 
-.ctmaEnsurePointMode <- function(answer, fit, optimize=TRUE) {
+.ctmaEnsurePointMode <- function(answer, fit, optimize=TRUE, tableName="parmatrices",
+    timeinterval=1) {
   if(inherits(fit,"ctmaJuliaFit") && !is.null(fit$ctsem_fit)) {
     bridge<-fit$ctsem_fit
     bridge$stanfit$rawest<-fit$coefficients$raw
     fit<-bridge
   }
-  table<-answer$parmatrices
-  if (!isTRUE(optimize)||!is.data.frame(table)||"mode"%in%names(table)||!is.null(fit$sample)) return(answer)
-  point<-tryCatch({
+  if (!isTRUE(optimize)||!is.null(fit$sample)) return(answer)
+  needs <- vapply(answer,function(t) (is.data.frame(t)||is.matrix(t)) &&
+    any(tolower(colnames(t))=="mean") && !any(tolower(colnames(t))=="mode"),logical(1))
+  if(!any(needs)) return(answer)
+  points<-tryCatch({
     if(inherits(fit,"ctJuliaFit")) {
       f<-getFromNamespace(".ctBackendSummary","ctsem")
-      result<-f(fit,digits=12,residualcov=FALSE)
-      d<-result$parmatrices
-      if(!"mode"%in%names(d) && is.null(fit$estimate$rawposterior))
-        d$mode<-d[[.ctmaStatColumn(d,"mean")]]
-      d
+      # ctsem's newer summaries have medians, not a mode column. Evaluate
+      # only the saved optimum through the native transforms. In particular,
+      # a derived covariance's median need not be its value at that optimum.
+      # This reporting copy neither changes the original draws nor optimizes.
+      pointfit<-fit
+      pointfit$estimate$rawposterior<-NULL
+      result<-f(pointfit,digits=12,residualcov=FALSE,timeinterval=timeinterval)
+      result
     } else if(inherits(fit,"ctStanFit") && !is.null(fit$stanfit$rawest) &&
         !is.null(fit$stanmodel) && !is.null(fit$standata)) {
       raw<-matrix(as.numeric(fit$stanfit$rawest),nrow=1L)
@@ -160,18 +166,32 @@
       clone<-fit
       clone$stanfit$rawposterior<-raw
       clone$stanfit$transformedpars<-draws
-      matrices<-ctsem::ctSummaryMatrices(clone,calcfunc=mean,calcfuncargs=list())
-      d<-ctsem::ctModelUnlist(matrices,matnames=names(matrices))
-      d$mode<-d$value
-      d
+      matrices<-ctsem::ctSummaryMatrices(clone,calcfunc=mean,calcfuncargs=list(),
+        timeinterval=timeinterval)
+      unlist_matrices<-getFromNamespace("ctModelUnlist","ctsem")
+      d<-unlist_matrices(matrices,matnames=names(matrices))
+      d$Mean<-d$value
+      list(parmatrices=d)
     } else NULL
   },error=function(e) NULL)
-  if(is.data.frame(point)&&"mode"%in%names(point)&&
-      all(c("matrix","row","col")%in%names(table))&&
-      all(c("matrix","row","col")%in%names(point))) {
-    key<-function(x)paste(x$matrix,x$row,x$col,sep="/")
-    index<-match(key(table),key(point))
-    if(!anyNA(index)) answer$parmatrices$mode<-point$mode[index]
+  for(name in names(answer)[needs]) {
+    point<-points[[if(name==tableName) "parmatrices" else name]]
+    target<-answer[[name]]
+    if(!is.data.frame(point)&&!is.matrix(point)) next
+    if(!any(tolower(colnames(point))=="mean")) next
+    if(all(c("matrix","row","col")%in%colnames(target)) &&
+        all(c("matrix","row","col")%in%colnames(point))) {
+      key<-function(x)paste(x[,"matrix"],x[,"row"],x[,"col"],sep="/")
+      index<-match(key(target),key(point))
+    } else {
+      if(is.null(rownames(target))||is.null(rownames(point))||
+          anyDuplicated(rownames(point))) next
+      index<-match(rownames(target),rownames(point))
+    }
+    if(anyNA(index)) next
+    values<-point[index,.ctmaStatColumn(point,"mean")]
+    if(is.data.frame(target)) target$mode<-values else target<-cbind(target,mode=values)
+    answer[[name]]<-target
   }
   answer
 }

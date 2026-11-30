@@ -64,11 +64,11 @@
 
 \vspace{0.5cm}{\large A package for R to perform\\Continuous Time Meta-Analysis\par}
 
-\vspace{1.0cm}{Version 0.15.0\par}
+\vspace{1.0cm}{Version 0.15.1\par}
 
 \vspace{1.0cm}{Christian Dormann\par}
 
-{November 27, 2026\par}
+{November 30, 2026\par}
 
 \vfill{Chair of Business Education \& Management, Johannes Gutenberg University\par}
 
@@ -5132,6 +5132,15 @@ and \code{sd}. With priors in an optimized fit it is the MAP estimate.
 For a derived quantity, the engine evaluates the quantity at the optimized
 parameter vector. This is generally different from the marginal mode of
 that quantity's distribution after a nonlinear transformation.
+
+Recent experimental ctsem versions use the \code{50\%} column as their
+point summary and no longer provide a separate \code{mode} column.
+CoTiMA2 retains the reporting policy above: it evaluates the saved optimized
+parameter vector through the native model transformations, including derived
+covariances and random-effect standard deviations. It does not relabel medians
+as modes and does not refit the model. The native optimized matrices can also
+be inspected with \code{ctSummaryMatrices(fit)\$estimate}. Original draw means,
+SDs and intervals are retained, including unavailable uncertainty entries.
 
 \code{Mean}, \code{sd}, and the quantile columns continue to summarize the
 stored uncertainty draws after transformation. Under ML these draws may

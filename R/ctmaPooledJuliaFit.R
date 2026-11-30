@@ -82,11 +82,12 @@ summary.CoTiMAPooledJuliaFit <- function(object, ..., pointEstimate = NULL) {
   answer <- summary(native, ...)
   reporting <- native
   reporting$argumentList <- object$argumentList
-  answer <- .ctmaPointSummary(answer,reporting,pointEstimate)
   args <- list(...)
   interval <- if (inherits(native, "ctJuliaFit")) {
     if (is.null(args$timeinterval)) 1 else args$timeinterval
   } else NULL
+  answer <- .ctmaPointSummary(answer,reporting,pointEstimate,
+    timeinterval=if(is.null(interval)) 1 else interval)
   .ctmaAddSummaryTimeScales(answer, object, "native", interval)
 }
 

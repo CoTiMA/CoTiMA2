@@ -64,3 +64,57 @@ test_that("moderator profiles evaluate ML points and retain draw intervals", {
   expect_equal(b$data$estimate[1],-mean(c(.5,.7,1)))
   expect_equal(a$data$lower,b$data$lower)
 })
+
+test_that("new ctsem summaries evaluate the optimum without relabelling medians", {
+  x<-point_table();x$mode<-NULL
+  x$matrix<-"DIFFUSIONcov"
+  f<-structure(list(estimate=list(raw=c(.2,.3),rawposterior=matrix(1:6,3,2)),
+    argumentList=list(optimize=TRUE,priors=FALSE)),class="ctJuliaFit")
+  before<-f
+  calls<-0L
+  testthat::local_mocked_bindings(.ctBackendSummary=function(object,...) {
+    calls<<-calls+1L
+    expect_null(object$estimate$rawposterior)
+    expect_identical(object$estimate$raw,before$estimate$raw)
+    expect_equal(list(...)$timeinterval,.25)
+    p<-x;p$Mean<--.6
+    list(parmatrices=p,popsd=data.frame(mean=c(.4,.3),row.names=c("b","a")))
+  },.package="ctsem")
+  widths<-data.frame(mean=c(.35,.45),sd=c(.1,NA_real_),
+    `50%`=c(.32,.42),row.names=c("a","b"),check.names=FALSE)
+  a<-.ctmaPointSummary(list(parmatrices=x,popsd=widths),f,timeinterval=.25)
+  expect_equal(a$parmatrices$mode,-.6)
+  expect_identical(a$parmatrices$`50%`,x$`50%`)
+  expect_identical(a$parmatrices$Mean,x$Mean)
+  expect_identical(a$parmatrices$sd,x$sd)
+  expect_equal(a$popsd$mode,c(.3,.4))
+  expect_identical(a$popsd$sd,widths$sd)
+  expect_identical(f,before)
+  expect_identical(calls,1L)
+  a<-.ctmaPointSummary(list(popsd=widths),f,timeinterval=.25)
+  expect_equal(a$popsd$mode,c(.3,.4))
+  expect_identical(calls,2L)
+  b<-.ctmaPointSummary(list(parmatrices=x),f,"mean")
+  expect_false("mode"%in%names(b$parmatrices))
+  expect_identical(calls,2L)
+  f$sample<-list(chains=4)
+  b<-.ctmaPointSummary(list(parmatrices=x),f)
+  expect_false("mode"%in%names(b$parmatrices))
+  expect_identical(calls,2L)
+})
+
+test_that("Stan point extraction uses the internal unlisting helper", {
+  testthat::local_mocked_bindings(
+    stan_constrainsamples=function(...) list(),
+    ctSummaryMatrices=function(fit,calcfunc,calcfuncargs,timeinterval) {
+      expect_equal(fit$stanfit$rawposterior,matrix(.2,nrow=1))
+      expect_equal(timeinterval,.25)
+      list(DRIFT=matrix(-.43,1,1))
+    },.package="ctsem")
+  f<-structure(list(stanfit=list(rawest=.2),stanmodel=list(),standata=list(),
+    argumentList=list(optimize=TRUE,priors=FALSE)),class="ctStanFit")
+  x<-point_table();x$mode<-NULL
+  a<-.ctmaPointSummary(list(parmatrices=x),f,timeinterval=.25)
+  expect_equal(a$parmatrices$mode,-.43)
+  expect_identical(a$parmatrices$Mean,x$Mean)
+})

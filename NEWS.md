@@ -1,3 +1,14 @@
+# CoTiMA2 0.15.1
+
+- Recover optimized ML/MAP values directly from the saved parameter vector when
+  recent ctsem summaries omit their former mode column. Medians are not used as
+  substitutes; draw summaries and unavailable uncertainty entries remain intact.
+- Include optimized random-effect SDs and related native summary tables, and
+  preserve the requested summary time interval when evaluating point matrices.
+- Fix lookup of ctsem's internal matrix-unlisting helper on the Stan path.
+- Validate the reporting adapter against pinned ctsem 2bf3ed79 reporting source
+  without refitting or changing the installed ctsem runtime.
+
 # CoTiMA2 0.15.0
 
 - ML/MAP reporting defaults to optimized point estimates (mode) where available.
