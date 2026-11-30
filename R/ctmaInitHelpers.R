@@ -270,7 +270,16 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
   )
   # Older ctsem exposes only Stan and does not accept a backend argument.
   if ("backend" %in% names(formals(fit))) args$backend <- "stan"
-  do.call(fit, args)
+  do.call(fit, .ctmaStanSamplingArgs(args))
+}
+
+# Preserve the historical ctStanFit entry point for legacy invariance and
+# randomized-optimization calls; change only compatibility arguments.
+.ctmaCtStanFitCompat <- function(...) {
+  fit<-ctsem::ctStanFit
+  args<-.ctmaSanitizeCtFitArgs(list(...))
+  if("backend"%in%names(formals(fit))) args$backend<-"stan"
+  do.call(fit,.ctmaStanSamplingArgs(args))
 }
 
 # Resolve ctmaInit()'s legacy Stan list through the backend infrastructure.

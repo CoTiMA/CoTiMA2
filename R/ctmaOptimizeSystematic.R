@@ -107,6 +107,7 @@
     if(backend=='stan'&&!('backend'%in%names(formals(ctsem::ctFit))))args$backend<-NULL
     args$optimize<-TRUE;args$priors<-FALSE;args$cores<-payload$cores
     args$verbose<-payload$verbose;args$fit<-FALSE
+    if(backend=='stan') args<-.ctmaStanSamplingArgs(args)
     prepared<-do.call(ctsem::ctFit,args)
     layout<-.ctmaOptimizePreparedLayout(prepared,backend)
     keys<-layout$keys

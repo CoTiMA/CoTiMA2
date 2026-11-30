@@ -1,3 +1,11 @@
+# CoTiMA2 0.15.3
+
+- Adapt legacy Stan calls to ctsem 4 sampling arguments: omit unused sampler
+  controls during optimization; forward sampling settings through sampleControl
+  while retaining Stan warmup semantics and explicit-setting precedence.
+- Rename the deprecated ctstanmodel argument to model for ctsem 4.
+- Retain ctsem 3 argument forwarding unchanged.
+
 # CoTiMA2 0.15.2
 
 - Report retained divergence shares, maximum-tree-depth events and source-defined

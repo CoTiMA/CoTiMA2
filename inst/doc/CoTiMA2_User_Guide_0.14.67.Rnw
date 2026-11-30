@@ -64,7 +64,7 @@
 
 \vspace{0.5cm}{\large A package for R to perform\\Continuous Time Meta-Analysis\par}
 
-\vspace{1.0cm}{Version 0.15.2\par}
+\vspace{1.0cm}{Version 0.15.3\par}
 
 \vspace{1.0cm}{Christian Dormann\par}
 
@@ -3948,7 +3948,11 @@ For native Bayesian fitting, \code{iter} inside the \code{sampleControl}
 list in \code{backendArgs} is now accepted and forwarded alongside ctsem's existing \code{warmup}, \code{draws}
 and \code{maxDraws} controls. Their meanings and precedence remain ctsem's;
 \code{iter} is not silently renamed to retained draws. Automatic sampler
-selection remains delegated to ctsem. In particular, \code{sampler = "map"}
+selection remains delegated to ctsem. For legacy Stan calls, CoTiMA2 detects
+the installed ctsem API. With ctsem 4 it omits unused sampling settings
+when optimizing, and translates iteration, chain and control settings to
+\code{sampleControl} when sampling. Stan warmup retains its existing
+meaning. Calls to ctsem 3 retain their earlier argument interface. In particular, \code{sampler = "map"}
 means learned-map posterior sampling, not MAP estimation. MAP estimation uses
 optimisation with priors.
 

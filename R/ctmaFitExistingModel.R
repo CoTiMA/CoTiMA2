@@ -102,7 +102,7 @@
       if ("backend" %in% names(formals(ctsem::ctFit))) defaults$backend <- "stan"
       if (!is.null(chains)) defaults$chains <- chains
       if (!is.null(iter)) defaults$iter <- iter
-      return(do.call(ctsem::ctFit,utils::modifyList(defaults,engine)))
+      return(do.call(ctsem::ctFit,.ctmaStanSamplingArgs(utils::modifyList(defaults,engine))))
     }
     resolved <- .ctmaResolveFitBackend("julia",engine,NULL,
       if (optimize) "ML" else "Bayes")$backend_args

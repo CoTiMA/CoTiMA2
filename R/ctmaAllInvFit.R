@@ -402,7 +402,7 @@ ctmaAllInvFit <- function(
       allFixedModelFitSummary <- allFixedModelFit$ctsem_summary
     } else {
       #allFixedModelFit <- suppressMessages(ctsem::ctStanFit(
-      allFixedModelFit <- (ctsem::ctStanFit(
+      allFixedModelFit <- (.ctmaCtStanFitCompat(
       type=type,
       datalong = datalong_all,
       ctstanmodel = allFixedModel,
