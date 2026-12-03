@@ -169,7 +169,8 @@
     stop("'n_latent' must be a positive integer.", call. = FALSE)
   }
 
-  backend <- if (inherits(fit, "ctmaJuliaFit")) "julia" else "stan"
+  native_julia <- inherits(fit, "ctJuliaFit")
+  backend <- if (native_julia) "ctsemjulia" else if (inherits(fit, "ctmaJuliaFit")) "julia" else "stan"
   transformed_fit <- if (inherits(fit, "ctmaJuliaFit")) fit$ctsem_fit else fit
   if (is.null(transformed_fit)) {
     stop(
@@ -180,7 +181,19 @@
     )
   }
 
-  transformedpars <- transformed_fit$stanfit$transformedpars
+  if (native_julia) {
+    # ctExtract uses cached native transforms when available. Do not let its
+    # single-point fallback masquerade as uncertainty draws.
+    if (is.null(dim(fit$estimate$rawposterior)) ||
+        nrow(fit$estimate$rawposterior) < 2L) {
+      stop("The native Julia primary-study fit has no uncertainty draws needed by ctmaBiG().",
+           call. = FALSE)
+    }
+    transformedpars <- ctsem::ctExtract(fit, subjectMatrices = FALSE,
+                                      nsamples = "all")
+  } else {
+    transformedpars <- transformed_fit$stanfit$transformedpars
+  }
   if (is.null(transformedpars)) {
     stop(
       "The primary-study fit contains no transformed parameter draws needed ",
