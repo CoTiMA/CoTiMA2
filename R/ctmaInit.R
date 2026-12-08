@@ -620,7 +620,7 @@ ctmaInit <- function(
         }
 
         tmp <- suppressWarnings(ctmaPRaw(empCovMat=currentEmpcovTmp, empN=currentSampleSizeTmp, empNMat=currentPairwiseNTmp,
-                                         experimental=FALSE))
+                                        activeDirectory=activeDirectory))
 
         empraw[[i]] <- tmp$data
         lostN[[i]] <- tmp$lostN

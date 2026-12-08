@@ -11,8 +11,24 @@ ctmaPRaw(
   studyNumber = NULL,
   empMeanVector = NULL,
   empVarVector = NULL,
-  activateRPB = FALSE,
-  experimental = FALSE
+  binaries = NULL,
+  matrixType = c("covariance", "correlation"),
+  seed = NULL,
+  timeout = 30L,
+  maxBinary = 8L,
+  tolerance = 1e-08,
+  countTolerance = 1e-06,
+  patternSummaries = NULL,
+  minGroupN = 20L,
+  activeDirectory = NULL,
+  primaryRawData = NULL,
+  missingValues = NULL,
+  includeTIPreds = NULL,
+  delta_t = NULL,
+  export = NULL,
+  exportFormat = c("wide", "long"),
+  includeTimePoints = FALSE,
+  includeTimeIntervals = FALSE
 )
 }
 \arguments{
@@ -28,10 +44,129 @@ ctmaPRaw(
 
 \item{empVarVector}{vector of variances for all variables, usually 1}
 
-\item{activateRPB}{set TRUE to receive push messages with 'CoTiMA' notifications on your phone}
+\item{binaries}{Optional family vector: 0 for continuous and 1 for binary.}
 
-\item{experimental}{set TRUE to try new pairwise N function}
+\item{matrixType}{For mixed synthesis, whether empCovMat is a covariance or
+correlation matrix. Pattern synthesis requires "correlation".}
+
+\item{seed}{Optional local random seed for mixed synthesis.}
+
+\item{timeout}{Positive integer solver timeout in seconds per group.}
+
+\item{maxBinary}{Maximum varying binary columns per group (default 8, at most 12).}
+
+\item{tolerance}{Positive numerical tolerance for moment verification.}
+
+\item{countTolerance}{Tolerance for integer binary counts (positive and below 0.1).}
+
+\item{patternSummaries}{Optional list of aggregate missingness-pattern summaries.
+Each entry contains N, columns (unique integer column indices), mean, and
+covariance (sample covariance in the order of columns).}
+
+\item{minGroupN}{Minimum pattern size to synthesize (integer at least 3).}
+
+\item{activeDirectory}{Directory from which primaryRawData is read and to which
+export is written. ctmaInit passes its own activeDirectory. Required when
+primaryRawData or export is used; a trailing "/" is added if missing.}
+
+\item{primaryRawData}{Optional file name (in activeDirectory) of an original raw
+data set (.rds, .csv, or a whitespace-delimited table with header). Only for
+direct calls. Time-varying variables must be named <variable>_T<k> (e.g. V1_T0,
+V2_T0, V1_T1, ...); optional columns dT1, dT2, ... and id. All moments are
+computed locally from this file and the data are synthesized by missingness
+pattern; empCovMat, empNMat, empN, empMeanVector, empVarVector and
+patternSummaries must then be omitted.}
+
+\item{missingValues}{Optional value(s) coding missing data in primaryRawData (e.g. -99).}
+
+\item{includeTIPreds}{Optional character vector naming time-independent predictors
+in primaryRawData (e.g. c("age", "sex")). They are synthesized jointly with the
+time-varying variables; 0/1 predictors are synthesized as binary.}
+
+\item{delta_t}{Optional time intervals between measurement occasions. Taken from
+the mean dT columns of primaryRawData when omitted. Needed without
+primaryRawData for exportFormat = "long" or time columns.}
+
+\item{export}{NULL (default, no export) or a file name; the synthesized data are
+written to activeDirectory (.rds via saveRDS, .csv via write.csv, otherwise
+write.table).}
+
+\item{exportFormat}{"wide" (default) or "long". Wide: time-varying variables, TI
+predictors, then optional T0, T1, ... and dT1, dT2, ... as the last columns.
+Long (ctsem format): id, time, optional dT, variables, TI predictors.}
+
+\item{includeTimePoints}{Add time points T0, T1, ... to a wide export.}
+
+\item{includeTimeIntervals}{Add time intervals dT1, dT2, ... to a wide export
+(and a dT column to a long export). Both require export; otherwise a warning
+is issued and they are ignored.}
+}
+\value{
+A list containing data, problems, lostN, overallLostN and relativeLostN.
+Mixed listwise results additionally contain diagnostics, binary_patterns and
+ target. Pattern results include N, correlation, original_N,
+ original_correlation, correlation_difference, audit and diagnostics.
+For mixed synthesis lostN is the nonnegative original minus synthesized N;
+legacy Gaussian calls retain their historical signed convention.
+If export is used, exportFile contains the path of the written file.
 }
 \description{
-Uses empirical correlation matrices to synthesise pseudo raw data (i.e. random data, that perfectly reproduce the correlations)
+Synthesizes pseudo raw data from empirical moments, with optional binary outcomes and aggregate missingness-pattern summaries.
+}
+\details{
+With binaries NULL or all zero and no patternSummaries, the historical Gaussian
+algorithm and return values are unchanged; new mixed-synthesis controls are ignored.
+A family vector is repeated across columns and must divide their number:
+binaries = c(0, 1) describes C1, B1, C2, B2, ...; it is not a vector of indices.
+Mixed listwise input requires full-precision means and sample covariances from the
+same sample (denominator N - 1), with binary values coded 0/1. Correlation input
+also requires sample variances for every column when any column is continuous.
+Correlations are observed Pearson correlations (including point-biserial and
+phi correlations), not latent polychoric or tetrachoric correlations.
+Binary prevalences must be strictly between zero and one for listwise synthesis.
+Counts must be integral and jointly feasible. One or two binary columns use a
+direct solution; three or more require the optional lpSolve package. The method
+matches moments, not the original distribution or individual observations.
+Matching these moments does not generally preserve binary-model likelihoods
+or fitted parameters. In particular, replacing a skewed continuous predictor
+by synthesized values can substantially change logistic regression estimates.
+Binary-model analyses require additional distributional assumptions and
+sensitivity checks; equality of Gaussian fits does not extend automatically
+to binary fits.
+
+Pairwise correlations and sample sizes alone do not identify the required
+moments. Supply patternSummaries and the original pairwise correlation matrix in
+empCovMat, matrixType = "correlation", and pairwise counts in empNMat. Global
+empN, empMeanVector and empVarVector must be omitted. Pattern totals must reproduce
+empNMat. Within-pattern constant columns are supported. Small or unsuccessful
+patterns are omitted, never replenished. Thus synthesized pairwise N cannot
+exceed its target, but correlations can change after omissions. All omitted
+patterns are recorded in audit; if none can be synthesized the call fails
+with a ctma_synthesis_error carrying the audit.
+
+An explicit seed is local and restores the caller's RNG state. With seed NULL,
+random draws advance the caller's RNG as usual. The mixed algorithms normalize
+continuous variances internally to avoid rank decisions depending on units.
+This is an explicit synthesis API; ctmaInit's automatic covariance-input route
+retains its historical Gaussian behavior. For mixed analyses, synthesize first
+and supply the resulting data through the raw-data workflow.
+
+No original rows or identifiers are copied; analysis variables are synthesized
+from aggregate moments. Binary and constant values necessarily coincide with
+original values, and moment synthesis is no formal privacy guarantee. Time points and intervals are
+study-level values (one interval per pair of occasions), because individual
+intervals cannot be synthesized from moments. If time columns are requested in
+wide format, occasions missing entirely for a case are skipped, as in ctmaInit,
+so that T and dT describe the observed occasions.
+}
+\examples{
+set.seed(12)
+x <- cbind(C = rnorm(40), B = rep(0:1, 20))
+syn <- ctmaPRaw(cov(x), empN = 40, empMeanVector = colMeans(x),
+                binaries = c(0, 1), seed = 7)
+# Pattern summaries must be calculated locally from the source sample.
+g <- list(list(N = 40, columns = 1:2, mean = colMeans(x), covariance = cov(x)))
+synp <- ctmaPRaw(cor(x), empNMat = matrix(40, 2, 2), binaries = c(0, 1),
+                 matrixType = "correlation", patternSummaries = g, seed = 7)
+
 }
