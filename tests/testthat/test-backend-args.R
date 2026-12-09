@@ -40,7 +40,7 @@ test_that("ctsemjulia defaults expose the experimental native interface", {
 
   expect_named(defaults, c(
     "study_id", "study_id_ti", "study_dummy_ti",
-    "study_random_effects", "subject_random_effects",
+    "study_random_effects", "study_covariance", "subject_random_effects",
     "study_parameters", "subject_parameters", "reDRIFT",
     "reDIFFUSION", "reT0VAR", "remove_study_fixed_effects",
     "sdscale_study", "inits", "intoverpop", "stationary", "optimcontrol", "priors", "verbose"
