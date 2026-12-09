@@ -123,7 +123,7 @@ branch and ML estimation only.}
 
 \item{backendArgs}{Named list of controls for the selected backend. Do not
 supply this together with \code{CoTiMAStanctArgs}. Calling
-\code{ctmaBackendDefaults()} without arguments returns Stan defaults;
+\code{ctmaBackendDefaults()} without arguments returns native ctsem Julia defaults;
 specify the backend and workflow to inspect another supported list.}
 
 \item{gambling}{Logical; TRUE (default) preserves the legacy randomized search.

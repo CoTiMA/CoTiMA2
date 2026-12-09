@@ -95,11 +95,13 @@ ctmaPower(
 controls. Partial and nested lists are supported.}
 
 \item{backend}{estimation backend used for internal invariant models,
-\code{"stan"} (default) or \code{"julia"}.}
+\code{"stan"} (default) or \code{"julia"}. The native
+\code{"ctsemjulia"} backend is not yet supported here.}
 
 \item{backendArgs}{named list of controls for the selected backend. Calling
-\code{ctmaBackendDefaults()} without arguments returns Stan defaults;
-specify the backend and workflow to inspect another supported list.}
+\code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
+defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
+or request \code{"julia"} with this workflow.}
 
 \item{powerMethod}{Regression calculation route. \code{"auto"} uses direct
 covariance calculations only for a verified unrestricted Gaussian regression;

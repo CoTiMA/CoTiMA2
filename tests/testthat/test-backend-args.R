@@ -1,5 +1,5 @@
-test_that("Stan is the default backend and preserves legacy defaults", {
-  expect_identical(ctmaBackendDefaults(), CoTiMAStanctArgs)
+test_that("Native ctsem Julia is default and explicit Stan preserves legacy defaults", {
+  expect_identical(ctmaBackendDefaults(), ctmaBackendDefaults("ctsemjulia"))
   expect_false(ctmaBackendDefaults("stan")$optimcontrol$estonly)
   expect_gt(ctmaBackendDefaults("stan")$optimcontrol$finishsamples, 0L)
   expect_identical(
@@ -35,7 +35,7 @@ test_that("Julia defaults are workflow and estimation specific", {
   )
 })
 
-test_that("ctsemjulia defaults expose the experimental native interface", {
+test_that("ctsemjulia defaults expose the native interface", {
   defaults <- ctmaBackendDefaults("ctsemjulia")
 
   expect_named(defaults, c(
@@ -203,9 +203,9 @@ test_that("backend defaults are isolated between calls", {
   second <- ctmaBackendDefaults("julia", "ML", "ctmaJuliaFit")
   expect_identical(second$maxiters, 5000L)
 
-  stan_first <- ctmaBackendDefaults()
+  stan_first <- ctmaBackendDefaults("stan")
   stan_first$control$adapt_delta <- 0.99
-  expect_identical(ctmaBackendDefaults()$control$adapt_delta, 0.8)
+  expect_identical(ctmaBackendDefaults("stan")$control$adapt_delta, 0.8)
 })
 
 test_that("Stan defaults come from a fresh private factory", {
@@ -285,4 +285,21 @@ test_that("nested CoTiMA calls suppress duplicate version notices", {
     CoTiMA2:::.ctmaVersionNote(),
     "This is the experimental CoTiMA 2.0 package"
   )
+})
+
+
+test_that("public fitting and configuration defaults select native ctsem Julia", {
+ for (fun in list(ctmaInit, ctmaFit, ctmaFitConfig, ctmaBackendDefaults))
+   expect_identical(eval(formals(fun)$backend)[1L], "ctsemjulia")
+ expect_identical(ctmaBackendDefaults()$optimcontrol$uncertainty, "hessian")
+})
+
+test_that("workflows without native support keep Stan and reject ctsemjulia", {
+ # Update when ctmaAllInvFit(), ctmaPower() and ctmaEqual() gain a native path.
+ local_mocked_bindings(.ctmaRequireCtsemJuliaLaplace=function() list(available=TRUE),
+   .package="CoTiMA2")
+ for (fun in list(ctmaAllInvFit, ctmaPower, ctmaEqual))
+   expect_identical(eval(formals(fun)$backend)[1L], "stan")
+ expect_error(.ctmaCheckCtsemJuliaRequest("ctsemjulia", "ctmaPower"),
+   "Use backend = 'stan' or 'julia' here")
 })

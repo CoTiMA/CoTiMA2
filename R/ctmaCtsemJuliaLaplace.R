@@ -90,9 +90,9 @@
   status <- .ctmaCtsemJuliaLaplaceStatus()
   if (!isTRUE(status$available)) {
     stop(
-      "The experimental ctsem Julia/Laplace adapter is unavailable. ",
+      "The native ctsem Julia/Laplace backend (backend = 'ctsemjulia', the default) is unavailable. ",
       status$reason,
-      "\n\nAt your own risk, install Charles Driver's experimental ctsem ",
+      "\n\nAt your own risk, install Charles Driver's ctsem development ",
       "juliaFit branch into an isolated R library. Do not replace a working ",
       "production ctsem installation:\n\n",
       .ctmaCtsemJuliaInstallCode(),
@@ -111,8 +111,8 @@
   status <- .ctmaRequireCtsemJuliaLaplace()
   if (!isTRUE(supported)) stop(
     "A compatible ctsem Julia/Laplace API is installed, but ", workflow,
-    "() does not yet support backend = 'ctsemjulia'. Use ctmaFit() for ",
-    "the experimental native ctsem Julia backend.",
+    "() does not yet support backend = 'ctsemjulia'. Use backend = 'stan' ",
+    "or 'julia' here; ctmaInit() and ctmaFit() use the native backend.",
     call. = FALSE
   )
   invisible(status)

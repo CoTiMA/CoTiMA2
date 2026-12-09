@@ -155,7 +155,7 @@ ctsem 3.11.1; pooled Hessian repairs limit uncertainty. A complete original-guid
 audit is still outstanding.
 
 Summaries of saved native fits can require Julia to transform retained draws.
-Keep the experimental ctsem library and \code{JuliaConnectoR} visible for
+Keep the ctsem juliaFit library and \code{JuliaConnectoR} visible for
 these checks; missing runtime dependencies are not failed model estimates.
 
 The CINT RI/IV primary checks completed for six three-or-more-wave studies,
@@ -988,7 +988,7 @@ saveRDS(CoTiMAInitFit_6_NUTS, paste0(activeDirectory, "CoTiMAInitFit_6_NUTS.rds"
 
 \noindent \emph{Figure }\emph{28}\emph{.} Using Bayesian Estimation via Stan's NUTS Sampler (\code{ctmaInit})
 
-Users of the experimental ctsem 4.x Julia backend may alternatively request
+Users of the native ctsem 4.x Julia backend (the default) may alternatively request
 native Bayesian NUTS or SAEM sampling. This route is selected with
 \code{backend="ctsemjulia"}, \code{optimize=FALSE}, and \code{priors=TRUE}.
 Sampler settings belong in \code{backendArgs\$sampleControl}. To request
@@ -1030,7 +1030,7 @@ fit_saem <- ctmaFit(
 )
 \end{lstlisting}
 
-\noindent \emph{Figure }\emph{28a}\emph{.} Bayesian Estimation via ctsem's Experimental Native Julia SAEM Sampler
+\noindent \emph{Figure }\emph{28a}\emph{.} Bayesian Estimation via ctsem's Native Julia SAEM Sampler
 
 For bias and heterogeneity analyses, \code{ctmaBiG()} requires finite,
 strictly positive standard errors for the DRIFT effects being analyzed.
@@ -3217,7 +3217,7 @@ Blank cells identify entries absent from a model; they are not replaced by zero.
 
 \subsection{Regular Stan fits and retained draws}
 The table function supports regular ctsem Stan fits, both directly and inside
-CoTiMA fit objects. Julia and the experimental ctsem branch are not needed for
+CoTiMA fit objects. Julia and the ctsem juliaFit branch are not needed for
 this path. A pooled CoTiMA model stores a single native fit directly in
 \code{studyFitList}; an initial fit stores a list of primary fits. Both layouts
 are supported.
@@ -4101,6 +4101,16 @@ ambiguous interval mappings must be supplied before plotting study curves.
 
 \section{ctsem 4 compatibility and stored sampling diagnostics}
 
+The default backend for \code{ctmaInit()}, \code{ctmaFit()}, and
+\code{ctmaFitConfig()} is now \code{"ctsemjulia"}, ctsem's native Julia
+engine. \code{ctmaBackendDefaults()} returns its ML controls. Select
+\code{backend="stan"} explicitly for the previous fitting backend.
+Functions without native ctsem Julia support retain their existing defaults.
+This change does not install Julia or change the uncertainty method: CoTiMA2
+still explicitly requests Hessian uncertainty for native ML fits, whereas
+ctsem 4 itself defaults to checked uncertainty.
+
+
 CoTiMA2 0.14.42 implements ctsem 4's \code{covmattransform = "z"}
 in its bundled \code{backend = "julia"} covariance converter. This is a
 normalised matrix exponential of symmetric off-diagonal coordinates, scaled by
@@ -4277,7 +4287,7 @@ init <- ctmaInit(primaryStudies = studyList, n.latent = 2,
 
 
 \subsection*{Native quadrature refinement and stored diagnostics}
-With a compatible recent experimental ctsem, request
+With a compatible recent ctsem juliaFit version, request
 \code{backendArgs = list(intoverpop = "quadrature")} to refine an optimized
 Laplace fit with random effects. This option requires \code{optimize = TRUE};
 it is not a sampler and is not needed for a model without random effects.
@@ -4404,15 +4414,15 @@ works but the worker cannot connect, check whether the server permits
 remote TCP forwarding for your account. For a nondefault SSH port, supply
 that port in \code{ctmaHost(port = ...)} as well.
 
-\subsection{2. Select the experimental R environment on each worker}
-Install the same CoTiMA2 tarball and the same experimental \code{ctsem} Git
+\subsection{2. Select the native-backend R environment on each worker}
+Install the same CoTiMA2 tarball and the same \code{ctsem} juliaFit Git
 revision on every machine. Two builds can both report \code{ctsem} 4.0.0
 while containing different engine code. Install and configure Julia and
 the native ctsem backend in each worker environment before starting a run.
 
 On each worker, create an executable wrapper such as
 \verb|/home/myuser/bin/ryzen-ctsem-rscript|. This example assumes the
-experimental packages are installed in a separate R library. Use the actual
+CoTiMA2 and ctsem juliaFit packages are installed in a separate R library. Use the actual
 Rscript path on that worker. If your native setup requires a Julia path
 override, set it in the wrapper to that host's actual Julia bin directory.
 

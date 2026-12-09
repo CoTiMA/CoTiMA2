@@ -56,7 +56,7 @@ ctmaFit(
   WECnt = TRUE,
   studyCoding = c("dummy", "weighted"),
   studyVarying = c("CINT", "DIFFUSION", "T0VAR"),
-  backend = c("stan", "julia", "ctsemjulia"),
+  backend = c("ctsemjulia", "stan", "julia"),
   backendArgs = list(),
   stationary = FALSE,
   determinedDiffusions = FALSE,
@@ -153,7 +153,7 @@ nonzero baseline log odds with centered initial latent means.}
 
 \item{modsToCompare}{when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used}
 
-\item{optimize}{if set to FALSE, Stan’s Hamiltonian Monte Carlo sampler is used (default = TRUE = maximum a posteriori / importance sampling) .}
+\item{optimize}{TRUE (default) optimizes the model; FALSE requests Bayesian sampling from the selected backend. Priors and uncertainty controls determine ML/MAP and interval calculation.}
 
 \item{referenceStudy}{Optional reference selection after study exclusions. NULL
 preserves input order. Case-insensitive N, T and NT select the largest sample
@@ -219,9 +219,9 @@ as a weighted study average. This affects both Stan- and Julia-based fits.}
 primary studies. The default is \code{c("CINT", "DIFFUSION", "T0VAR")}.
 Add \code{"DRIFT"} only when study-specific drift parameters are intended.}
 
-\item{backend}{estimation backend. \code{"stan"} remains the default;
+\item{backend}{estimation backend. \code{"ctsemjulia"} is the default;
 \code{"julia"} prepares the same ctsem model and data and then calls the
-validated CoTiMA2 Julia ML or Bayesian engine. Experimental
+validated CoTiMA2 Julia ML or Bayesian engine. The default
 \code{"ctsemjulia"} instead uses ctsem's native Julia backend. Models
 without random effects use direct ML with \code{intoverpop = "auto"};
 hierarchical random effects use the requested native integration target.
@@ -229,7 +229,7 @@ Set \code{backendArgs$intoverpop} to \code{"auto"} (default),
 \code{"none"} (joint), \code{"laplace"}, or \code{"augmented"}. This route
 requires the compatible ctsem API detected by CoTiMA2 at run time.}
 
-\item{backendArgs}{named backend-specific controls. With the default Stan
+\item{backendArgs}{named backend-specific controls. With the explicitly selected Stan
 backend these replace \code{CoTiMAStanctArgs}; partial and nested lists are
 completed from \code{ctmaBackendDefaults("stan")}. With the Julia
 backend, defaults come from \code{ctmaBackendDefaults("julia", ...,
@@ -263,11 +263,11 @@ SAEM and map require joint random-effects sampling; SMC requires a
 marginal target. CoTiMA2 never changes the integration target merely
 because a sampler is selected.
 Calling \code{ctmaBackendDefaults()}
-without arguments returns Stan defaults only. Use
+without arguments returns native ctsem Julia defaults only. Use
 \code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaFit")} or replace
 \code{"ML"} by \code{"Bayes"} to inspect the
 native-backend interface. It explicitly returns
-\code{optimcontrol$uncertainty = "hessian"}, matching ctsem's native Julia
+\code{optimcontrol$uncertainty = "hessian"}, an explicit CoTiMA2 choice rather than ctsem's checked
 ML default and providing standard errors and intervals for ordinary ML
 fits. Fast development diagnostics can skip post-fit uncertainty with
 \code{backendArgs = list(optimcontrol = list(estonly = TRUE))}. By

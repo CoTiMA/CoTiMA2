@@ -1,6 +1,6 @@
 #' Backend-specific default arguments
 #'
-#' Return a fresh named list of backend controls. Stan remains CoTiMA's
+#' Return a fresh named list of backend controls. Native ctsem Julia is CoTiMA's
 #' default backend. During the compatibility phase, the Stan result is
 #' identical in value to the deprecated \code{CoTiMAStanctArgs} snapshot;
 #' Julia defaults are grouped by the public
@@ -11,9 +11,9 @@
 #' controls of the selected estimation engine.
 #'
 #' Calling \code{ctmaBackendDefaults()} without arguments returns the
-#' \code{"stan"} defaults; it does not display defaults for every backend.
-#' Request another backend explicitly, for example
-#' \code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaFit")}. Stan has no
+#' \code{"ctsemjulia"} defaults; it does not display defaults for every backend.
+#' Request the previous backend explicitly, for example
+#' \code{ctmaBackendDefaults("stan")}. Stan has no
 #' separate \code{uncertainty} entry in this list: Bayesian uncertainty comes
 #' from posterior draws, while optimized Stan fits use ctsem's corresponding
 #' estimation machinery. CoTiMA2's own \code{"julia"} backend exposes
@@ -24,9 +24,9 @@
 #' deliberately skip post-fit uncertainty with
 #' \code{backendArgs = list(optimcontrol = list(estonly = TRUE))}.
 #'
-#' @param backend Estimation backend: \code{"stan"} (the default),
-#'   \code{"julia"} for CoTiMA2's Julia engine, or experimental
-#'   \code{"ctsemjulia"} for ctsem's native Julia engine. It supports ML and,
+#' @param backend Estimation backend: \code{"ctsemjulia"} (the default) for
+#'   ctsem's native Julia engine, \code{"stan"} (explicit opt-in), or
+#'   \code{"julia"} for CoTiMA2's Julia engine. The native engine supports ML and,
 #'   with a compatible ctsem 4.x development version, Bayesian sampling with
 #'   NUTS, SAEM, learned-map NUTS, or tempered SMC. NULL sampling defaults
 #'   leave selection and tuning to ctsem. \code{intoverpop="auto"} delegates
@@ -53,7 +53,7 @@
 #' ctmaBackendDefaults("ctsemjulia", "ML", "ctmaFit")
 #' ctmaBackendDefaults("ctsemjulia", "Bayes", "ctmaFit")
 ctmaBackendDefaults <- function(
-    backend = c("stan", "julia", "ctsemjulia"),
+    backend = c("ctsemjulia", "stan", "julia"),
     estimation = NULL,
     workflow = c("ctmaJuliaFit", "ctmaFit", "ctmaInit", "ctmaAllInvFit",
                  "ctmaEqual", "ctmaReFit")) {
@@ -61,7 +61,7 @@ ctmaBackendDefaults <- function(
     workflow <- "ctmaFit"
   }
   backend <- match.arg(
-    tolower(backend), c("stan", "julia", "ctsemjulia")
+    tolower(backend)[1L], c("stan", "julia", "ctsemjulia")
   )
 
   if (identical(backend, "stan")) {

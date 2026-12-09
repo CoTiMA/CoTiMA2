@@ -28,7 +28,7 @@ test_that("ctmaFitConfig exposes all backend routes and tuning controls", {
   ) %in% arguments))
   expect_identical(
     eval(formals(ctmaFitConfig)$backend),
-    c("julia", "stan", "ctsemjulia")
+    c("ctsemjulia", "stan", "julia")
   )
 })
 
@@ -36,7 +36,7 @@ test_that("ctsemjulia configuration validates and retains native controls", {
   checked <- FALSE
   local_mocked_bindings(
     .ctmaCheckCtsemJuliaRequest = function(backend, workflow, supported = FALSE) {
-      checked <<- identical(backend, "ctsemjulia") &&
+      checked <<- identical(backend[1L], "ctsemjulia") &&
         identical(workflow, "ctmaFitConfig") && isTRUE(supported)
       invisible(NULL)
     },
@@ -51,7 +51,6 @@ test_that("ctsemjulia configuration validates and retains native controls", {
   )
 
   config <- ctmaFitConfig(
-    backend = "ctsemjulia",
     backendArgs = list(optimcontrol = list(maxiter = 250L)),
     verbose = FALSE
   )

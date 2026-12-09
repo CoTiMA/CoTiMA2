@@ -1,5 +1,15 @@
 # CoTiMA2 (development version)
 
+- Native ctsem Julia (`backend="ctsemjulia"`) is now the default for
+  `ctmaInit()`, `ctmaFit()`, `ctmaFitConfig()` and `ctmaBackendDefaults()`.
+  It is no longer described as experimental. Select `backend="stan"`
+  explicitly for the previous engine of `ctmaInit()` and `ctmaFit()`.
+  `ctmaFitConfig()` previously defaulted to CoTiMA2's own `backend="julia"`;
+  select it explicitly to keep the earlier pilot. `ctmaAllInvFit()`,
+  `ctmaPower()` and `ctmaEqual()` do not yet support the native backend and
+  keep `backend="stan"` as their default. ML uncertainty remains the
+  explicit CoTiMA2 Hessian setting.
+
 - Documentation: `?ctmaCompute` now states the hand-off check for distributed
   ML candidates (`tasks = "likelihood"`) as implemented: rejection on
   non-convergence, on a log-likelihood loss above `1e-7`, or on a largest

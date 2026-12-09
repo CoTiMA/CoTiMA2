@@ -27,11 +27,13 @@ In most cases probably a model in which (only) two effects were specified with i
 \item{coresToUse}{If neg., the value is subtracted from available cores, else value = cores to use}
 
 \item{backend}{estimation backend, \code{"stan"} (default) or
-\code{"julia"}.}
+\code{"julia"}. The native \code{"ctsemjulia"} backend is not yet
+supported for the refit.}
 
 \item{backendArgs}{named list of controls for the selected backend. Calling
-\code{ctmaBackendDefaults()} without arguments returns Stan defaults;
-specify the backend and workflow to inspect another supported list.}
+\code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
+defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
+or request \code{"julia"} with this workflow.}
 }
 \value{
 returns a model where two or more parameters were set equal across primary studies and a log-likelihood difference test

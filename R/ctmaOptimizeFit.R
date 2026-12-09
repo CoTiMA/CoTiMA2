@@ -46,7 +46,7 @@
 #'   branch and ML estimation only.
 #' @param backendArgs Named list of controls for the selected backend. Do not
 #'   supply this together with \code{CoTiMAStanctArgs}. Calling
-#'   \code{ctmaBackendDefaults()} without arguments returns Stan defaults;
+#'   \code{ctmaBackendDefaults()} without arguments returns native ctsem Julia defaults;
 #'   specify the backend and workflow to inspect another supported list.
 #'
 #' @param randomDeterminedDiffusions Logical, default FALSE. With gambling=TRUE,

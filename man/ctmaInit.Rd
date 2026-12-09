@@ -42,7 +42,7 @@ ctmaInit(
   T0var = "auto",
   useSV = FALSE,
   verbose = 0,
-  backend = c("stan", "julia", "ctsemjulia"),
+  backend = c("ctsemjulia", "stan", "julia"),
   backendArgs = list(),
   stationary = FALSE,
   determinedDiffusions = FALSE,
@@ -134,7 +134,7 @@ nonzero baseline log odds with centered initial latent means.}
 
 \item{n.manifest}{number of manifest variables of the model (if left empty it will assumed to be identical with n.latent).}
 
-\item{optimize}{if set to FALSE, Stan's Hamiltonian Monte Carlo sampler is used (default = TRUE = maximum a posteriori / importance sampling) .}
+\item{optimize}{TRUE (default) optimizes the model; FALSE requests Bayesian sampling from the selected backend. Priors and uncertainty controls determine ML/MAP and interval calculation.}
 
 \item{primaryStudies}{list of primary study information created with \code{\link{ctmaPrep}}}
 
@@ -169,9 +169,9 @@ to request person-level random effects integrated by Laplace under
 
 \item{verbose}{integer from 0 to 2. Higher values print more information during model fit - for debugging}
 
-\item{backend}{Estimation backend: \code{"stan"} (the default), CoTiMA2's
-experimental \code{"julia"} backend, or ctsem's experimental native
-\code{"ctsemjulia"} backend for ML or Bayesian estimation.}
+\item{backend}{Estimation backend: ctsem's native \code{"ctsemjulia"}
+backend (the default) for ML or Bayesian estimation, \code{"stan"}
+(explicit opt-in), or CoTiMA2's experimental \code{"julia"} backend.}
 
 \item{backendArgs}{Named list of controls for the selected backend. CoTiMA2
 Julia controls follow \code{\link{ctmaJuliaFit}}. For
@@ -187,11 +187,11 @@ to choose joint (\code{"none"}) or marginal (\code{"laplace"} or
 chains and warmup. Placement is delegated to ctsem unless explicitly
 supplied. Primary studies are processed
 sequentially with either Julia backend. Calling
-\code{ctmaBackendDefaults()} without arguments displays Stan defaults;
+\code{ctmaBackendDefaults()} without arguments displays native ctsem Julia defaults;
 use \code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaInit")} for this
 workflow or replace \code{"ML"} by \code{"Bayes"} for sampler controls.
 workflow. It explicitly returns
-\code{optimcontrol$uncertainty = "hessian"}, matching ctsem's native Julia
+\code{optimcontrol$uncertainty = "hessian"}, an explicit CoTiMA2 choice rather than ctsem's checked
 ML default and providing standard errors and intervals. Fast development
 diagnostics can skip this post-fit work with
 \code{backendArgs = list(optimcontrol = list(estonly = TRUE))}. Stan has

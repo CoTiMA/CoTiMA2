@@ -6,7 +6,7 @@
 ctmaFitConfig(
   ctmaInitFit = NULL,
   ...,
-  backend = c("julia", "stan", "ctsemjulia"),
+  backend = c("ctsemjulia", "stan", "julia"),
   backendArgs = list(),
   time_limit = 600,
   candidate_subject_threads = NULL,
@@ -24,13 +24,14 @@ ctmaFitConfig(
 \item{ctmaInitFit}{Object accepted by \code{ctmaFit(ctmaInitFit=...)}.}
 \item{...}{Model-building arguments accepted by \code{ctmaFit()}. The
 configuration function always uses \code{fit=FALSE}.}
-\item{backend}{Estimation backend: \code{"julia"}, \code{"stan"}, or
-experimental \code{"ctsemjulia"}. The latter requires Charles Driver's
-compatible ctsem \code{juliaFit} development version and currently supports
-ML only.}
+\item{backend}{Estimation backend: \code{"ctsemjulia"} (the default), ctsem's
+native Julia engine, which requires Charles Driver's compatible ctsem
+\code{juliaFit} development version and currently supports ML only in this
+function; \code{"stan"}; or CoTiMA2's own \code{"julia"} engine, which was the
+default of this function before.}
 \item{backendArgs}{Named backend controls. Explicit values are retained as
 constraints and recommendations are merged into this list. Calling
-\code{ctmaBackendDefaults()} without arguments returns Stan defaults only.}
+\code{ctmaBackendDefaults()} without arguments returns native ctsem Julia defaults only.}
 \item{time_limit}{Approximate pilot budget in seconds. An individual backend
 evaluation cannot be interrupted midway.}
 \item{candidate_subject_threads}{Optional positive integer Julia concurrency

@@ -15,10 +15,12 @@
 #' @param backend estimation backend, \code{"stan"} (default) or
 #'   \code{"julia"}. A native pooled Gaussian ML input can be refitted with
 #'   these backends; native raw starts are not transferred. Native binary,
-#'   Bayesian and derived-DRIFT equality refits are not supported.
+#'   Bayesian and derived-DRIFT equality refits are not supported. The native
+#'   \code{"ctsemjulia"} backend is not yet supported for the refit.
 #' @param backendArgs named list of controls for the selected backend. Calling
-#'   \code{ctmaBackendDefaults()} without arguments returns Stan defaults;
-#'   specify the backend and workflow to inspect another supported list.
+#'   \code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
+#'   defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
+#'   or request \code{"julia"} with this workflow.
 #'
 #' @importFrom  parallel detectCores
 #' @importFrom  ctsem ctFit

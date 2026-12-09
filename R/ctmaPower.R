@@ -30,10 +30,12 @@
 #' @param CoTiMAStanctArgs optional named list overriding Stan/ctsem fitting
 #'   controls. Partial and nested lists are supported.
 #' @param backend estimation backend used for internal invariant models,
-#'   \code{"stan"} (default) or \code{"julia"}.
+#'   \code{"stan"} (default) or \code{"julia"}. The native
+#'   \code{"ctsemjulia"} backend is not yet supported here.
 #' @param backendArgs named list of controls for the selected backend. Calling
-#'   \code{ctmaBackendDefaults()} without arguments returns Stan defaults;
-#'   specify the backend and workflow to inspect another supported list.
+#'   \code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
+#'   defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
+#'   or request \code{"julia"} with this workflow.
 
 #'
 #' @importFrom crayon red blue

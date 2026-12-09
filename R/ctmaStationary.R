@@ -23,7 +23,7 @@
   }
   if ((stationary || determinedDiffusions) && identical(backend, "julia")) {
     stop("These stationary options are not supported by the bundled backend='julia'. ",
-      "Use backend='ctsemjulia' with compatible experimental ctsem, or backend='stan' ",
+      "Use backend='ctsemjulia' with a compatible ctsem juliaFit version, or backend='stan' ",
       "with a ctsem version that supports stationary initialization.", call. = FALSE)
   }
   if (!is.null(stationaryVariance)) {
@@ -322,7 +322,7 @@
       "stationary switch is not needed on this Stan path.")
   } else if (old_block) {
     stop("This installed ctsem version disables stationary=TRUE. ",
-      "Use compatible experimental ctsem with CoTiMA2 backend='ctsemjulia', ",
+      "Use a compatible ctsem juliaFit version with CoTiMA2 backend='ctsemjulia', ",
       "or the supported zero-CINT determinedDiffusions=TRUE parameterization. ",
       "The stationary request was not silently ignored.",call.=FALSE)
   } else if (identical(backend,"stan") && "backend" %in% native_formals) {

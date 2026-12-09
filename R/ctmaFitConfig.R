@@ -11,12 +11,14 @@
 #' @param ... Model-building arguments accepted by [ctmaFit()]. Do not supply
 #'   `fit`; configuration always uses `fit=FALSE`. coresToUse also bounds
 #'   the bundled Julia pilot; the pilot does not re-detect a larger pool.
-#' @param backend Estimation backend: `"julia"`, `"stan"`, or experimental
-#'   `"ctsemjulia"`. The latter requires Charles Driver's compatible ctsem
-#'   `juliaFit` development version and currently supports ML only.
+#' @param backend Estimation backend: `"ctsemjulia"` (the default), ctsem's
+#'   native Julia engine, which requires Charles Driver's compatible ctsem
+#'   `juliaFit` development version and currently supports ML only in this
+#'   function; `"stan"`; or CoTiMA2's own `"julia"` engine, which was the
+#'   default of this function before.
 #' @param backendArgs Named backend controls. Explicit values are retained as
 #'   constraints and the recommended values are merged into this list. Calling
-#'   [ctmaBackendDefaults()] without arguments returns Stan defaults only.
+#'   [ctmaBackendDefaults()] without arguments returns native ctsem Julia defaults only.
 #' @param time_limit Approximate pilot budget in seconds. An individual Julia
 #'   likelihood or gradient evaluation cannot be interrupted midway.
 #' @param candidate_subject_threads Optional positive integer candidates.
@@ -36,7 +38,7 @@
 ctmaFitConfig <- function(
     ctmaInitFit = NULL,
     ...,
-    backend = c("julia", "stan", "ctsemjulia"),
+    backend = c("ctsemjulia", "stan", "julia"),
     backendArgs = list(),
     time_limit = 600,
     candidate_subject_threads = NULL,
@@ -55,7 +57,7 @@ ctmaFitConfig <- function(
   )
 
   backend <- match.arg(
-    tolower(backend), c("julia", "stan", "ctsemjulia")
+    tolower(backend)[1L], c("julia", "stan", "ctsemjulia")
   )
   time_limit <- as.numeric(time_limit)[1L]
   if (!is.finite(time_limit) || time_limit <= 0) {

@@ -5,16 +5,16 @@
 \title{Backend-specific default arguments}
 \usage{
 ctmaBackendDefaults(
-  backend = c("stan", "julia", "ctsemjulia"),
+  backend = c("ctsemjulia", "stan", "julia"),
   estimation = NULL,
   workflow = c("ctmaJuliaFit", "ctmaFit", "ctmaInit", "ctmaAllInvFit", "ctmaEqual",
     "ctmaReFit")
 )
 }
 \arguments{
-\item{backend}{Estimation backend: \code{"stan"} (the default),
-  \code{"julia"} for CoTiMA2's Julia engine, or experimental
-  \code{"ctsemjulia"} for ctsem's native Julia engine. It supports ML and,
+\item{backend}{Estimation backend: \code{"ctsemjulia"} (the default) for
+  ctsem's native Julia engine, \code{"stan"} (explicit opt-in), or
+  \code{"julia"} for CoTiMA2's Julia engine. The native engine supports ML and,
   with a compatible ctsem 4.x development version, Bayesian sampling with
   NUTS, SAEM, learned-map NUTS, or tempered SMC. NULL sampling defaults
   leave selection and tuning to ctsem. \code{intoverpop="auto"} delegates
@@ -37,7 +37,7 @@ current Julia workflows are \code{"ctmaJuliaFit"}, \code{"ctmaInit"},
 A fresh named list of backend-specific defaults.
 }
 \description{
-Return a fresh named list of backend controls. Stan remains CoTiMA's
+Return a fresh named list of backend controls. Native ctsem Julia is CoTiMA's
 default backend. During the compatibility phase, the Stan result is
 identical in value to the deprecated \code{CoTiMAStanctArgs} snapshot;
 Julia defaults are grouped by the public
@@ -51,9 +51,9 @@ remain top-level CoTiMA arguments. \code{backendArgs} is intended only for
 controls of the selected estimation engine.
 
 Calling \code{ctmaBackendDefaults()} without arguments returns the
-\code{"stan"} defaults; it does not display defaults for every backend.
-Request another backend explicitly, for example
-\code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaFit")}. Stan has no
+\code{"ctsemjulia"} defaults; it does not display defaults for every backend.
+Request the previous backend explicitly, for example
+\code{ctmaBackendDefaults("stan")}. Stan has no
 separate \code{uncertainty} entry in this list: Bayesian uncertainty comes
 from posterior draws, while optimized Stan fits use ctsem's corresponding
 estimation machinery. CoTiMA2's own \code{"julia"} backend exposes
