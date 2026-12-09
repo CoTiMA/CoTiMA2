@@ -17,13 +17,13 @@
 #' @details
 #' The separate ctmaMMtoCINT() helper already converts full joint covariances
 #' in both directions. This option also converts means and validates its inputs.
-#' Explicit conversion requires saved Stan physical matrix draws, identity loadings,
+#' Explicit conversion requires physical matrix draws from Stan or native ctsem Julia, identity loadings,
 #' continuous indicators, no predictors or person/study-varying drift, and fixed zero
 #' conditional T0VAR. Person-specific initial variation must be in T0MEANS. Only
 #' T0MEANS and the source intercept may vary by person; fixed components are allowed.
 #' The other intercept must be zero. Random-effect ordering is read from named
 #' physical popcov draws or ctsem setup indices, never inferred from positions.
-#' Native Julia fits, phantom-state RIs, nonlinear models, and multiple/non-identity
+#' Phantom-state RIs, nonlinear models, and multiple/non-identity
 #' indicators are rejected. Missing or ambiguous metadata/draws are errors.
 #' For z=(u0,r), x0=u0+r and b=-A r, so T=[I,I;0,-A]. The reverse matrix is
 #' [I,A^-1;0,-A^-1], acting on (x0,b). Both means and the full joint covariance
@@ -41,7 +41,10 @@
 #' Explicit results retain matrix columns est, SD, LL, UL but have unambiguous
 #' Mean_/Cov_ labels for all converted moments and all cross-covariances, plus LCS
 #' effects/constants. Attributes conversion and convertedDraws hold metadata and
-#' unrounded draws. The input fit is not modified.
+#' unrounded draws. The input fit is not modified. Native Julia extraction uses
+#' ctExtract() with one core and requires a single person level and positive
+#' affine random-parameter transforms. Point-only fits return NA for SD/LL/UL;
+#' extraction does not generate uncertainty draws or refit the model.
 #'
 #' @importFrom OpenMx expm
 #' @importFrom stats quantile

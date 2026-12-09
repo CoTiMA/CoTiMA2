@@ -9,6 +9,9 @@
   `ctmaPower()` and `ctmaEqual()` do not yet support the native backend and
   keep `backend="stan"` as their default. ML uncertainty remains the
   explicit CoTiMA2 Hessian setting.
+- Explicit `ctmaLCS()` intercept conversion also accepts native ctsem Julia
+  fits through `ctExtract()`, with single-level and affine-transform checks.
+  Point-only results have no uncertainty intervals. Legacy output is unchanged.
 
 - Documentation: `?ctmaCompute` now states the hand-off check for distributed
   ML candidates (`tasks = "likelihood"`) as implemented: rejection on

@@ -2836,12 +2836,15 @@ invariant to a consistent change of time units.
 \code{ctmaLCS(fit, interceptConversion = "cint\_to\_ri")} requests the reverse
 conversion; \code{"ri\_to\_cint"} requests the explicit forward conversion.
 The default \code{"legacy"} retains the historical table, heuristic ordering,
-and scaling behaviour. Explicit conversion requires saved physical Stan draws,
+and scaling behaviour. Explicit conversion uses physical Stan or native ctsem Julia draws,
 identity loadings, continuous indicators, no predictors or person/study-varying
 drift, and fixed zero conditional T0VAR, with initial variation represented by
 T0MEANS random effects. Fixed initial/intercept components are allowed. The
 other intercept must be fixed at zero. Multiple indicators, non-identity
-loadings, nonlinear models, phantom RI states and native Julia fits are rejected.
+loadings, nonlinear models and phantom RI states are rejected. Native Julia fits use
+\code{ctExtract()} and must have a single person level and positive affine
+random-parameter transforms. Point-only fits return missing SDs and interval
+bounds; the conversion neither refits nor generates uncertainty draws.
 Singular or ill-conditioned drift aborts reverse conversion and identifies the
 draw; unstable draws are retained with a warning. No draws are silently dropped.
 

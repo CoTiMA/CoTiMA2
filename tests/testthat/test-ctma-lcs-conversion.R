@@ -131,3 +131,73 @@ test_that('existing covariance helper agrees in both directions', {
  f<-lcs_fixture();f$ctstanmodelbase$continuoustime<-FALSE
  expect_error(ctmaLCS(f,interceptConversion='cint_to_ri'),'continuous-time')
 })
+
+
+julia_lcs_fixture <- function() {
+ f<-lcs_fixture();f$modelbase<-f$ctstanmodelbase
+ f$modelbase$subjectIDname<-'id';f$modelbase$groupIDnames<-character()
+ f$modelbase$pars$transform<-'10 * param'
+ f$ctstanmodelbase<-NULL
+ f$estimate<-list(rawposterior=matrix(0,3,4))
+ class(f)<-c('ctJuliaFit','ctFit');f
+}
+
+test_that('native Julia and Stan physical draws give identical converted moments', {
+ f<-julia_lcs_fixture();e<-f$stanfit$transformedpars;f$stanfit<-NULL
+ calls<-0L
+ local_mocked_bindings(ctExtract=function(object,subjectMatrices,cores) {
+   calls<<-calls+1L;expect_false(subjectMatrices);expect_identical(cores,1L);e
+ },.package='ctsem')
+ a<-ctmaLCS(f,interceptConversion='cint_to_ri')
+ b<-ctmaLCS(lcs_fixture(),interceptConversion='cint_to_ri')
+ expect_equal(attr(a,'convertedDraws'),attr(b,'convertedDraws'))
+ expect_identical(attr(a,'conversion')$backend,'ctsemjulia')
+ wrapped<-list(studyFitList=f,argumentList=list(scaleTime=.1))
+ expect_equal(ctmaLCS(wrapped,interceptConversion='cint_to_ri'),a)
+ expect_equal(calls,2L)
+ # No invented precision for an optimized fit without uncertainty draws.
+ f$estimate$rawposterior<-NULL
+ e<-lapply(e,function(x)if(length(dim(x))==3L)x[1,,,drop=FALSE] else x)
+ point<-ctmaLCS(f,interceptConversion='cint_to_ri')
+ expect_true(all(is.na(point[,c('SD','LL','UL')])))
+ expect_false(attr(point,'conversion')$uncertaintyAvailable)
+})
+
+test_that('Julia rejects ambiguous levels, nonlinear transforms and lost draws', {
+ f<-julia_lcs_fixture();e<-f$stanfit$transformedpars;f$stanfit<-NULL
+ local_mocked_bindings(ctExtract=function(...) e,.package='ctsem')
+ bad<-f;bad$modelbase$groupIDnames<-'study'
+ expect_error(ctmaLCS(bad,interceptConversion='cint_to_ri'),'grouping levels')
+ for(tf in c('exp(param)','-param','param * param')) {
+  bad<-f;bad$modelbase$pars$transform[bad$modelbase$pars$indvarying]<-tf
+  expect_error(ctmaLCS(bad,interceptConversion='cint_to_ri'),'positive affine')
+ }
+ bad<-f;bad$estimate$rawposterior<-matrix(0,4,4)
+ expect_error(ctmaLCS(bad,interceptConversion='cint_to_ri'),'number of saved draws')
+ e$popcov.person<-e$popcov
+ expect_error(ctmaLCS(f,interceptConversion='cint_to_ri'),'population covariance levels')
+})
+
+test_that('real ctsem Julia extraction converts a cached physical fixture', {
+ skip_if_not(exists('.ctBackendPopulationArrays',asNamespace('ctsem'),inherits=FALSE))
+ f<-julia_lcs_fixture();e<-f$stanfit$transformedpars;f$stanfit<-NULL
+ mats<-e[setdiff(names(e),'popcov')]
+ nr<-vapply(mats,function(x)dim(x)[2L],integer(1))
+ nc<-vapply(mats,function(x)dim(x)[3L],integer(1))
+ layout<-list(matrix=sub('^pop_','',names(mats)),nrow=unname(nr),ncol=unname(nc),
+   offset=c(0L,head(cumsum(nr*nc),-1L)))
+ flat<-do.call(rbind,lapply(mats,function(x)matrix(aperm(x,c(2,3,1)),ncol=3)))
+ nm<-dimnames(e$popcov)[[2L]]
+ popsd<-t(vapply(1:3,function(k)sqrt(diag(e$popcov[k,,])),numeric(4)))
+ f$model_spec<-list(nlatent=2L,nlatent_augmented=2L)
+ f$transformedpars<-list(samples=f$estimate$rawposterior,layout=layout,flat=flat,
+   cells=data.frame(matrix=character(),row=integer(),col=integer(),
+     param=character(),parnumber=integer(),randomeffect=logical(),stated=logical()),
+   populations=list(list(level='id',param=nm,parnumber=1:4,covariance=e$popcov/100)),
+   randomeffectlevels=list(list(level='id',popsd=popsd)),t0population=NULL)
+ # A complete ctsem cache: the public extraction method runs, no fitted engine
+ # or substituted extractor is involved. 10*param maps raw S/100 back to S.
+ a<-ctmaLCS(f,interceptConversion='cint_to_ri')
+ b<-ctmaLCS(lcs_fixture(),interceptConversion='cint_to_ri')
+ expect_equal(attr(a,'convertedDraws'),attr(b,'convertedDraws'))
+})

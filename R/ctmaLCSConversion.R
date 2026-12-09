@@ -36,11 +36,16 @@
     stop('interval must be positive; conditionTolerance must be between zero and one.',call.=FALSE)
   if (!is.numeric(digits)||length(digits)!=1L||!is.finite(digits)||digits<0||digits!=round(digits))
     stop('digits must be a nonnegative integer.',call.=FALSE)
-  fit <- if (!is.null(object$studyFitList$ctstanmodelbase)) object$studyFitList else object
+  fit <- if (!is.null(object$studyFitList) &&
+      (inherits(object$studyFitList, 'ctJuliaFit') ||
+       !is.null(object$studyFitList$ctstanmodelbase))) object$studyFitList else object
+  native <- inherits(fit, 'ctJuliaFit')
   model <- fit$ctstanmodelbase
-  if (is.null(model) || is.null(fit$stanfit$transformedpars))
-    stop('Explicit conversion requires saved ctsem Stan physical matrix draws and model metadata; native Julia/phantom-state fits are not supported.',call.=FALSE)
-  e <- fit$stanfit$transformedpars
+  if (native && is.null(model)) model <- fit$modelbase
+  if (native && is.null(model)) model <- fit$model
+  if (is.null(model) || (!native && is.null(fit$stanfit$transformedpars)))
+    stop('Explicit conversion requires a ctsem Stan or native Julia fit with physical matrices and model metadata.',call.=FALSE)
+  e <- if (!native) fit$stanfit$transformedpars else NULL
   p <- model$pars; n <- model$n.latent
   if (!is.data.frame(p) || !all(c('matrix','row','col','param','value','indvarying') %in% names(p)) ||
       length(n)!=1L || n<1 || model$n.manifest!=n)
@@ -53,11 +58,58 @@
   if (any(model$manifesttype != 0, na.rm=TRUE))
     stop('Explicit conversion currently requires continuous indicators.',call.=FALSE)
   allowed <- c('T0MEANS',if(direction=='cint_to_ri') 'CINT' else 'MANIFESTMEANS')
+  if (native) {
+    # Single person-level random effects only. A population covariance from a
+    # study/couple level must never be relabelled as person-level RI variation.
+    if (length(model$groupIDnames))
+      stop('Multiple grouping levels are not supported by explicit conversion.',call.=FALSE)
+    iv <- as.character(p$indvarying)
+    if (any(!is.na(iv) & !iv %in% c('TRUE','FALSE','0','1',model$subjectIDname)))
+      stop('Unsupported random-effect level in Julia model metadata.',call.=FALSE)
+    p$indvarying <- iv %in% c('TRUE','1',model$subjectIDname)
+  }
   varying <- p$indvarying %in% TRUE
   if (any(varying & !p$matrix %in% allowed))
     stop('Only initial means and the source intercept may vary between persons; varying drift/loadings or other random effects are unsupported.',call.=FALSE)
   if (any(!is.na(p$param) & grepl('[\\[\\]]',p$param)))
     stop('State-dependent/nonlinear parameter expressions are unsupported.',call.=FALSE)
+  if (native) {
+    # ctsem's natural popcov uses marginal SDs and raw correlations. It is an
+    # exact physical covariance for positively affine random-parameter
+    # transforms; nonlinear or sign-reversing transforms need another mapping.
+    affine <- function(expr) {
+      walk <- function(x) {
+        if (is.numeric(x) && length(x)==1L) return(c(x,0))
+        if (is.symbol(x) && as.character(x)=='param') return(c(0,1))
+        if (!is.call(x)) stop('unsupported')
+        op <- as.character(x[[1L]]); args <- lapply(as.list(x)[-1L],walk)
+        if (op=='(' && length(args)==1L) return(args[[1L]])
+        if (op %in% c('+','-') && length(args)==1L)
+          return(if(op=='-') -args[[1L]] else args[[1L]])
+        if(length(args)!=2L) stop('unsupported')
+        a<-args[[1L]];b<-args[[2L]]
+        if(op=='+') return(a+b)
+        if(op=='-') return(a-b)
+        if(op=='*' && a[2L]==0) return(a[1L]*b)
+        if(op=='*' && b[2L]==0) return(b[1L]*a)
+        if(op=='/' && b[2L]==0 && b[1L]!=0) return(a/b[1L])
+        stop('unsupported')
+      }
+      tryCatch({z<-walk(parse(text=expr)[[1L]]);all(is.finite(z))&&z[2L]>0},
+               error=function(e) FALSE)
+    }
+    if (any(varying) && (!'transform' %in% names(p) ||
+        !all(vapply(as.character(p$transform[varying]),affine,logical(1)))))
+      stop('Julia random effects require positive affine parameter transforms for exact physical covariance conversion.',call.=FALSE)
+    # Public backend dispatch; no estimation or uncertainty generation. ctsem
+    # uses stored draws when present, otherwise the single estimated point.
+    e <- ctsem::ctExtract(fit, subjectMatrices=FALSE, cores=1L)
+    if (any(grepl('^popcov\\.',names(e))))
+      stop('Multiple population covariance levels are unsupported.',call.=FALSE)
+    expected <- if (is.matrix(fit$estimate$rawposterior)) nrow(fit$estimate$rawposterior) else 1L
+    if (!is.null(e$pop_DRIFT) && dim(e$pop_DRIFT)[1L]!=max(1L,expected))
+      stop('Julia extraction changed the number of saved draws; no draws may be dropped.',call.=FALSE)
+  }
   A <- e$pop_DRIFT
   if (!is.numeric(A)||length(dim(A))!=3L||!identical(dim(A)[2:3],c(as.integer(n),as.integer(n))))
     stop('Saved physical DRIFT draws are required.',call.=FALSE)
@@ -164,9 +216,9 @@
   colnames(constants)<-paste0('LCSConstantChange_',latent)
   values<-cbind(values,constants)
   ans<-t(vapply(as.data.frame(values),function(x)c(est=mean(x),SD=if(length(x)>1)stats::sd(x) else NA_real_,
-    LL=stats::quantile(x,.025,names=FALSE),UL=stats::quantile(x,.975,names=FALSE)),numeric(4)))
+    LL=if(length(x)>1)stats::quantile(x,.025,names=FALSE) else NA_real_,UL=if(length(x)>1)stats::quantile(x,.975,names=FALSE) else NA_real_),numeric(4)))
   ans<-round(ans,digits)
-  attr(ans,'conversion')<-list(direction=direction,scaleFactor=s,interval=interval,stable=stable,
+  attr(ans,'conversion')<-list(backend=if(native)'ctsemjulia' else 'stan', uncertaintyAvailable=nd>1L, direction=direction,scaleFactor=s,interval=interval,stable=stable,
     initialState='Person-specific initial state; fixed zero conditional T0VAR',
     uncertainty='Saved physical draws; no claim of identification or valid posterior approximation')
   attr(ans,'convertedDraws')<-list(mean=means,covariance=covs,lcsEffects=transitions,lcsConstantChange=constants)
