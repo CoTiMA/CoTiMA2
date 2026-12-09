@@ -489,7 +489,7 @@ sampling diagnostic. Compare runtime using effective samples per second,
 and state explicitly when the compared fits use different integration targets.
 
 The package source contains a separate engineering validation suite for the
-experimental \code{backend="ctsemjulia"}.  It simulates known subject- and
+native default \code{backend="ctsemjulia"}.  It simulates known subject- and
 study-level heterogeneity. Random-effect distributions are generated on
 ctsem's unconstrained raw scale, whereas \code{popsd.study} reports the induced
 standard deviation after the parameter transformation. The suite therefore
@@ -1065,7 +1065,7 @@ init <- ctmaInit(primaryStudies = studyList, n.latent = 2,
 
 
 \subsection*{Native quadrature refinement and stored diagnostics}
-With a compatible recent experimental ctsem, request
+With a compatible recent ctsem juliaFit version, request
 \code{backendArgs = list(intoverpop = "quadrature")} to refine an optimized
 Laplace fit with random effects. This option requires \code{optimize = TRUE};
 it is not a sampler and is not needed for a model without random effects.

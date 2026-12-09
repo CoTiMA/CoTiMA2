@@ -49,8 +49,8 @@ Unsupported legacy random-effect covariance constructions are rejected.
 The native pooled extension described below explicitly maps saturated study
 contrasts to stationary covariance coordinates while keeping drift common.
 
-For CoTiMA2, use \texttt{backend="ctsemjulia"} with a compatible experimental
-ctsem version. The bundled \texttt{backend="julia"} does not implement
+For CoTiMA2, use the default \texttt{backend="ctsemjulia"} with a compatible
+ctsem juliaFit version. The bundled \texttt{backend="julia"} does not implement
 these options. Stan depends on the installed ctsem version; a native-only
 stationary implementation cannot be requested through Stan.
 

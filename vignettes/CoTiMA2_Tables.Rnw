@@ -148,7 +148,7 @@ Blank cells identify entries absent from a model; they are not replaced by zero.
 
 \subsection{Regular Stan fits and retained draws}
 The table function supports regular ctsem Stan fits, both directly and inside
-CoTiMA fit objects. Julia and the experimental ctsem branch are not needed for
+CoTiMA fit objects. Julia and the ctsem juliaFit branch are not needed for
 this path. A pooled CoTiMA model stores a single native fit directly in
 \code{studyFitList}; an initial fit stores a list of primary fits. Both layouts
 are supported.

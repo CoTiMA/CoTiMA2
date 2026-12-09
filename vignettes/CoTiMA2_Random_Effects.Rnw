@@ -1734,7 +1734,7 @@ init <- ctmaInit(primaryStudies = studyList, n.latent = 2,
 
 \clearpage
 \subsection*{Native quadrature refinement and stored diagnostics}
-With a compatible recent experimental ctsem, request
+With a compatible recent ctsem juliaFit version, request
 \code{backendArgs = list(intoverpop = "quadrature")} to refine an optimized
 Laplace fit with random effects. This option requires \code{optimize = TRUE};
 it is not a sampler and is not needed for a model without random effects.
