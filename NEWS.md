@@ -1,3 +1,14 @@
+# CoTiMA2 0.15.4
+
+- Add optional ctmaFit referenceStudy selection by N, T, NT or original ID;
+  retain NULL as the reproducible default and select after exclusions.
+- Add experimental info selection using eligible cached native ML drift
+  uncertainty, with transparent candidate scores and ineligibility reasons.
+- Preserve aligned study metadata, supplied moderators and cluster labels;
+  reject raw starts when reference selection changes the study order.
+- Fix native ctsemjulia draw extraction for ctmaBiG and historical empty
+  individual-moderator placeholders during study exclusion.
+
 # CoTiMA2 0.15.3
 
 - Adapt legacy Stan calls to ctsem 4 sampling arguments: omit unused sampler

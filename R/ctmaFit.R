@@ -61,6 +61,22 @@
 #' @param moderatedDrift labels for drift effects that are moderated (default = all drift effects)
 #' @param modsToCompare when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used
 #' @param optimize if set to FALSE, Stan’s Hamiltonian Monte Carlo sampler is used (default = TRUE = maximum a posteriori / importance sampling) .
+#' @param referenceStudy Optional reference selection after study exclusions. NULL
+#'   preserves input order. Case-insensitive N, T and NT select the largest sample
+#'   size, number of scheduled waves and their product; ties retain the first
+#'   candidate. A numeric or character original study ID selects that study.
+#'   The chosen study moves last, the dummy-reference position; other order is
+#'   preserved. With WEC this selects the omitted contrast, not a reference-study
+#'   interpretation of the baseline. Raw inits cannot be reused after reordering.
+#'   Experimental info maximizes minus log determinant of the cached drift-draw
+#'   covariance divided by the number of drift cells. It currently requires
+#'   native ctsemjulia unpenalized ML primary fits with converged optimization,
+#'   no weak directions, unrepaired Hessian covariance and a nonsingular joint
+#'   covariance for all drift cells (fixed drift cells are unsupported). It uses
+#'   the common initialization time scale and generates no new fits or draws.
+#'   Ineligible studies and scores are recorded in referenceSelection$candidates;
+#'   no eligible study is an error. This precision heuristic is not guaranteed
+#'   to improve convergence and is not an identification certificate.
 #' @param primaryStudyList A preparation object defining the studies and their exact order by original study ID. Study fits, cached data and initialization metadata are matched together. Raw starting values must belong to this same model, study order and parameter layout.
 #' @param priors With optimization, TRUE requests MAP for the stan and ctsemjulia backends.
 #'   The bundled julia optimizer supports ML only and rejects TRUE when optimize=TRUE.
@@ -370,7 +386,7 @@ ctmaFit <- function(
     stationary=FALSE,
     determinedDiffusions=FALSE,
     stationaryVariance=NULL,
-    compute=NULL, model=NULL, pointEstimate="auto", ...)
+    compute=NULL, model=NULL, pointEstimate="auto", referenceStudy=NULL, ...)
 {  # begin function definition (until end of file)
   if (!is.null(model) && missing(pointEstimate) && !is.null(model$argumentList$pointEstimate))
     pointEstimate <- model$argumentList$pointEstimate
@@ -378,6 +394,7 @@ ctmaFit <- function(
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaFit")
   if (inherits(model, "CoTiMAModel")) return(.ctmaRunConvertedModel(
     model, match.call(expand.dots = TRUE), parent.frame(), "fit"))
+  if (!is.null(model) && !is.null(referenceStudy)) stop("referenceStudy requires a ctmaInitFit or a converted data workflow; it cannot reorder an existing pooled model.",call.=FALSE)
   if (!is.null(model)) return(.ctmaFitExistingModel(
     model, match.call(expand.dots = FALSE), backend, backendArgs,
     optimize, priors, fit, coresToUse, chains, iter, inits, verbose, pointEstimate))
@@ -653,6 +670,22 @@ ctmaFit <- function(
   # optimizer raw TI starts must not be applied to the original unshuffled order.
   if (!is.null(primaryStudyList)) {
     ctmaInitFit <- .ctmaFitStudyOrder(ctmaInitFit, .ctmaPrepSelectionIDs(primaryStudyList))
+  }
+
+  if (!is.null(referenceStudy) && !is.null(primaryStudyList))
+    ctmaInitFit$primaryStudyList <- primaryStudyList
+  reference_selection <- .ctmaSelectReference(ctmaInitFit, referenceStudy,
+    inits = if (!is.null(inits)) inits else if (!is.null(backendArgs$inits)) backendArgs$inits else if (!is.null(re_backend_args$inits)) re_backend_args$inits else CoTiMAStanctArgs$inits,
+    weighted = identical(studyCoding, "weighted"))
+  ctmaInitFit <- reference_selection$init
+  if (!is.null(reference_selection$selection)) {
+    if (!is.null(primaryStudyList)) primaryStudyList <- ctmaInitFit$primaryStudyList
+    if (!is.null(cluster)) {
+      selection <- reference_selection$selection
+      if (length(cluster) != length(selection$originalOrder)) stop(
+        "cluster must match the retained study order before reference selection.",call.=FALSE)
+      cluster <- cluster[match(selection$studyOrder,selection$originalOrder)]
+    }
   }
 
   #######################################################################################################################
@@ -2559,6 +2592,8 @@ ctmaFit <- function(
   results$moderatorCoding <- moderatorCoding
   class(results) <- "CoTiMAFit"
   results$argumentList$pointEstimate <- pointEstimate
+  results$argumentList$referenceStudy <- referenceStudy
+  results$referenceSelection <- reference_selection$selection
   if (isTRUE(fit) && is.list(results$summary))
     results$summary <- .ctmaPointSummary(results$summary,results,pointEstimate,optimize,priors)
 
@@ -2664,9 +2699,13 @@ ctmaFit <- function(
     results$excelSheets <- wb
   } #end if (fit == TRUE) {
 
-  if (!is.null(re_backend_args)) return(invisible(.ctmaFitExistingOtherBackend(
-    results, NULL, backend, re_backend_args, optimize, priors, requested_fit,
-    coresToUse, chains, iter, inits, verbose, cotima_call)))
+  if (!is.null(re_backend_args)) {
+    re_result <- .ctmaFitExistingOtherBackend(
+      results, NULL, backend, re_backend_args, optimize, priors, requested_fit,
+      coresToUse, chains, iter, inits, verbose, cotima_call)
+    re_result$referenceSelection <- results$referenceSelection
+    return(invisible(re_result))
+  }
 
   if (julia_fit_requested) {
     if (!is.null(inits)) resolved_backend_args$inits <- inits
@@ -2695,6 +2734,7 @@ ctmaFit <- function(
       cotima_call = cotima_call,
       backend_args = resolved_backend_args
     )
+    julia_result$referenceSelection <- results$referenceSelection
     return(invisible(julia_result))
   }
 

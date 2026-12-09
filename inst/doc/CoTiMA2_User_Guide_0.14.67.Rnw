@@ -64,11 +64,11 @@
 
 \vspace{0.5cm}{\large A package for R to perform\\Continuous Time Meta-Analysis\par}
 
-\vspace{1.0cm}{Version 0.15.3\par}
+\vspace{1.0cm}{Version 0.15.4\par}
 
 \vspace{1.0cm}{Christian Dormann\par}
 
-{November 30, 2026\par}
+{December 3, 2026\par}
 
 \vfill{Chair of Business Education \& Management, Johannes Gutenberg University\par}
 
@@ -5228,5 +5228,75 @@ contain different point summaries, identified in each model's table notes.
 The reporting policy does not change the definitions of the post-hoc GLS
 and moment estimators. Their inputs remain the study estimates and draw
 summaries explicitly supplied to those procedures.
+
+\section{Choosing the reference study in a pooled fit}
+\label{sec:reference-study-selection}
+Study dummy coding expresses each study-specific parameter relative to one
+reference study. The optional \code{referenceStudy} argument of
+\code{ctmaFit()} chooses that study after exclusions. It is not an argument
+of \code{ctmaInit()}, which fits the primary studies separately.
+\code{NULL}, the default, preserves the supplied order and existing behaviour.
+\code{"N"} selects the largest sample, \code{"T"} the most scheduled waves,
+and \code{"NT"} the largest product of sample size and scheduled waves.
+These are size heuristics, not measurements of statistical information.
+With incomplete data, scheduled waves need not equal observed waves per person.
+Selectors are case-insensitive; a numeric or character original study ID can
+also be supplied. Ties choose the first eligible study in the retained order.
+
+\begin{verbatim}
+# Reuse existing primary fits; no new ctmaInit() is required.
+pooled <- ctmaFit(
+  ctmaInitFit = initFit,
+  activeDirectory = activeDirectory,
+  backend = "ctsemjulia",
+  referenceStudy = "N"
+)
+# Add primaryStudyList = reducedStudies to exclude studies first.
+# Alternatively: referenceStudy = 38 (original study ID).
+pooled$referenceSelection
+\end{verbatim}
+
+The chosen study moves to the last position, which is the omitted study in
+CoTiMA's dummy coding; the remaining studies retain their relative order.
+Definitions, primary fits, cached data, moderators and study statistics move
+together without changing original study IDs. Cluster labels supplied for
+the retained input order are reordered too. Raw starting vectors must not
+be reused when the order changes. With weighted effect coding (WEC), the
+selection instead determines the omitted contrast: the baseline remains
+WEC-centred, rather than becoming the selected study's effect. For hierarchical
+RE models, this does not redefine the population mean as a reference-study effect.
+Changing coding may change implied Bayesian priors when the same priors are
+placed on differently coded coefficients. Automatic selection does not prove
+better convergence or identification. It is unavailable when directly reusing
+an already constructed pooled model; rebuild from the initialization data.
+
+\subsection{Experimental information-based selection}
+\code{referenceStudy = "info"} reuses saved native \code{ctsemjulia}
+unpenalized ML primary fits. For each eligible study it forms the joint
+covariance matrix $V$ of all dynamic drift cells from cached transformed
+uncertainty draws, and scores it as $-\log\det(V)/p$, where $p$ is the number
+of drift cells. Higher values indicate a smaller joint uncertainty region.
+This is a draw-based precision proxy inspired by D-optimality, not an exact
+Fisher-information calculation. All studies must represent the same drift
+cells on the common initialization time scale. It is not a Bayesian posterior
+precision ranking and is not guaranteed to choose the numerically best reference.
+
+Eligibility requires a recorded converged, nonsaturated optimization, no weak
+identification directions, recorded unrepaired Hessian covariance, sufficient
+cached draws, and a nonsingular drift covariance. Fixed drift cells are
+currently unsupported. Other backends and incomplete historical diagnostics
+are ineligible. No models are fitted and no new draws are generated.
+Candidate scores and exclusion reasons are retained in
+\code{pooled$referenceSelection$candidates}. If none qualify, selection stops;
+it does not silently substitute another criterion. Choose \code{"N"} or an
+explicit ID if information diagnostics are unavailable. These eligibility
+screens do not certify confidence intervals.
+
+\paragraph{Compatibility corrections.}
+Native \code{ctsemjulia} primary draws are extracted through \code{ctExtract()}
+for \code{ctmaBiG()}; missing uncertainty draws still cause an error. Historical
+short \code{ind.mod.List} fields containing only \code{NULL}/\code{NA}
+placeholders no longer prevent study exclusions when no individual moderator
+is declared. Actual misaligned moderator data remain an error.
 
 \end{document}

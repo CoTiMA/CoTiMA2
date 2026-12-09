@@ -12,6 +12,15 @@
   ix <- match(target, ids); n <- length(ids)
   take <- function(x, name) {
     if (!length(x)) return(x)
+    # Historical initializations can contain only a partial list of NULL/NA
+    # placeholders when no person-level moderators were supplied.
+    if (name == "ind.mod.List" && length(x) != n && is.list(x) &&
+        all(vapply(x, function(z) is.null(z) ||
+          (is.atomic(z) && length(z) == 1L && is.na(z)), logical(1))) &&
+        !any(vapply(studies, function(s) {
+          k <- s$rawData$n.ind.mod
+          is.numeric(k) && length(k) == 1L && !is.na(k) && k > 0
+        }, logical(1)))) return(rep(list(NA), length(ix)))
     if (length(x) != n) stop("Initialization field '", name,
       "' is not aligned with studyList; regenerate the initialization object.", call. = FALSE)
     x[ix]
@@ -29,10 +38,11 @@
   # Match its independent original IDs instead of indexing it positionally.
   prep <- init$primaryStudyList
   if (!is.null(prep)) {
-    prepids <- as.character(unlist(prep$studyNumbers, use.names = FALSE))
+    prepids <- as.character(.ctmaPrepSelectionIDs(prep))
     if (anyNA(prepids) || anyDuplicated(prepids) || !all(target %in% prepids))
       stop("Initialization preparation has inconsistent original study IDs.", call. = FALSE)
     j <- match(target, prepids)
+    prep_length <- length(prep$studyNumbers)
     indexed <- c("studyNumbers", "empcovs", "deltas", "sampleSizes", "moderators",
       "source", "pairwiseNs", "rawData", "startValues", "emprawList", "emprawLongList",
       "empMeans", "empVars", "ageM", "malePercent", "occupation", "country", "alphas",
@@ -41,7 +51,7 @@
     for (name in intersect(indexed, names(prep))) {
       x <- prep[[name]]
       if (!length(x)) next
-      if (length(x) != length(prepids)) stop("Initialization prep field '", name,
+      if (length(x) != prep_length) stop("Initialization prep field '", name,
         "' is not aligned with its studyNumbers.", call. = FALSE)
       prep[name] <- list(x[j])
     }

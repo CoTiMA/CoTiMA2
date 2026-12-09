@@ -13,6 +13,26 @@ order_init <- function() {
       confidenceIntervals=matrix(ids,ncol=1,dimnames=list(paste('Study No',ids),'lo'))),
     studyDesign=data.frame(study=ids,nWaves=3L),n.studies=3L)
 }
+test_that('partial absent-moderator placeholders do not block exclusions', {
+  x <- order_init(); x$ind.mod.List <- list(NA)
+  y <- .ctmaFitStudyOrder(x, c(30, 10))
+  expect_identical(y$ind.mod.List, list(NA, NA))
+  x$ind.mod.List <- list(NULL, NA)
+  expect_identical(.ctmaFitStudyOrder(x, c(30, 10))$ind.mod.List, list(NA, NA))
+  # Reported historical layout: 52 studies, 51 empty moderator slots.
+  historical <- list(studyList=lapply(1:52, function(i)
+    list(originalStudyNo=i, rawData=list(n.ind.mod=0))),
+    ind.mod.List=rep(list(NULL), 51))
+  retained <- setdiff(1:52, c(13, 32))
+  result <- .ctmaFitStudyOrder(historical, retained)
+  expect_length(result$ind.mod.List, 50)
+  expect_equal(vapply(result$studyList, `[[`, integer(1), 'originalStudyNo'), retained)
+  x$ind.mod.List <- list(matrix(1:4, 2))
+  expect_error(.ctmaFitStudyOrder(x, 10), 'ind.mod.List.*not aligned')
+  x$ind.mod.List <- list(NA)
+  x$studyList[[1]]$rawData <- list(n.ind.mod=1)
+  expect_error(.ctmaFitStudyOrder(x, 10), 'ind.mod.List.*not aligned')
+})
 test_that('study order and all aligned caches follow original identities', {
   x<-order_init();before<-x;set.seed(11);seed<-.Random.seed
   y<-.ctmaFitStudyOrder(x,c(30,10,20))
@@ -59,4 +79,12 @@ test_that('unnamed historical confidence-interval rows follow initialization ord
   y<-.ctmaFitStudyOrder(x,c(30,10))
   expect_equal(unname(y$summary$confidenceIntervals[,1]),c(30,10))
   expect_equal(dim(y$summary$confidenceIntervals),c(2,1))
+})
+
+test_that('reference ordering accepts confirmed empty prep closing rows', {
+  x <- order_init()
+  for(n in c('studyNumbers','sampleSizes','moderators','emprawList'))
+    x$primaryStudyList[[n]] <- c(x$primaryStudyList[[n]],list(NA))
+  y <- .ctmaFitStudyOrder(x,c(30,10))
+  expect_equal(unlist(y$primaryStudyList$studyNumbers),c(30,10))
 })

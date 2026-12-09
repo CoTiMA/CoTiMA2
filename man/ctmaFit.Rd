@@ -64,6 +64,7 @@ ctmaFit(
   compute = NULL,
   model = NULL,
   pointEstimate = "auto",
+  referenceStudy = NULL,
   ...
 )
 }
@@ -153,6 +154,24 @@ nonzero baseline log odds with centered initial latent means.}
 \item{modsToCompare}{when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used}
 
 \item{optimize}{if set to FALSE, Stan’s Hamiltonian Monte Carlo sampler is used (default = TRUE = maximum a posteriori / importance sampling) .}
+
+\item{referenceStudy}{Optional reference selection after study exclusions. NULL
+preserves input order. Case-insensitive N, T and NT select the largest sample
+size, number of scheduled waves and their product; ties retain the first
+candidate. A numeric or character original study ID selects that study.
+The chosen study moves last, the dummy-reference position; other order is
+preserved. With WEC this selects the omitted contrast, not a reference-study
+interpretation of the baseline. Raw inits cannot be reused after reordering.
+Experimental info maximizes minus log determinant of the cached drift-draw
+covariance divided by the number of drift cells. It currently requires
+native ctsemjulia unpenalized ML primary fits with converged optimization,
+no weak directions, unrepaired Hessian covariance and a nonsingular joint
+covariance for all drift cells (fixed drift cells are unsupported). It uses
+the common initialization time scale and generates no new fits or draws.
+Ineligible studies and scores are recorded in referenceSelection$candidates;
+no eligible study is an error. This precision heuristic is not guaranteed
+to improve convergence and is not an identification certificate.}
+
 
 \item{primaryStudyList}{A preparation object defining the studies and their exact order by original study ID. Study fits, cached data and initialization metadata are matched together. Raw starting values must belong to this same model, study order and parameter layout.}
 

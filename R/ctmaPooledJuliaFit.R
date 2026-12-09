@@ -4,7 +4,7 @@
   out <- fit
   out$studyFitList <- fit
   for (name in c("data", "ctModel", "ctModelText", "studyList", "emprawList",
-      "statisticsList", "moderatorCoding", "n.latent", "activeDirectory", "model.type", "plot.type")) {
+      "statisticsList", "moderatorCoding", "referenceSelection", "n.latent", "activeDirectory", "model.type", "plot.type")) {
     value <- setup[[name, exact = TRUE]]
     if (!is.null(value)) out[[name]] <- value
   }

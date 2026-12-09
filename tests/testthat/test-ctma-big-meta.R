@@ -147,3 +147,15 @@ test_that("ctmaBiG explains missing Julia transformed results", {
     "uncertainty=TRUE.*transformed=TRUE"
   )
 })
+
+test_that('native Julia BiG extraction uses ctExtract and requires uncertainty draws', {
+  draws <- array(1:20, c(5,2,2))
+  local_mocked_bindings(ctExtract=function(...)list(pop_DRIFT=draws,
+    pop_DIFFUSIONcov=draws+10,pop_T0cov=draws+20),.package='ctsem')
+  fit <- structure(list(estimate=list(rawposterior=matrix(1:10,5))),class='ctJuliaFit')
+  result <- CoTiMA2:::.ctmaBiGExtractStudy(fit,2)
+  expect_identical(result$backend,'ctsemjulia')
+  expect_equal(result$estimate[1:4],as.vector(t(apply(draws,c(2,3),mean))))
+  fit$estimate$rawposterior <- matrix(1:2,1)
+  expect_error(CoTiMA2:::.ctmaBiGExtractStudy(fit,2),'no uncertainty draws')
+})
