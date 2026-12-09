@@ -2764,9 +2764,11 @@ est     SD      LL      UL
 
 \noindent \emph{Figure }\emph{76}\emph{.} LCS Results and CoTiMA Results of a CoTiMA Model with the Argument \code{indVarying = ``CINT''} Created in Figure 74 and Figure 75(eta1 = demands; eta2 = burnout; \code{ctmaLCS})
 
+\noindent\textbf{Historical output.} Figure 76 is a retained historical illustration, not a freshly validated fit or confidence-interval calculation. The later reference replay found problematic RI/IV curvature and uncertainty (see the validation discussion). The legacy CINT path does not rescale its intercept covariance when undoing time scaling; do not treat these rows as consistently converted original-time intercept moments. The explicit conversion below handles that scaling.
+
 Figure 76 shows that the initial means of the two latent variables, that is the mean latent scores at Time 0, were 0.0 for both variables. The same applies to the mean of their manifest indicators because we deal with standardized variables here.
 
-As noted earlier, what is termed a (linear) slope in dual LCS models corresponds to the continuous time intercepts in CoTiMA. The slopes/intercepts are also 0.0 for both variables because variables are standardized.
+Rows 5--6 use the historical label SlopeMean\_Cint for continuous-time intercepts, not for discrete-time constant-change parameters. The displayed values are close to zero; standardization alone does not force a dynamic intercept to zero. The exact interval conversion is given below.
 
 The next four lines \#7 to \#10 show the continuous time auto and cross effects. Their sizes were very similar to those presented at the bottom of Figure 73, even though the ones presented here were based on a more restrictive CoTiMA.
 
@@ -2774,13 +2776,110 @@ Lines \#11 to \#14 each show the carry-over effects of latent variables over tim
 
 Lines \#15 to \#18 each show the mutual influences of latent variables over time. Like the continuous time cross effects in lines \#9 and \#10, the coupling effects and cross-lagged effects were not significant either.
 
-Prediction errors are shown next. Lines \#22 to \#24 display the continuous time covariance of the innovation terms as summarized in the diffusion matrix, and lines \#22 to \#24 the discrete time dynamic error covariances.
+Prediction errors are shown next. Lines \#19 to \#21 display the continuous time covariance of the innovation terms as summarized in the diffusion matrix, and lines \#22 to \#24 the discrete time dynamic error covariances.
 
 Although it is possible to separate prediction error from measurement error in CoTiMA, this typically requires more than three time points in practice. Therefore, the measurement error covariances matrix was fixed to 0.0 (default in CoTiMA) and line \#25 to \#27 contain only zeros.
 
 Lines \#28 to \#30 displays the Time 0 covariance matrix of the two latent variables. Since we deal with standardized variables, this is actually a correlation matrix.
 
-Finally, lines \#31 and \#32 show the variances of the slopes in LCS parlance or the variance of the continuous time intercepts in CoTiMA terminology, respectively. Further, lines \#33 and \#34 display the covariance and correlation of the slopes/intercepts of the two latent variables. Thus, this is the between-person covariance/correlation of demands and exhaustion, which is positive and significant, and which has been demonstrated in literally thousands of studies.
+Finally, lines \#31 and \#32 show the variances of the slopes in LCS parlance or the variance of the continuous time intercepts in CoTiMA terminology, respectively. Further, lines \#33 and \#34 display the covariance and correlation of the slopes/intercepts of the two latent variables. These are covariances of continuous-time intercepts in the historical parameterization, not automatically covariances of manifest random intercepts. Converting between them requires the full transformation below; substantive inference also requires valid fitted uncertainty.
+
+\paragraph{Exact intercept conversions and their limits.}
+For identity loadings, let $u(t)$ be the within-person deviation and $r$ the
+person-specific manifest random intercept. With $y(t)=u(t)+r$ and
+$du/dt=A u$, the total state satisfies $dy/dt=A y+b$, where $b=-Ar$.
+The initial state therefore changes from $u_0$ to $x_0=u_0+r$.
+The joint vector is ordered as initial states first, intercepts second:
+\[
+ z_{\mathrm{RI}}=\begin{pmatrix}u_0\\r\end{pmatrix},\qquad
+ z_{\mathrm{CINT}}=\begin{pmatrix}x_0\\b\end{pmatrix}
+ =Tz_{\mathrm{RI}},\qquad
+ T=\begin{pmatrix}I&I\\0&-A\end{pmatrix}.
+\]
+Means and the \emph{full} covariance transform as
+\[
+ \mu_{\mathrm{CINT}}=T\mu_{\mathrm{RI}},\qquad
+ \Sigma_{\mathrm{CINT,joint}}=T\Sigma_{\mathrm{RI,joint}}T^\top,
+ \qquad \operatorname{Var}(b)=A\operatorname{Var}(r)A^\top.
+\]
+The two minus signs cancel in the intercept variance, but not generally in
+cross-covariances. For invertible $A$, put $B=A^{-1}$. Then
+\[
+ r=-Bb,\quad u_0=x_0+Bb,\quad
+ T^{-1}=\begin{pmatrix}I&B\\0&-B\end{pmatrix},\quad
+ \mu_r=-B\mu_b,\quad \Sigma_r=B\Sigma_b B^\top.
+\]
+Writing the CINT joint covariance as
+$\left(\begin{smallmatrix}P&C\\C^\top&Q\end{smallmatrix}\right)$ gives
+\[
+ \operatorname{Var}(u_0)=P+CB^\top+BC^\top+BQB^\top,\qquad
+ \operatorname{Cov}(u_0,r)=-CB^\top-BQB^\top.
+\]
+These identities retain nonzero initial-state/intercept cross-covariances.
+Algebraic invertibility is not stability: $r$ is an attracting equilibrium
+only when all eigenvalues of $A$ have negative real parts.
+
+For an interval $\Delta$, the transition is $F_\Delta=\exp(A\Delta)$.
+The diagonal of $F_\Delta-I$ gives LCS proportional effects and its off-diagonal
+entries give coupling effects. A continuous-time intercept $b$ is \emph{not}
+the discrete LCS constant change:
+\[
+ d_\Delta=\int_0^\Delta\exp(Au)b\,du
+          =A^{-1}(F_\Delta-I)b
+\]
+(the final expression requires invertible $A$). If model time equals $s$ times
+original time, $A_{\rm original}=sA_{\rm model}$ and
+$b_{\rm original}=sb_{\rm model}$. The CINT joint covariance is scaled with
+$\operatorname{diag}(I,sI)$ on both sides. Consequently the recovered RI is
+invariant to a consistent change of time units.
+
+\code{ctmaLCS(fit, interceptConversion = "cint\_to\_ri")} requests the reverse
+conversion; \code{"ri\_to\_cint"} requests the explicit forward conversion.
+The default \code{"legacy"} retains the historical table, heuristic ordering,
+and scaling behaviour. Explicit conversion requires saved physical Stan draws,
+identity loadings, continuous indicators, no predictors or person/study-varying
+drift, and fixed zero conditional T0VAR, with initial variation represented by
+T0MEANS random effects. Fixed initial/intercept components are allowed. The
+other intercept must be fixed at zero. Multiple indicators, non-identity
+loadings, nonlinear models, phantom RI states and native Julia fits are rejected.
+Singular or ill-conditioned drift aborts reverse conversion and identifies the
+draw; unstable draws are retained with a warning. No draws are silently dropped.
+
+The explicit result is a matrix with columns \code{est, SD, LL, UL}. Mean rows describe initial deviations and manifest RIs (reverse), or total
+initial levels and continuous-time intercepts (forward). Labels begin with
+\code{Mean\_}; \code{Cov\_} rows identify all covariances, including cross-covariances.
+Attributes \code{conversion} and \code{convertedDraws} retain metadata and
+unrounded draws. Transformations, matrix exponentials and covariance products
+are applied \emph{before} uncertainty summaries, separately for every saved draw.
+Parameter uncertainty in a common drift is allowed; between-person drift
+variation is not. These summaries do not validate the fitted uncertainty.
+
+The following reproducible matrix example needs no model fitting:
+% GUIDE_AUDIT_KIND: code; algebra only, no estimation
+\begin{lstlisting}[language=R]
+A <- matrix(c(-0.4, 0.1, -0.2, -0.7), 2)
+I <- diag(2); Z <- matrix(0, 2, 2)
+mu <- c(1, 2, 0.5, -0.3)  # u0, then r
+H <- matrix(seq_len(16) / 20, 4)
+S <- tcrossprod(H) + diag(4) # includes nonzero cross-covariances
+T <- rbind(cbind(I, I), cbind(Z, -A))
+B <- solve(A)
+U <- rbind(cbind(I, B), cbind(Z, -B))
+mu_cint <- drop(T %*% mu)
+S_cint <- T %*% S %*% t(T)
+stopifnot(isTRUE(all.equal(drop(U %*% mu_cint), mu)),
+          isTRUE(all.equal(U %*% S_cint %*% t(U), S)))
+Delta <- 1
+F <- OpenMx::expm(A * Delta)
+proportional <- diag(F) - 1
+coupling <- F[row(F) != col(F)]
+constant_change <- solve(A, (F - I) %*% mu_cint[3:4])
+# For a compatible saved fit (not created by this algebra example):
+# ri <- ctmaLCS(fit, interceptConversion = "cint_to_ri", interval = 1)
+# attr(ri, "convertedDraws")$covariance
+\end{lstlisting}
+
+The existing function \texttt{ctmaMMtoCINT()} already provides covariance-only conversion in both directions. The explicit \texttt{ctmaLCS()} option additionally converts means and checks the assumptions described above.
 
 \subsection{Synthesizing Pseudo Raw Data Directly (\code{ctmaPRaw})}
 \label{sec:ctma-praw-direct}

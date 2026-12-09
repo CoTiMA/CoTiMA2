@@ -10,6 +10,39 @@
 #' @param undoTimeScaling Whether (TRUE) or not (FALSE) LCS results should be provided ignoring the scaleTime argument used in ctmaFit.
 #' @param digits Number of digits used for rounding (in outputs)
 #'
+#' @param interceptConversion "legacy" preserves the historical table. "cint_to_ri"
+#'   or "ri_to_cint" requests explicit draw-wise intercept conversion (see Details).
+#' @param interval Positive interval in the selected time units, for explicit conversion.
+#' @param conditionTolerance Reciprocal condition-number threshold for reverse conversion.
+#' @details
+#' The separate ctmaMMtoCINT() helper already converts full joint covariances
+#' in both directions. This option also converts means and validates its inputs.
+#' Explicit conversion requires saved Stan physical matrix draws, identity loadings,
+#' continuous indicators, no predictors or person/study-varying drift, and fixed zero
+#' conditional T0VAR. Person-specific initial variation must be in T0MEANS. Only
+#' T0MEANS and the source intercept may vary by person; fixed components are allowed.
+#' The other intercept must be zero. Random-effect ordering is read from named
+#' physical popcov draws or ctsem setup indices, never inferred from positions.
+#' Native Julia fits, phantom-state RIs, nonlinear models, and multiple/non-identity
+#' indicators are rejected. Missing or ambiguous metadata/draws are errors.
+#' For z=(u0,r), x0=u0+r and b=-A r, so T=[I,I;0,-A]. The reverse matrix is
+#' [I,A^-1;0,-A^-1], acting on (x0,b). Both means and the full joint covariance
+#' (including cross-covariances) are transformed for every saved draw. Reverse
+#' conversion fails on singular/ill-conditioned A; unstable A is algebraically
+#' allowed with a warning but does not define an attracting long-term equilibrium.
+#' Original-time conversion multiplies A and b by scaleTime, and applies the same
+#' scaling to both covariance axes. TRUE uses stored metadata; FALSE uses model
+#' time; a positive numeric undoTimeScaling supplies the multiplier explicitly.
+#' exp(A*interval)-I gives proportional (diagonal) and coupling (off-diagonal)
+#' effects. LCSConstantChange is integral(exp(A*u),u=0..interval) b, not b itself.
+#' Summaries are means, SDs and 2.5/97.5 percentiles of transformed draws; they do
+#' not certify identification or the validity of saved Gaussian approximations.
+#' The legacy route retains its original positional heuristic and CINT scaling.
+#' Explicit results retain matrix columns est, SD, LL, UL but have unambiguous
+#' Mean_/Cov_ labels for all converted moments and all cross-covariances, plus LCS
+#' effects/constants. Attributes conversion and convertedDraws hold metadata and
+#' unrounded draws. The input fit is not modified.
+#'
 #' @importFrom OpenMx expm
 #' @importFrom stats quantile
 #' @importFrom ctsem ctExtract
@@ -25,9 +58,20 @@
 #'
 #'
 #' @param ... Reserved. Unknown arguments are rejected with a migration hint where applicable.
-ctmaLCS <- function(CoTiMAFit=NULL, undoTimeScaling=TRUE, digits=4, ...) {
+ctmaLCS <- function(CoTiMAFit=NULL, undoTimeScaling=TRUE, digits=4, ...,
+                    interceptConversion=c("legacy", "cint_to_ri", "ri_to_cint"),
+                    interval=1, conditionTolerance=1e-10) {
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaLCS")
 
+  interceptConversion <- match.arg(interceptConversion)
+  if (interceptConversion != "legacy")
+    return(.ctmaLCSExplicit(CoTiMAFit, interceptConversion, undoTimeScaling,
+                           digits, interval, conditionTolerance))
+  if (!identical(as.numeric(interval), 1))
+    stop("Non-unit interval requires an explicit interceptConversion.", call.=FALSE)
+
+  # Compatibility path: its historical detection/order assumptions are retained.
+  # Use an explicit conversion for metadata-checked ordering and time scaling.
   if (is.null(CoTiMAFit$studyFitList$stanfit) & is.null(CoTiMAFit$stanfit)) {
 
     ErrorMsg <- "\nA fitted CoTiMA object has to be supplied to compute LCS results \nGood luck for the next try!"
@@ -64,6 +108,10 @@ ctmaLCS <- function(CoTiMAFit=NULL, undoTimeScaling=TRUE, digits=4, ...) {
   if (is.null(fit$standata$priors)) fit$standata$priors <- 0
   #
   e <- ctExtract(fit)
+  # t_model = scaleTime * t_original, so rates in original units multiply
+  # by scaleTime. Legacy output uses Delta=1 in those units. This path scales
+  # A and diffusion covariance, but historically does NOT rescale source CINT
+  # or its popcov; the explicit conversion path scales these consistently.
   e$pop_DRIFT <- e$pop_DRIFT * scaleTime
 
   # get random intercept stats
@@ -75,6 +123,13 @@ ctmaLCS <- function(CoTiMAFit=NULL, undoTimeScaling=TRUE, digits=4, ...) {
 
 
   if ( mmRI ) { # if random intercepts are modelled as manifest means instead cint
+    # Legacy ordering assumption: popcov describes z=(u0,r), the random
+    # initial within-person deviation followed by manifest RI, with identity
+    # loadings and zero source CINT. This heuristic does not verify that order.
+    # y=u+r changes initial state to x0=u0+r. Since dy/dt=A(y-r), b=-A*r.
+    # T=[I,I;0,-A] transforms every block: initial variance, intercept variance
+    # and initial/intercept cross-covariance. Var(b)=(-A)Var(r)(-A)'=A Var(r) A':
+    # the two minus signs cancel only in this covariance block.
     #### IDEA: Transformation matrix describing popcov_MM into popciv_cint transformations and then popcov_cint <- trans %*% popcov_mm %*% t(trans) (see: #https://stats.stackexchange.com/questions/113700/covariance-of-a-random-vector-after-a-linear-transformation)
     print("Cints (slope means), T0means (initial means), and T0covs (initial (co-)vars) are calculated based on a model with individually varying manifest means instead of Cints.")
     e$popcov_est <- e$popcov
@@ -220,6 +275,10 @@ ctmaLCS <- function(CoTiMAFit=NULL, undoTimeScaling=TRUE, digits=4, ...) {
   proportionsLL <- autoregressionsLL <- proportionsUL <- autoregressionsUL <- c()
   for (j in 1:dim(e$pop_DRIFT)[1]) {
     drift_samples[[j]] <- e$pop_DRIFT[j,,]
+    # F(Delta)=exp(A*Delta), here Delta=1. Diagonal F-I entries are LCS
+    # proportional effects; off-diagonal entries are coupling effects.
+    # Transform uncertainty draws BEFORE summarizing: exp(mean(A)) is different.
+    # A CT intercept b is not the discrete constant integral exp(A*u)b du.
     expm_drift_samples[[j]] <- expm(e$pop_DRIFT[j,,])
     expm_drift_minus1_samples[[j]] <- expm_drift_samples[[j]]  - diag(n.latent)
   }

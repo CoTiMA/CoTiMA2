@@ -7,7 +7,9 @@
 ctmaLCS(
   CoTiMAFit = NULL,
   undoTimeScaling = TRUE,
-  digits = 4, ...
+  digits = 4, ...,
+  interceptConversion = c("legacy", "cint_to_ri", "ri_to_cint"),
+  interval = 1, conditionTolerance = 1e-10
 )
 }
 \arguments{
@@ -16,6 +18,10 @@ ctmaLCS(
 \item{CoTiMAFit}{Fitted CoTiMA object.}
 
 \item{undoTimeScaling}{Whether (TRUE) or not (FALSE) LCS results should be provided ignoring the scaleTime argument used in ctmaFit.}
+
+\item{interceptConversion}{"legacy", "cint_to_ri", or "ri_to_cint"; see Details.}
+\item{interval}{Positive interval in selected time units for explicit conversion.}
+\item{conditionTolerance}{Reciprocal condition-number threshold for reverse conversion.}
 
 \item{digits}{Number of digits used for rounding (in outputs)}
 
@@ -29,6 +35,35 @@ LCS models can be estimated with CT CLPM, but results have to be transformed. Wh
 between and within persons, LCS models are virtually impossible to fit. However, CT CLPM models can be
 fitted, and the results - after transformation - show what LCS estimates would have been (cf Voelke & Oud,
 2015; their terminology to label LCS effects is used in the output created by ctmaLCS)
+}
+\details{
+The separate ctmaMMtoCINT() helper already converts full joint covariances
+in both directions. This option also converts means and validates its inputs.
+Explicit conversion requires saved Stan physical matrix draws, identity loadings,
+continuous indicators, no predictors or person/study-varying drift, and fixed zero
+conditional T0VAR. Person-specific initial variation must be in T0MEANS. Only
+T0MEANS and the source intercept may vary by person; fixed components are allowed.
+The other intercept must be zero. Random-effect ordering is read from named
+physical popcov draws or ctsem setup indices, never inferred from positions.
+Native Julia fits, phantom-state RIs, nonlinear models, and multiple/non-identity
+indicators are rejected. Missing or ambiguous metadata/draws are errors.
+For z=(u0,r), x0=u0+r and b=-A r, so T=[I,I;0,-A]. The reverse matrix is
+[I,A^-1;0,-A^-1], acting on (x0,b). Both means and the full joint covariance
+(including cross-covariances) are transformed for every saved draw. Reverse
+conversion fails on singular/ill-conditioned A; unstable A is algebraically
+allowed with a warning but does not define an attracting long-term equilibrium.
+Original-time conversion multiplies A and b by scaleTime, and applies the same
+scaling to both covariance axes. TRUE uses stored metadata; FALSE uses model
+time; a positive numeric undoTimeScaling supplies the multiplier explicitly.
+exp(A*interval)-I gives proportional (diagonal) and coupling (off-diagonal)
+effects. LCSConstantChange is integral(exp(A*u),u=0..interval) b, not b itself.
+Summaries are means, SDs and 2.5/97.5 percentiles of transformed draws; they do
+not certify identification or the validity of saved Gaussian approximations.
+The legacy route retains its original positional heuristic and CINT scaling.
+Explicit results retain matrix columns est, SD, LL, UL but have unambiguous
+Mean_/Cov_ labels for all converted moments and all cross-covariances, plus LCS
+effects/constants. Attributes conversion and convertedDraws hold metadata and
+unrounded draws. The input fit is not modified.
 }
 \examples{
 \dontrun{
