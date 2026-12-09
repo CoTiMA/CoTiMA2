@@ -11,3 +11,16 @@
 
 *[Kk]opie*
 *KOPIE*
+
+# Vignette build artifacts (sources are the .Rnw files and figures/)
+/vignettes/*.aux
+/vignettes/*-concordance.tex
+/vignettes/*.log
+/vignettes/*.out
+/vignettes/*.pdf
+/vignettes/*.synctex.gz
+/vignettes/*.tex
+/vignettes/*.toc
+
+# Local outputs of user-guide example runs
+/tests/user_guide_examples/
