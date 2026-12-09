@@ -64,11 +64,11 @@
 
 \vspace{0.5cm}{\large A package for R to perform\\Continuous Time Meta-Analysis\par}
 
-\vspace{1.0cm}{Version 0.15.4\par}
+\vspace{1.0cm}{Version 0.15.5\par}
 
 \vspace{1.0cm}{Christian Dormann\par}
 
-{December 3, 2026\par}
+{December 9, 2026\par}
 
 \vfill{Chair of Business Education \& Management, Johannes Gutenberg University\par}
 
@@ -2781,6 +2781,74 @@ Although it is possible to separate prediction error from measurement error in C
 Lines \#28 to \#30 displays the Time 0 covariance matrix of the two latent variables. Since we deal with standardized variables, this is actually a correlation matrix.
 
 Finally, lines \#31 and \#32 show the variances of the slopes in LCS parlance or the variance of the continuous time intercepts in CoTiMA terminology, respectively. Further, lines \#33 and \#34 display the covariance and correlation of the slopes/intercepts of the two latent variables. Thus, this is the between-person covariance/correlation of demands and exhaustion, which is positive and significant, and which has been demonstrated in literally thousands of studies.
+
+\subsection{Synthesizing Pseudo Raw Data Directly (\code{ctmaPRaw})}
+\label{sec:ctma-praw-direct}
+
+\code{ctmaInit} calls \code{ctmaPRaw} automatically to create pseudo raw data from the correlation matrices of the primary studies. Users can also call \code{ctmaPRaw} directly, for example to share a synthetic version of their own longitudinal data set instead of the original data. When called directly, \code{ctmaPRaw} can read an original raw data file, compute all required summary statistics locally, synthesize new cases from these statistics, and export the synthesized data in wide or long format. This section describes this direct use. When \code{ctmaPRaw} is called by \code{ctmaInit}, only \code{activeDirectory} is handed over, and the automatic synthesis behaves as before.
+
+\paragraph{Required layout of the original data.} The file named in \code{primaryRawData} is read from \code{activeDirectory}. Files ending in \code{.rds} are read with \code{readRDS}, files ending in \code{.csv} with \code{read.csv}, and all other files with \code{read.table(header = TRUE)}. Time-varying variables must be named \code{<variable>\_T<k>}, that is, \code{V1\_T0}, \code{V2\_T0}, \code{V1\_T1}, \code{V2\_T1}, and so on; every variable must be present at every time point, and time points must be numbered from \code{T0} without gaps. Optional columns \code{dT1}, \code{dT2}, \ldots{} contain the time intervals, and an optional column \code{id} is ignored. Column names must be unique. All further columns are ignored unless they are named in \code{includeTIPreds}.
+
+\paragraph{Missing time points.} As in CoTiMA and ctsem, a time interval of 0.001 (an interval of 0 cannot be used) marks a missing time point. If \code{dT<k>} equals 0.001 for a case in the original file, the values of this case at time point \code{T<k>} are treated as missing, and the interval is not used to compute the study-level interval. If \code{delta\_t} contains 0.001 at position \code{k}, time point \code{T<k>} is missing for all cases: it is exported as missing in wide format and omitted in long format. Only \code{T<k>} itself is affected; later time points remain.
+
+\paragraph{Arguments for direct use.}
+\begin{itemize}
+\item \code{activeDirectory}: the directory from which \code{primaryRawData} is read and to which \code{export} is written. It is required whenever \code{primaryRawData} or \code{export} is used. A trailing \code{/} is added if it is missing.
+\item \code{primaryRawData}: the file name of the original data set. All moments (means, covariances and sample sizes per missingness pattern) are computed from this file on the user's computer. The original data are then no longer used. Therefore, \code{empCovMat}, \code{empNMat}, \code{empN}, \code{empMeanVector}, \code{empVarVector}, and \code{patternSummaries} must not be supplied together with \code{primaryRawData}.
+\item \code{missingIn}: the value(s) that code missing data in the original file (default \code{NA}), for example \code{missingIn = c(-99, -999)}. They apply to the time-varying variables, the time-independent predictors, and the \code{dT} columns.
+\item \code{includeTIPreds}: the names of time-independent predictors in the original file (e.g., \code{c("age", "sex")}). They are synthesized jointly with the time-varying variables, so that their correlations with these variables are preserved. Predictors that only take the values 0 and 1 are synthesized as binary variables.
+\item \code{binaries}: as in the other synthesis routes, a 0/1 family vector for the time-varying variables (0 = continuous, 1 = binary), repeated across time points; for example, \code{binaries = c(0, 1)} declares the second of two variables as binary.
+\item \code{delta\_t}: the time intervals between measurement occasions. If it is omitted, the means of the \code{dT} columns of the original file are used.
+\item \code{export}: \code{NULL} (default; nothing is written) or a file name in \code{activeDirectory}. The file type follows the extension: \code{.rds} (\code{saveRDS}), \code{.csv} (\code{write.csv}), or otherwise a whitespace-delimited table. Existing files are overwritten with a message, but the original data file can never be overwritten.
+\item \code{exportFormat}: \code{"wide"} (default) or \code{"long"}.
+\item \code{includeTimePoints} and \code{includeTimeIntervals}: add the time points (\code{T0}, \code{T1}, \ldots) and/or the time intervals (\code{dT1}, \code{dT2}, \ldots) to the exported file. They require \code{export}; otherwise a warning is printed and they are ignored.
+\item \code{missingOut}: the code written for missing values in the exported file (default \code{NA}), for example \code{missingOut = -99}. It must not occur among the synthesized values.
+\item \code{keepRangeOfVariables} (default \code{TRUE}): synthesized values of continuous variables are kept within the minimum and maximum observed in the original file. Within each missingness pattern, values outside this range are set to the nearest bound, and the means and covariances of the pattern are then restored exactly (binary and constant columns remain unchanged). This is repeated until all values lie within the range. If this does not succeed, the values are set to the bounds and the remaining deviations of the moments are reported in \code{\$rangeAudit}.
+\item \code{keepIntegerVariables} (default \code{TRUE}): variables that take only integer values in the original file (e.g., age, year of birth, sum scores; binary variables excepted) are synthesized with integer values. A controlled rounding within each missingness pattern keeps the pattern means exactly, whereas variances and covariances change slightly (about 1/12 for variances; see \code{\$integerRounding}). It is applied after \code{keepRangeOfVariables}, so integer bounds remain respected.
+\item \code{keepIntegerTime} (default \code{TRUE}): if all observed time intervals in the \code{dT} columns are integers, each interval is set to its most frequent value instead of its mean (see \code{\$integerTime}).
+\item \code{minGroupN} and \code{seed}: missingness patterns with fewer than \code{minGroupN} cases (default 20) are not synthesized, and a fixed \code{seed} makes the synthesis reproducible.
+\end{itemize}
+
+\paragraph{Exported formats.} In wide format, the columns are the time-varying variables (\code{V1\_T0}, \code{V2\_T0}, \code{V1\_T1}, \ldots), then the time-independent predictors, then the time points \code{T0}, \code{T1}, \ldots{} (if requested), and the time intervals \code{dT1}, \code{dT2}, \ldots{} as the last columns (if requested). If time columns are requested, measurement occasions that are missing entirely for a case are skipped, as in \code{ctmaInit}, so that the time columns describe the observed occasions of each case. In long format, which can be used directly with ctsem, each row is one observed occasion of a case. The columns are \code{id}, \code{time}, \code{dT} (only if \code{includeTimeIntervals = TRUE}; 0 in the first row of each case), the variables without time suffix (\code{V1}, \code{V2}, \ldots), and the time-independent predictors. The \code{id} values are always \code{1}, \ldots, \code{N}; original identifiers are never exported. Column names that would occur twice in the export (for example, a predictor called \code{time}) are rejected.
+
+% GUIDE_AUDIT_KIND: code
+\begin{lstlisting}[language=R]
+
+activeDirectory <- "/Users/me/project/" # SET A VALID PATH
+synth <- ctmaPRaw(activeDirectory = activeDirectory,
+                  primaryRawData = "myPanel.csv",
+                  missingIn = c(-99, -999),
+                  includeTIPreds = c("age", "sex"),
+                  binaries = c(0, 1),
+                  export = "myPanel_synthetic.csv",
+                  exportFormat = "wide",
+                  includeTimePoints = TRUE,
+                  includeTimeIntervals = TRUE,
+                  missingOut = -99,
+                  seed = 20261208)
+synth$exportFile # path of the written file
+synth$audit      # retained and omitted missingness patterns
+
+# the same data in long format for ctsem
+ctmaPRaw(activeDirectory = activeDirectory, primaryRawData = "myPanel.csv",
+         missingIn = c(-99, -999), includeTIPreds = c("age", "sex"),
+         binaries = c(0, 1), export = "myPanel_synthetic_long.rds",
+         exportFormat = "long", includeTimeIntervals = TRUE, seed = 20261208)
+\end{lstlisting}
+
+\noindent \emph{Figure.} Synthesizing and Exporting Pseudo Raw Data from an Original Data File with \code{ctmaPRaw}
+
+\paragraph{Export without an original data file.} Synthesized data can also be exported when \code{ctmaPRaw} is called with summary statistics (\code{empCovMat}, \code{empN} or \code{empNMat}, optionally \code{empMeanVector}). In this case, \code{delta\_t} must be supplied for long format or for time columns. If all column names of \code{empCovMat} follow the \code{<variable>\_T<k>} convention, they determine which variable and time point each column belongs to; otherwise the columns are assumed to be ordered by time point (\code{V1\_T0}, \code{V2\_T0}, \ldots, \code{V1\_T1}, \ldots), as in \code{ctmaInit}. \code{primaryRawData} and \code{includeTIPreds} are only available when \code{ctmaPRaw} is called directly.
+
+% GUIDE_AUDIT_KIND: code
+\begin{lstlisting}[language=R]
+
+ctmaPRaw(empCovMat = myCorrelationMatrix, empN = 250,
+         activeDirectory = activeDirectory, export = "fromMoments.csv",
+         exportFormat = "long", delta_t = c(6, 6))
+\end{lstlisting}
+
+\paragraph{Limitations.} The synthesized data reproduce means, covariances and sample sizes per missingness pattern, not the original cases. No original rows or identifiers are copied, but binary and constant values necessarily coincide with original values, and moment synthesis is no formal privacy guarantee. Patterns below \code{minGroupN} are omitted, which can change correlations slightly; \code{synth\$audit} lists all omitted patterns. Time points and intervals are study-level values (one interval per pair of occasions), because individual intervals cannot be synthesized from moments. Matching means and covariances does not guarantee that binary-outcome models yield estimates equivalent to those from the original data. All notes on these adjustments are printed in the standard CoTiMA frame. With \code{keepIntegerVariables = TRUE}, an exact reproduction of a full-information maximum-likelihood fit on the original data, as obtained with continuous synthesis, holds only approximately.
 
 \section{APA-style parameter tables (\code{ctmaTables})}
 \label{sec:ctma-tables}

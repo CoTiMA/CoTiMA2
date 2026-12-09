@@ -1,8 +1,8 @@
 Package: CoTiMA2
 Type: Package
 Title: Experimental Continuous Time Meta-Analysis 2.0 ('CoTiMA2')
-Version: 0.15.4
-Date: 2026-12-03
+Version: 0.15.5
+Date: 2026-12-09
 Authors@R: c(person("Christian", "Dormann", role = c("aut","cph")),
             person("Markus", "Homberg", email = "cotima@uni-mainz.de", role = c("aut", "com", "cre")),
             person("Olga", "Diener", role = c("ctb")),
@@ -34,8 +34,8 @@ Imports: Matrix (>= 1.7.3), MBESS (>= 5.0.1), crayon (>= 1.3.4), psych
         abind (>= 1.4-5), openxlsx (>= 4.2.2), zcurve (>= 1.0.7),
         scholar (>= 0.2.0), stringi (>= 1.0.7), MASS, parallelly,
         methods
-Suggests: officer, flextable, expm, xml2, testthat (>= 3.0.0), rstan
-        (>= 2.32.0), JuliaCall, JuliaConnectoR, posterior, knitr,
+Suggests: lpSolve, officer, flextable, expm, xml2, testthat (>= 3.0.0),
+        rstan (>= 2.32.0), JuliaCall, JuliaConnectoR, posterior, knitr,
         withr, callr, ps
 VignetteBuilder: knitr
 SystemRequirements: Julia (>= 1.10) for the optional Julia estimation

@@ -1,3 +1,25 @@
+# CoTiMA2 0.15.5
+
+- Export `ctmaPRaw()` for direct use. New arguments `activeDirectory`,
+  `primaryRawData`, `includeTIPreds`, `delta_t`, `missingIn`, `missingOut`,
+  `export`, `exportFormat` (CoTiMA wide or ctsem long), `includeTimePoints` and
+  `includeTimeIntervals`: synthesize pseudo raw data directly from an original
+  raw data file (moments computed locally, missingness-pattern synthesis) and
+  export them. `ctmaInit()` passes its `activeDirectory`; its synthesis
+  behavior is unchanged.
+- A time interval of 0.001 in `delta_t` or in `dT<k>` columns marks a missing
+  time point (exported as missing in wide format, omitted in long format).
+- With `primaryRawData`, `keepRangeOfVariables`, `keepIntegerVariables` and
+  `keepIntegerTime` (all default TRUE) keep synthesized values within the
+  observed range, keep integer-valued variables integer (pattern means exact)
+  and use the most frequent integer interval; deviations are reported in
+  `$rangeAudit`, `$integerRounding` and `$integerTime`.
+- Exact continuous/binary listwise synthesis and aggregate missingness-pattern
+  synthesis via `binaries` and `patternSummaries`; omitted groups are audited
+  and mixed pairwise sample sizes never exceed supplied targets. Gaussian calls
+  retain their existing behavior; only explicit seeds restore the caller's RNG
+  state. Moment matching does not guarantee equivalent binary-model estimates.
+
 # CoTiMA2 0.15.4
 
 - Add optional ctmaFit referenceStudy selection by N, T, NT or original ID;
