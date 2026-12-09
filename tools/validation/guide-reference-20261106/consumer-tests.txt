@@ -1,0 +1,11 @@
+Experimental CoTiMA 2.0 package (CoTiMA2 version 0.14.59). The original CoTiMA package can remain installed separately.
+Note: This is the experimental CoTiMA 2.0 package (version 0.14.59).
+Loaded 118 CoTiMA2 example object(s) into .
+CoTiMAInitFit_3 summary/cache/long/tables PASS
+CoTiMAInitFit_6_new summary/cache/long/tables PASS
+CoTiMAInitFit_6_NUTS summary/cache/long/tables PASS
+CoTiMAInitFit_6 summary/cache/long/tables PASS
+CoTiMAInitFit_D_BO summary/cache/long/tables PASS
+Note: This is the experimental CoTiMA 2.0 package (version 0.14.59).
+Removed 118 unchanged CoTiMA2 example object(s).
+PASS: 118 named data files loaded/unloaded; duplicate stores identical.

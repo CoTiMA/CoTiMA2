@@ -1,0 +1,3 @@
+"model","draws","finite","nonnegative_max_real_eigenvalue","unstable_fraction","max_real_eigenvalue","max_raw_cov_eigenvalue","max_gradient","minus2ll","scaleTime"
+"RI",100000,100000,15464,0.15464,38.556363575273,494.765208349471,0.0181829180377804,49306.51362414,0.1
+"IV",100000,100000,0,0,-0.616724575857908,278.349367368563,0.00954582628912704,49515.30274802,0.48
