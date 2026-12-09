@@ -31,7 +31,10 @@
 #'   computed locally from this file and the data are synthesized by missingness
 #'   pattern; empCovMat, empNMat, empN, empMeanVector, empVarVector and
 #'   patternSummaries must then be omitted.
-#' @param missingValues Optional value(s) coding missing data in primaryRawData (e.g. -99).
+#' @param missingIn Value(s) coding missing data in primaryRawData (default NA;
+#'   e.g. c(-99, -999)). Applied to time-varying variables, TI predictors and dT columns.
+#' @param missingOut Code written for missing values in the exported file (default NA,
+#'   e.g. -99). Must not occur among the synthesized values.
 #' @param includeTIPreds Optional character vector naming time-independent predictors
 #'   in primaryRawData (e.g. c("age", "sex")). They are synthesized jointly with the
 #'   time-varying variables; 0/1 predictors are synthesized as binary.
@@ -45,6 +48,17 @@
 #'   predictors, then optional T0, T1, ... and dT1, dT2, ... as the last columns.
 #'   Long (ctsem format): id, time, optional dT, variables, TI predictors.
 #' @param includeTimePoints Add time points T0, T1, ... to a wide export.
+#' @param keepIntegerVariables With primaryRawData, synthesize variables that have
+#'   only integer values (e.g. age, Likert items) with integer values (default TRUE).
+#'   Controlled rounding keeps the means per missingness pattern; variances and
+#'   covariances change slightly (reported in integerRounding).
+#' @param keepRangeOfVariables With primaryRawData, keep synthesized values of
+#'   continuous variables within the range observed in primaryRawData (default
+#'   TRUE). Per missingness pattern, values are clipped and the moments restored,
+#'   iteratively; if this does not converge, values are clipped and remaining
+#'   moment deviations are reported in rangeAudit.
+#' @param keepIntegerTime With primaryRawData, use the most frequent value of each
+#'   dT column instead of its mean when all intervals are integers (default TRUE).
 #' @param includeTimeIntervals Add time intervals dT1, dT2, ... to a wide export
 #'   (and a dT column to a long export). Both require export; otherwise a warning
 #'   is issued and they are ignored.
@@ -121,10 +135,12 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
                      matrixType=c("covariance", "correlation"), seed=NULL,
                      timeout=30L, maxBinary=8L, tolerance=1e-8,
                      countTolerance=1e-6, patternSummaries=NULL, minGroupN=20L,
-                     activeDirectory=NULL, primaryRawData=NULL, missingValues=NULL,
+                     activeDirectory=NULL, primaryRawData=NULL, missingIn=NA,
+                     missingOut=NA,
                      includeTIPreds=NULL, delta_t=NULL, export=NULL,
                      exportFormat=c("wide", "long"), includeTimePoints=FALSE,
-                     includeTimeIntervals=FALSE)
+                     includeTimeIntervals=FALSE, keepIntegerVariables=TRUE,
+                     keepIntegerTime=TRUE, keepRangeOfVariables=TRUE)
 {
   exportFormat <- match.arg(exportFormat)
   exporting <- .ctmaPRawCheckExportArgs(export=export, exportFormat=exportFormat,
@@ -132,6 +148,7 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
     activeDirectory=activeDirectory, primaryRawData=primaryRawData,
     includeTIPreds=includeTIPreds)
   activeDirectory <- .ctmaPRawDirectory(activeDirectory)
+  missing <- .ctmaPRawCheckMissing(missingIn, missingOut)
 
   layout <- NULL
   if (!is.null(primaryRawData)) {
@@ -144,8 +161,9 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
            paste(names(supplied)[supplied], collapse=", "),
            "; all moments are computed from the primary raw data.", call.=FALSE)
     prepared <- .ctmaPRawPrepareRawData(primaryRawData=primaryRawData,
-      activeDirectory=activeDirectory, missingValues=missingValues,
-      includeTIPreds=includeTIPreds, binaries=binaries, delta_t=delta_t)
+      activeDirectory=activeDirectory, missingIn=missing$missingIn,
+      includeTIPreds=includeTIPreds, binaries=binaries, delta_t=delta_t,
+      keepIntegerTime=.ctmaPRawFlag(keepIntegerTime, "keepIntegerTime"))
     layout <- prepared$layout
     result <- .ctmaPRawSynthesize(empCovMat=prepared$correlation,
       empNMat=prepared$N, binaries=prepared$binaries, matrixType="correlation",
@@ -153,6 +171,42 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
       countTolerance=countTolerance, patternSummaries=prepared$patternSummaries,
       minGroupN=minGroupN, studyNumber=studyNumber)
     colnames(result$data) <- prepared$columnNames
+    if (.ctmaPRawFlag(keepRangeOfVariables, "keepRangeOfVariables")) {
+      continuous <- prepared$columnNames[prepared$binaries == 0]
+      ranged <- .ctmaPRawKeepRange(result$data, prepared$ranges, continuous)
+      if (!is.null(ranged$audit)) {
+        result$data <- ranged$data
+        result$rangeAudit <- ranged$audit
+        failed <- sum(!ranged$audit$converged)
+        .ctmaPRawNote(paste0(
+          "Synthesized values were kept within the observed range of each variable ",
+          "in primaryRawData (keepRangeOfVariables = TRUE; ",
+          nrow(ranged$audit), " missingness pattern(s) adjusted). ",
+          if (failed) paste0("In ", failed, " pattern(s) the moments could not be ",
+            "restored exactly after clipping; see $rangeAudit.")
+          else "Means and covariances per pattern were restored exactly (see $rangeAudit)."))
+      }
+    }
+    if (.ctmaPRawFlag(keepIntegerVariables, "keepIntegerVariables") &&
+        length(prepared$integerColumns)) {
+      rounded <- .ctmaPRawRoundIntegers(result$data, prepared$integerColumns)
+      result$data <- rounded$data
+      result$integerRounding <- rounded$diagnostics
+      .ctmaPRawNote(paste0(
+        "Variables with only integer values in primaryRawData (",
+        paste(prepared$integerColumns, collapse=", "),
+        ") were synthesized with integer values (keepIntegerVariables = TRUE). ",
+        "Means per missingness pattern are preserved; variances and covariances ",
+        "change slightly (see $integerRounding)."))
+    }
+    if (!is.null(prepared$integerTime)) {
+      result$integerTime <- prepared$integerTime
+      .ctmaPRawNote(paste0(
+        "All time intervals in primaryRawData are integers. Each interval was set to ",
+        "its most frequent value (", paste(prepared$integerTime$interval, "=",
+        prepared$integerTime$used, collapse=", "), ") instead of its mean ",
+        "(keepIntegerTime = TRUE)."))
+    }
   } else {
     # without export, return exactly what the synthesis engine returns
     # (including the historical invisibility of Gaussian results)
@@ -180,7 +234,8 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
       includeTimeIntervals=includeTimeIntervals)
     result$exportFile <- .ctmaPRawWriteExport(exportData,
       file=paste0(activeDirectory, export),
-      protect=if (!is.null(primaryRawData)) paste0(activeDirectory, primaryRawData))
+      protect=if (!is.null(primaryRawData)) paste0(activeDirectory, primaryRawData),
+      missingOut=missing$missingOut)
     message("Synthesized data exported to ", result$exportFile)
     return(invisible(result))
   }
@@ -211,7 +266,7 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
     result <- .ctmaPRawPairwise(patternSummaries, empNMat, empCovMat,
       binaries=binaries, minGroupN=minGroupN, seed=seed, timeout=timeout,
       maxBinary=maxBinary, tolerance=tolerance, countTolerance=countTolerance)
-    message(synthesis_note)
+    .ctmaPRawNote(sub("^Note: ", "", synthesis_note))
     return(result)
   }
   if (!is.null(binaries) &&
@@ -220,7 +275,7 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
       empMeanVector=empMeanVector, empVarVector=empVarVector, binaries=binaries,
       matrixType=matrixType, seed=seed, timeout=timeout, maxBinary=maxBinary,
       tolerance=tolerance, countTolerance=countTolerance)
-    message(synthesis_note)
+    .ctmaPRawNote(sub("^Note: ", "", synthesis_note))
     return(result)
   }
 

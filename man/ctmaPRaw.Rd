@@ -22,13 +22,17 @@ ctmaPRaw(
   minGroupN = 20L,
   activeDirectory = NULL,
   primaryRawData = NULL,
-  missingValues = NULL,
+  missingIn = NA,
+  missingOut = NA,
   includeTIPreds = NULL,
   delta_t = NULL,
   export = NULL,
   exportFormat = c("wide", "long"),
   includeTimePoints = FALSE,
-  includeTimeIntervals = FALSE
+  includeTimeIntervals = FALSE,
+  keepIntegerVariables = TRUE,
+  keepIntegerTime = TRUE,
+  keepRangeOfVariables = TRUE
 )
 }
 \arguments{
@@ -77,7 +81,11 @@ computed locally from this file and the data are synthesized by missingness
 pattern; empCovMat, empNMat, empN, empMeanVector, empVarVector and
 patternSummaries must then be omitted.}
 
-\item{missingValues}{Optional value(s) coding missing data in primaryRawData (e.g. -99).}
+\item{missingIn}{Value(s) coding missing data in primaryRawData (default NA;
+e.g. c(-99, -999)). Applied to time-varying variables, TI predictors and dT columns.}
+
+\item{missingOut}{Code written for missing values in the exported file (default NA,
+e.g. -99). Must not occur among the synthesized values.}
 
 \item{includeTIPreds}{Optional character vector naming time-independent predictors
 in primaryRawData (e.g. c("age", "sex")). They are synthesized jointly with the
@@ -96,6 +104,20 @@ predictors, then optional T0, T1, ... and dT1, dT2, ... as the last columns.
 Long (ctsem format): id, time, optional dT, variables, TI predictors.}
 
 \item{includeTimePoints}{Add time points T0, T1, ... to a wide export.}
+
+\item{keepIntegerVariables}{With primaryRawData, synthesize variables that have
+only integer values (e.g. age, Likert items) with integer values (default TRUE).
+Controlled rounding keeps the means per missingness pattern; variances and
+covariances change slightly (reported in integerRounding).}
+
+\item{keepRangeOfVariables}{With primaryRawData, keep synthesized values of
+continuous variables within the range observed in primaryRawData (default
+TRUE). Per missingness pattern, values are clipped and the moments restored,
+iteratively; if this does not converge, values are clipped and remaining
+moment deviations are reported in rangeAudit.}
+
+\item{keepIntegerTime}{With primaryRawData, use the most frequent value of each
+dT column instead of its mean when all intervals are integers (default TRUE).}
 
 \item{includeTimeIntervals}{Add time intervals dT1, dT2, ... to a wide export
 (and a dT column to a long export). Both require export; otherwise a warning

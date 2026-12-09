@@ -1,6 +1,138 @@
 # Internal helpers for ctmaPRaw: primary raw data input and export of
 # synthesized data (wide or long format).
 
+# An interval of 0.001 marks a missing (later) time point; 0 cannot be used.
+.ctmaPRawMissingInterval <- 0.001
+.ctmaPRawIsMissingInterval <- function(x)
+  !is.na(x) & abs(x - .ctmaPRawMissingInterval) < 1e-10
+# 1-based wave indices (2 = T1, ...) whose preceding interval in delta_t is 0.001
+.ctmaPRawMissingWaves <- function(delta_t)
+  if (is.null(delta_t)) integer(0) else which(.ctmaPRawIsMissingInterval(delta_t)) + 1L
+
+# Most frequent value of an integer interval; ties go to the value closest to
+# the mean (then the smaller value). NA if no interval is observed.
+.ctmaPRawIntegerMode <- function(x, meanValue) {
+  x <- x[!is.na(x)]
+  if (!length(x)) return(if (is.finite(meanValue)) meanValue else NA_real_)
+  tab <- table(x)
+  cand <- as.numeric(names(tab)[tab == max(tab)])
+  cand <- cand[order(abs(cand - meanValue), cand)]
+  cand[1L]
+}
+
+# Rounds synthesized values of integer-valued source columns to integers.
+# Rounding is controlled within each missingness pattern: values are floored
+# and the largest fractional parts are rounded up until the pattern sum is
+# restored, so pattern means remain unchanged and each value moves by < 1.
+.ctmaPRawRoundIntegers <- function(data, columns) {
+  X <- as.matrix(data)
+  before <- X
+  key <- apply(!is.na(X), 1L, function(r) paste(as.integer(r), collapse=""))
+  for (v in columns) {
+    for (rows in split(seq_len(nrow(X)), key)) {
+      x <- X[rows, v]
+      if (all(is.na(x))) next
+      fl <- floor(x + 1e-9)
+      up <- round(sum(x) - sum(fl))
+      if (up > 0) {
+        frac <- x - fl
+        fl[order(-frac)[seq_len(min(up, length(x)))]] <-
+          fl[order(-frac)[seq_len(min(up, length(x)))]] + 1
+      }
+      X[rows, v] <- fl
+    }
+  }
+  covB <- suppressWarnings(stats::cov(before, use="pairwise.complete.obs"))
+  covA <- suppressWarnings(stats::cov(X, use="pairwise.complete.obs"))
+  diagnostics <- data.frame(column=columns,
+    mean_change=vapply(columns, function(v)
+      mean(X[, v], na.rm=TRUE) - mean(before[, v], na.rm=TRUE), numeric(1)),
+    variance_before=diag(covB)[columns], variance_after=diag(covA)[columns],
+    max_abs_covariance_change=vapply(columns, function(v)
+      max(abs((covA - covB)[v, setdiff(colnames(X), v)]), 0, na.rm=TRUE), numeric(1)),
+    max_abs_correlation_change=vapply(columns, function(v) {
+      d <- suppressWarnings(stats::cov2cor(covA) - stats::cov2cor(covB))[v, ]
+      max(abs(d[setdiff(colnames(X), v)]), 0, na.rm=TRUE) }, numeric(1)),
+    row.names=NULL)
+  data[] <- as.data.frame(X)
+  list(data=data, diagnostics=diagnostics)
+}
+
+# Symmetric matrix square root and pseudo-inverse square root.
+.ctmaPRawSqrtm <- function(S, inverse=FALSE, tol=1e-10) {
+  e <- eigen((S + t(S)) / 2, symmetric=TRUE)
+  v <- e$values
+  keep <- v > tol * max(1, max(abs(v)))
+  d <- numeric(length(v))
+  d[keep] <- if (inverse) 1 / sqrt(v[keep]) else sqrt(v[keep])
+  e$vectors %*% (d * t(e$vectors))
+}
+
+# Re-imposes exact moments on block Y (rows = cases) for the columns in `free`,
+# keeping the other (fixed, e.g. binary or constant) columns unchanged.
+# Target: mean mu and covariance S of the full block.
+.ctmaPRawRematch <- function(Y, free, mu, S) {
+  fixed <- setdiff(seq_len(ncol(Y)), free)
+  n <- nrow(Y)
+  F <- cbind(1, Y[, fixed, drop=FALSE])
+  Fc <- sweep(Y[, fixed, drop=FALSE], 2, colMeans(Y[, fixed, drop=FALSE]))
+  # residual of the free columns on (1, fixed columns)
+  E <- Y[, free, drop=FALSE] - F %*% (MASS::ginv(F) %*% Y[, free, drop=FALSE])
+  Sff <- S[fixed, fixed, drop=FALSE]; Sfc <- S[fixed, free, drop=FALSE]
+  B <- if (length(fixed)) MASS::ginv(Sff) %*% Sfc else matrix(0, 0, length(free))
+  target <- S[free, free, drop=FALSE] - t(Sfc) %*% B
+  current <- crossprod(E) / (n - 1)
+  E <- E %*% .ctmaPRawSqrtm(current, inverse=TRUE) %*% .ctmaPRawSqrtm(target)
+  Y[, free] <- sweep(Fc %*% B + E, 2, mu[free], "+")
+  Y
+}
+
+# Keeps synthesized values of continuous columns within the observed range of
+# the original data. Within each missingness pattern, values outside the range
+# are clipped and the pattern moments are restored exactly; this is repeated
+# until all values lie within the range (or maxIter is reached, after which the
+# values are clipped and the remaining moment deviations are reported).
+.ctmaPRawKeepRange <- function(data, ranges, columns, maxIter=200L, tol=1e-9) {
+  X <- as.matrix(data)
+  key <- apply(!is.na(X), 1L, function(r) paste(as.integer(r), collapse=""))
+  audit <- list()
+  for (rows in split(seq_len(nrow(X)), key)) {
+    obs <- which(!is.na(X[rows[1L], ]))
+    cols <- intersect(columns, colnames(X)[obs])
+    if (!length(cols) || length(rows) < 3L) next
+    Y <- X[rows, obs, drop=FALSE]
+    lo <- ranges[colnames(Y), "min"]; hi <- ranges[colnames(Y), "max"]
+    lo[!colnames(Y) %in% cols] <- -Inf; hi[!colnames(Y) %in% cols] <- Inf
+    free <- which(colnames(Y) %in% cols & apply(Y, 2, stats::var) > 0)
+    outside <- function(Y) sum(sweep(Y, 2, lo - tol, "<") | sweep(Y, 2, hi + tol, ">"))
+    initial <- outside(Y)
+    if (!initial || !length(free)) next
+    mu <- colMeans(Y); S <- stats::cov(Y)
+    clip <- function(Y) pmin(pmax(Y, rep(lo, each=nrow(Y))), rep(hi, each=nrow(Y)))
+    iter <- 0L
+    while (outside(Y) > 0L && iter < maxIter) {
+      iter <- iter + 1L
+      Y <- .ctmaPRawRematch(clip(Y), free, mu, S)
+    }
+    converged <- outside(Y) == 0L
+    Y <- clip(Y)  # after convergence this only removes rounding noise (< tol)
+    X[rows, obs] <- Y
+    audit[[length(audit) + 1L]] <- data.frame(
+      pattern=paste(colnames(Y), collapse=";"), N=length(rows),
+      values_outside_before=initial, iterations=iter, converged=converged,
+      max_mean_error=max(abs(colMeans(Y) - mu)),
+      max_covariance_error=max(abs(stats::cov(Y) - S)))
+  }
+  data[] <- as.data.frame(X)
+  list(data=data, audit=if (length(audit)) do.call(rbind, audit) else NULL)
+}
+
+# CoTiMA-style console note (standard CoTiMA frame via .ctma_print_message)
+.ctmaPRawNote <- function(text) {
+  if (exists(".ctma_print_message", mode="function"))
+    .ctma_print_message(text, prefix="Note: ") else message("Note: ", text)
+}
+
 .ctmaPRawFlag <- function(x, name) {
   if (!is.logical(x) || length(x) != 1L || is.na(x))
     stop(name, " must be TRUE or FALSE.", call.=FALSE)
@@ -73,8 +205,9 @@
 # dT<k>, optional id and time-independent predictors) and computes all moments
 # needed for missingness-pattern synthesis. The original values never leave
 # this function; only aggregate moments are returned.
-.ctmaPRawPrepareRawData <- function(primaryRawData, activeDirectory, missingValues,
-                                    includeTIPreds, binaries, delta_t) {
+.ctmaPRawPrepareRawData <- function(primaryRawData, activeDirectory, missingIn,
+                                    includeTIPreds, binaries, delta_t,
+                                    keepIntegerTime=TRUE) {
   d <- .ctmaPRawReadFile(paste0(activeDirectory, primaryRawData))
   nm <- colnames(d)
 
@@ -96,14 +229,32 @@
   Tpoints <- length(waves); n.var <- length(vars)
 
   dTNames <- grep("^dT[0-9]+$", nm, value=TRUE)
-  if (is.null(delta_t) && length(dTNames)) {
+  dTmissing <- NULL
+  integerTime <- NULL
+  if (length(dTNames) && Tpoints > 1L) {
     expected <- paste0("dT", seq_len(Tpoints - 1L))
     if (!all(expected %in% dTNames))
       stop("primaryRawData must contain the interval columns ",
            paste(expected, collapse=", "), ".", call.=FALSE)
     dTvalues <- as.matrix(d[, expected, drop=FALSE])
-    if (!is.null(missingValues)) dTvalues[dTvalues %in% missingValues] <- NA
-    delta_t <- unname(colMeans(dTvalues, na.rm=TRUE))
+    dTvalues[dTvalues %in% missingIn] <- NA
+    # an interval of 0.001 marks a missing time point (ctsem/CoTiMA convention)
+    dTmissing <- .ctmaPRawIsMissingInterval(dTvalues)
+    dTvalues[dTmissing] <- NA
+    if (is.null(delta_t)) {
+      delta_t <- unname(colMeans(dTvalues, na.rm=TRUE))
+      observedDT <- dTvalues[!is.na(dTvalues)]
+      if (isTRUE(keepIntegerTime) && length(observedDT) &&
+          all(abs(observedDT - round(observedDT)) < 1e-8)) {
+        meanDelta_t <- delta_t
+        delta_t <- vapply(seq_len(ncol(dTvalues)), function(k)
+          .ctmaPRawIntegerMode(dTvalues[, k], delta_t[k]), numeric(1))
+        integerTime <- data.frame(interval=paste0("dT", seq_along(delta_t)),
+                                  mean=meanDelta_t, used=delta_t)
+      }
+      # an interval missing for every case marks a time point missing for all
+      delta_t[!is.finite(delta_t)] <- .ctmaPRawMissingInterval
+    }
   }
   if (!is.null(delta_t)) {
     if (!is.numeric(delta_t) || length(delta_t) != Tpoints - 1L ||
@@ -134,8 +285,13 @@
     stop("Synthesized columns must be numeric; recode: ",
          paste(nonNumeric, collapse=", "), call.=FALSE)
   X <- as.matrix(X)
-  if (!is.null(missingValues)) X[X %in% missingValues] <- NA
+  X[X %in% missingIn] <- NA
   X[!is.finite(X)] <- NA
+  # time point k is missing for cases whose interval dT<k> is 0.001 ...
+  if (!is.null(dTmissing)) for (k in seq_len(Tpoints - 1L))
+    X[which(dTmissing[, k]), paste0(vars, "_T", k)] <- NA
+  # ... and for all cases if delta_t[k] is 0.001
+  for (k in .ctmaPRawMissingWaves(delta_t)) X[, paste0(vars, "_T", k - 1L)] <- NA
   keep <- rowSums(!is.na(X[, tvNames, drop=FALSE])) > 0
   X <- X[keep, , drop=FALSE]
   if (!nrow(X)) stop("primaryRawData contains no observed time-varying values.",
@@ -168,8 +324,18 @@
   diag(R)[is.finite(diag(R))] <- 1
   dimnames(N) <- dimnames(R) <- list(columnNames, columnNames)
 
+  integerColumns <- columnNames[fam == 0 & vapply(columnNames, function(v) {
+    x <- X[, v]; x <- x[!is.na(x)]
+    length(x) > 0L && all(abs(x - round(x)) < 1e-8)
+  }, logical(1))]
+
+  ranges <- t(vapply(columnNames, function(v)
+    suppressWarnings(range(X[, v], na.rm=TRUE)), numeric(2)))
+  colnames(ranges) <- c("min", "max")
+
   list(correlation=R, N=N, binaries=fam, patternSummaries=summaries,
-       columnNames=columnNames,
+       columnNames=columnNames, integerColumns=integerColumns, ranges=ranges,
+       integerTime=integerTime,
        layout=list(tvNames=tvNames, vars=vars, n.var=n.var, Tpoints=Tpoints,
                    tiNames=tiNames, delta_t=delta_t,
                    columnOrder=seq_along(columnNames)))
@@ -244,6 +410,9 @@
   tvNames <- layout$tvNames; tiNames <- layout$tiNames
   .ctmaPRawCheckExportNames(layout, exportFormat, includeTimePoints,
                             includeTimeIntervals)
+  # time points announced as missing by an interval of 0.001 are exported as missing
+  for (k in .ctmaPRawMissingWaves(layout$delta_t))
+    X[, tvNames[((k - 1L) * layout$n.var + 1L):(k * layout$n.var)]] <- NA
   keep <- rowSums(!is.na(X[, tvNames, drop=FALSE])) > 0
   X <- X[keep, , drop=FALSE]
   n <- nrow(X)
@@ -335,13 +504,33 @@
   FALSE
 }
 
-.ctmaPRawWriteExport <- function(data, file, protect=NULL) {
+.ctmaPRawCheckMissing <- function(missingIn, missingOut) {
+  if (is.null(missingIn)) missingIn <- NA
+  if (!is.atomic(missingIn) || !length(missingIn) ||
+      !(is.numeric(missingIn) || all(is.na(missingIn))))
+    stop("missingIn must be NA or a numeric vector of missing-value codes, e.g. c(-99, -999).",
+         call.=FALSE)
+  if (is.null(missingOut) || !is.atomic(missingOut) || length(missingOut) != 1L ||
+      !(is.numeric(missingOut) || is.na(missingOut)))
+    stop("missingOut must be NA or a single numeric missing-value code, e.g. -99.",
+         call.=FALSE)
+  list(missingIn=missingIn, missingOut=missingOut)
+}
+
+.ctmaPRawWriteExport <- function(data, file, protect=NULL, missingOut=NA) {
   dir <- dirname(file)
   if (!dir.exists(dir))
     stop("Export directory does not exist: ", dir, call.=FALSE)
   if (!is.null(protect) && .ctmaPRawSamePath(file, protect))
     stop("export must not name the primaryRawData file; the original data ",
          "would be overwritten.", call.=FALSE)
+  if (!is.na(missingOut)) {
+    values <- as.matrix(data)
+    if (any(!is.na(values) & values == missingOut))
+      stop("missingOut = ", missingOut, " also occurs as a valid value in the ",
+           "synthesized data; choose a different missing-value code.", call.=FALSE)
+    data[is.na(data)] <- missingOut
+  }
   if (file.exists(file))
     message("Overwriting existing file ", file)
   switch(.ctmaPRawFileType(file),
