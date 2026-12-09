@@ -1,3 +1,13 @@
+# CoTiMA2 (development version)
+
+- Documentation: `?ctmaCompute` now states the hand-off check for distributed
+  ML candidates (`tasks = "likelihood"`) as implemented: rejection on
+  non-convergence, on a log-likelihood loss above `1e-7`, or on a largest
+  absolute gradient above `max(0.01, 0.1 * g0)`; otherwise the native ctsem
+  starting strategy is retained.
+- Tests: regression tests for this check
+  (`tests/testthat/test-native-start-candidate.R`), without model fits.
+
 # CoTiMA2 0.15.6
 
 - Add tests for public study random-effects workflows

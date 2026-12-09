@@ -55,10 +55,18 @@ independent persons, including Laplace-integrated individual random effects.
 Study-level random effects and missing time-independent predictors are outside
 this route. Workers use matching Git-pinned ctsem installations and
 noninteractive SSH. The coordinating R process optimizes the summed objective
-and then passes the resulting raw parameter vector to the native ctsem optimizer
-for full-data refinement and uncertainty. The final stage runs on the
-coordinator using \code{coresToUse}. Worker optimization diagnostics are kept in
-\code{distributed_likelihood}; the native fit supplies the final diagnostics.
+and checks the resulting raw parameter vector against the starting point before
+handing it off. The candidate is rejected if the optimizer did not converge, if
+the log-likelihood is lower than at the start by more than \code{1e-7}, or if
+its largest absolute gradient exceeds \code{max(0.01, 0.1 * g0)}, where
+\code{g0} is the largest absolute gradient at the start. Strict improvement is
+not required. An accepted candidate is passed as starting values to the native
+ctsem optimizer for full-data refinement and uncertainty; after a rejection, a
+warning names the reason and the native ctsem starting strategy is retained.
+The final stage runs on the coordinator using \code{coresToUse}. Worker
+optimization diagnostics are kept in \code{distributed_likelihood}, including
+\code{accepted} and \code{rejection}; the native fit supplies the final
+diagnostics.
 This mode has no reconnect or checkpoint recovery.
 
 OpenSSH builds encrypted tunnels. Host-key checking is retained. No password argument exists and R never receives the password. The ask dialogue is not suitable for unattended reconnection. Persistent remote background jobs use tmux; losing the submitting laptop does not stop the coordinator. Losing a required worker still requires retry/recovery, not merely a replacement tunnel.
