@@ -1,4 +1,4 @@
-# CoTiMA2 (development version)
+# CoTiMA2 0.15.7
 
 - Native ctsem Julia (`backend="ctsemjulia"`) is now the default for
   `ctmaInit()`, `ctmaFit()`, `ctmaFitConfig()` and `ctmaBackendDefaults()`.
