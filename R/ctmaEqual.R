@@ -5,22 +5,22 @@
 #' effects). All parameters that are set invariant in the supplied model are then constrained to be equal by ctmaEqual (no user action
 #' required), the model is fitted, and a log-liklihood ratio test is performed informing about the probability that equality applies.
 #'
-#' @details Native pooled Gaussian ML inputs can be refitted using the supported stan or julia backend without transferring native raw starts. Native binary/ordinal, Bayesian, study-random-effect and derived-DRIFT equality refits are not supported. Numerical failure to obtain admissible uncertainty draws remains an error, not validated inference.
+#' @details Native pooled Gaussian ML inputs can be refitted with any supported backend (by default ctsem's native \code{"ctsemjulia"}) without transferring raw starts. Native binary/ordinal, Bayesian, study-random-effect and derived-DRIFT equality refits are not supported. Numerical failure to obtain admissible uncertainty draws remains an error, not validated inference.
 #'
 #' @param ctmaInvariantFit  object to which a CoTiMA fit has been assigned to (i.e., what has been returned by \code{\link{ctmaFit}}).
 #' In most cases probably a model in which (only) two effects were specified with invariantDrift.
 #' @param activeDirectory defines another active directory than the one used in ctmaInvariantFit
 #' @param digits Number of digits used for rounding (in outputs)
 #' @param coresToUse If neg., the value is subtracted from available cores, else value = cores to use
-#' @param backend estimation backend, \code{"stan"} (default) or
-#'   \code{"julia"}. A native pooled Gaussian ML input can be refitted with
-#'   these backends; native raw starts are not transferred. Native binary,
-#'   Bayesian and derived-DRIFT equality refits are not supported. The native
-#'   \code{"ctsemjulia"} backend is not yet supported for the refit.
-#' @param backendArgs named list of controls for the selected backend. Calling
-#'   \code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
-#'   defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
-#'   or request \code{"julia"} with this workflow.
+#' @param backend estimation backend for the equality refit: ctsem's native
+#'   \code{"ctsemjulia"} (the default), \code{"stan"}, or CoTiMA2's
+#'   experimental \code{"julia"}. A native pooled Gaussian ML input can be
+#'   refitted with these backends; raw starts are not transferred. Native
+#'   binary, Bayesian and derived-DRIFT equality refits are not supported.
+#' @param backendArgs named list of controls for the selected backend. Native
+#'   defaults are shown by
+#'   \code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaEqual")};
+#'   use \code{ctmaBackendDefaults("stan")} for the Stan controls.
 #'
 #' @importFrom  parallel detectCores
 #' @importFrom  ctsem ctFit
@@ -51,7 +51,7 @@ ctmaEqual <- function(
 
     digits=4,
     coresToUse=2,
-    backend=c("stan", "julia"),
+    backend=c("ctsemjulia", "stan", "julia"),
     backendArgs=list(), ...)
 
 {  # begin function definition (until end of file)
@@ -60,7 +60,7 @@ ctmaEqual <- function(
   .ctma_timer <- .ctmaRegisterExecutionTimer("ctmaEqual")
   on.exit(.ctma_timer(), add = TRUE)
 
-  .ctmaCheckCtsemJuliaRequest(backend, "ctmaEqual")
+  .ctmaCheckCtsemJuliaRequest(backend, "ctmaEqual", supported = TRUE)
 
   # check if fit object is specified
   if (is.null(ctmaInvariantFit)){
@@ -87,7 +87,7 @@ ctmaEqual <- function(
     inherited_optimize <- inherited_stan_args$optimize
     inherited_estimation <- if (isFALSE(inherited_optimize)) "Bayes" else "ML"
   }
-  selected_backend <- match.arg(tolower(backend), c("stan", "julia"))
+  selected_backend <- match.arg(tolower(backend)[1L], c("ctsemjulia", "stan", "julia"))
   backend_resolution <- .ctmaResolveFitBackend(
     backend = selected_backend,
     backendArgs = backendArgs,
@@ -238,7 +238,20 @@ ctmaEqual <- function(
 
   CoTiMAStanctArgs$optimcontrol$bootstrapUncertainty <- NULL
 
-  if (identical(backend, "julia")) {
+  if (identical(backend, "ctsemjulia")) {
+    # Fresh native starts: tying parameters changes the raw layout (see above).
+    fitStanctModel <- .ctmaInitCtsemJuliaStudyFit(
+      datalong = prevData,
+      model = stanctModel,
+      same_initial_times = FALSE,
+      backend_args = resolved_backend_args,
+      priors = FALSE,
+      cores = coresToUse,
+      verbose = 0,
+      digits = digits,
+      estimation = requested_estimation
+    )
+  } else if (identical(backend, "julia")) {
     fitStanctModel <- .ctmaInitJuliaStudyFit(
       datalong = prevData,
       model = stanctModel,
@@ -283,6 +296,8 @@ ctmaEqual <- function(
   }
   equalDriftStanctFit <- if (inherits(fitStanctModel, "ctmaJuliaFit")) {
     fitStanctModel$ctsem_summary
+  } else if (!is.null(fitStanctModel$resultsSummary)) {
+    fitStanctModel$resultsSummary
   } else {
     summary(fitStanctModel, digits=digits)
   }
@@ -430,7 +445,7 @@ ctmaEqual <- function(
   native <- .ctmaPooledJuliaNative(object)
   types <- native$model_spec$manifesttype
   if(length(types) && any(types!=0)) stop(
-    "Native binary/ordinal equality refits require the same native likelihood; ctmaEqual currently refits with stan or julia and does not translate this model.",call.=FALSE)
+    "Native binary/ordinal equality refits are not yet supported by ctmaEqual; it does not translate this model.",call.=FALSE)
   if(isFALSE(object$argumentList$optimize) || isTRUE(object$argumentList$priors)) stop(
     "Native-input equality refits currently require an ML fit without priors.",call.=FALSE)
   model <- object$ctModel

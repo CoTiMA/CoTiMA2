@@ -29,7 +29,7 @@ ctmaAllInvFit(
   lambda = NULL,
   manifestVars = NULL,
   indVaryingT0 = NULL,
-  backend = c("stan", "julia"),
+  backend = c("ctsemjulia", "stan", "julia"),
   backendArgs = list(),
   pointEstimate = "auto"
 )
@@ -83,13 +83,13 @@ ctmaAllInvFit(
 
 \item{indVaryingT0}{Forces T0MEANS (T0 scores) to vary interindividually, which undos the nesting of T0(co-)variances in primary studies (default = TRUE). Was standard until Aug. 2022. Could provide better/worse estimates if set to FALSE.}
 
-\item{backend}{estimation backend, \code{"stan"} (default) or \code{"julia"}.
-The native \code{"ctsemjulia"} backend is not yet supported here.}
+\item{backend}{estimation backend: ctsem's native \code{"ctsemjulia"}
+(the default), \code{"stan"}, or CoTiMA2's experimental \code{"julia"}.}
 
-\item{backendArgs}{named list of controls for the selected backend. Calling
-\code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
-defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
-or request \code{"julia"} with this workflow.}
+\item{backendArgs}{named list of controls for the selected backend. Native
+defaults are shown by
+\code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaAllInvFit")};
+use \code{ctmaBackendDefaults("stan")} for the Stan controls.}
 
 \item{pointEstimate}{Point estimator: auto uses optimized mode for ML/MAP where available; mean selects historical draw means and Mean/SD ratios; mode requires optimized values.}
 }

@@ -294,12 +294,24 @@ test_that("public fitting and configuration defaults select native ctsem Julia",
  expect_identical(ctmaBackendDefaults()$optimcontrol$uncertainty, "hessian")
 })
 
-test_that("workflows without native support keep Stan and reject ctsemjulia", {
- # Update when ctmaAllInvFit(), ctmaPower() and ctmaEqual() gain a native path.
+test_that("pooled, power and equality workflows default to native ctsem Julia", {
  local_mocked_bindings(.ctmaRequireCtsemJuliaLaplace=function() list(available=TRUE),
    .package="CoTiMA2")
  for (fun in list(ctmaAllInvFit, ctmaPower, ctmaEqual))
-   expect_identical(eval(formals(fun)$backend)[1L], "stan")
- expect_error(.ctmaCheckCtsemJuliaRequest("ctsemjulia", "ctmaPower"),
+   expect_identical(eval(formals(fun)$backend), c("ctsemjulia", "stan", "julia"))
+ for (workflow in c("ctmaAllInvFit", "ctmaEqual")) {
+   ml <- ctmaBackendDefaults("ctsemjulia", "ML", workflow)
+   expect_identical(ml, ctmaBackendDefaults("ctsemjulia", "ML", "ctmaInit"))
+   expect_identical(ml$optimcontrol$uncertainty, "hessian")
+   expect_identical(ctmaBackendDefaults("ctsemjulia", "Bayes", workflow),
+     ctmaBackendDefaults("ctsemjulia", "Bayes", "ctmaInit"))
+   resolved <- .ctmaResolveFitBackend("ctsemjulia", list(optimcontrol=list(maxiter=50L)),
+     estimation="ML", workflow=workflow)
+   expect_identical(resolved$backend, "ctsemjulia")
+   expect_identical(resolved$backend_args$optimcontrol,
+     list(uncertainty="hessian", maxiter=50L))
+ }
+ expect_error(ctmaBackendDefaults("ctsemjulia", "ML", "ctmaReFit"), "currently available for")
+ expect_error(.ctmaCheckCtsemJuliaRequest("ctsemjulia", "ctmaReFit"),
    "Use backend = 'stan' or 'julia' here")
 })

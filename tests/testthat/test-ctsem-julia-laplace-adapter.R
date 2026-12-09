@@ -96,9 +96,6 @@ test_that("all backend entry points intercept unsupported ctsemjulia requests", 
     .package = "CoTiMA2"
   )
   entry_points <- list(
-    ctmaAllInvFit = ctmaAllInvFit,
-    ctmaEqual = ctmaEqual,
-    ctmaPower = ctmaPower,
     ctmaOptimizeFit = ctmaOptimizeFit,
     ctmaReFit = ctmaReFit
   )
@@ -107,6 +104,18 @@ test_that("all backend entry points intercept unsupported ctsemjulia requests", 
       do.call(entry_points[[name]], list(backend = "ctsemjulia")),
       paste0(name, "\\(\\) does not yet support")
     )
+  }
+  # Native pooled, power and equality refits pass the backend gate; without a
+  # fit object they stop at their own input validation instead.
+  supported <- list(
+    ctmaAllInvFit = ctmaAllInvFit,
+    ctmaEqual = ctmaEqual,
+    ctmaPower = ctmaPower
+  )
+  for (name in names(supported)) {
+    err <- tryCatch(do.call(supported[[name]], list(backend = "ctsemjulia")),
+      error = function(e) conditionMessage(e))
+    expect_false(grepl("does not yet support", err))
   }
 })
 

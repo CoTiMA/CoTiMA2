@@ -29,13 +29,14 @@
 #' @param scaleTime scale time (interval) - sometimes desirable to improve fitting
 #' @param CoTiMAStanctArgs optional named list overriding Stan/ctsem fitting
 #'   controls. Partial and nested lists are supported.
-#' @param backend estimation backend used for internal invariant models,
-#'   \code{"stan"} (default) or \code{"julia"}. The native
-#'   \code{"ctsemjulia"} backend is not yet supported here.
-#' @param backendArgs named list of controls for the selected backend. Calling
-#'   \code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
-#'   defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
-#'   or request \code{"julia"} with this workflow.
+#' @param backend estimation backend used for internal invariant models:
+#'   ctsem's native \code{"ctsemjulia"} (the default), \code{"stan"}, or
+#'   CoTiMA2's experimental \code{"julia"}. The model is fitted by
+#'   \code{\link{ctmaAllInvFit}}.
+#' @param backendArgs named list of controls for the selected backend. Native
+#'   defaults are shown by
+#'   \code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaAllInvFit")};
+#'   use \code{ctmaBackendDefaults("stan")} for the Stan controls.
 
 #'
 #' @importFrom crayon red blue
@@ -114,7 +115,7 @@ ctmaPower <- function(
     customPar=FALSE,
     scaleTime=NULL,
     CoTiMAStanctArgs=NULL,
-    backend=c("stan", "julia"),
+    backend=c("ctsemjulia", "stan", "julia"),
     backendArgs=list(),
     powerMethod=c("auto", "covariance", "lavaan"),
     regressionModel=NULL, ...) {
@@ -122,7 +123,7 @@ ctmaPower <- function(
   .ctmaVersionNote()
   .ctma_timer <- .ctmaRegisterExecutionTimer("ctmaPower")
   on.exit(.ctma_timer(), add=TRUE)
-  .ctmaCheckCtsemJuliaRequest(backend, "ctmaPower")
+  .ctmaCheckCtsemJuliaRequest(backend, "ctmaPower", supported = TRUE)
   provided_backend_args <- backendArgs
   estimation <- if (isTRUE(optimize)) "ML" else "Bayes"
   resolution <- .ctmaResolveFitBackend(backend=backend, backendArgs=backendArgs,

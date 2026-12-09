@@ -5,10 +5,13 @@
   It is no longer described as experimental. Select `backend="stan"`
   explicitly for the previous engine of `ctmaInit()` and `ctmaFit()`.
   `ctmaFitConfig()` previously defaulted to CoTiMA2's own `backend="julia"`;
-  select it explicitly to keep the earlier pilot. `ctmaAllInvFit()`,
-  `ctmaPower()` and `ctmaEqual()` do not yet support the native backend and
-  keep `backend="stan"` as their default. ML uncertainty remains the
+  select it explicitly to keep the earlier pilot. ML uncertainty remains the
   explicit CoTiMA2 Hessian setting.
+- `ctmaAllInvFit()`, `ctmaPower()` (through its internal invariant fit) and
+  `ctmaEqual()` now support the native backend and also default to
+  `backend="ctsemjulia"`. On the bundled three-study example the native and
+  Stan all-invariant fits agree to about 4e-5 in all matrices with identical
+  -2LL. Select `backend="stan"` for the previous engine.
 - Explicit `ctmaLCS()` intercept conversion also accepts native ctsem Julia
   fits through `ctExtract()`, with single-level and affine-transform checks.
   Point-only results have no uncertainty intervals. Legacy output is unchanged.

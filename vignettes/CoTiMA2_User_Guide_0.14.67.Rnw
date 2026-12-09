@@ -4104,11 +4104,13 @@ ambiguous interval mappings must be supplied before plotting study curves.
 
 \section{ctsem 4 compatibility and stored sampling diagnostics}
 
-The default backend for \code{ctmaInit()}, \code{ctmaFit()}, and
-\code{ctmaFitConfig()} is now \code{"ctsemjulia"}, ctsem's native Julia
+The default backend for \code{ctmaInit()}, \code{ctmaFit()},
+\code{ctmaFitConfig()}, \code{ctmaAllInvFit()}, \code{ctmaPower()} and
+\code{ctmaEqual()} is now \code{"ctsemjulia"}, ctsem's native Julia
 engine. \code{ctmaBackendDefaults()} returns its ML controls. Select
 \code{backend="stan"} explicitly for the previous fitting backend.
-Functions without native ctsem Julia support retain their existing defaults.
+\code{ctmaOptimizeFit()} and \code{ctmaReFit()} do not use the native
+backend and retain their existing defaults.
 This change does not install Julia or change the uncertainty method: CoTiMA2
 still explicitly requests Hessian uncertainty for native ML fits, whereas
 ctsem 4 itself defaults to checked uncertainty.

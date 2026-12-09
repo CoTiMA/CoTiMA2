@@ -632,7 +632,7 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
   if (identical(backend, "ctsemjulia")) {
     .ctmaCheckCtsemJuliaRequest(
       backend, workflow = workflow,
-      supported = workflow %in% c("ctmaFit", "ctmaInit")
+      supported = workflow %in% c("ctmaFit", "ctmaInit", "ctmaAllInvFit", "ctmaEqual")
     )
     .ctmaJuliaInstallationGuideNote()
     if (!is.null(legacy_stan_args)) stop(

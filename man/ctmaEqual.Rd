@@ -9,7 +9,7 @@ ctmaEqual(
   activeDirectory = NULL,
   digits = 4,
   coresToUse = 2,
-  backend = c("stan", "julia"),
+  backend = c("ctsemjulia", "stan", "julia"),
   backendArgs = list(), ...
 )
 }
@@ -26,14 +26,16 @@ In most cases probably a model in which (only) two effects were specified with i
 
 \item{coresToUse}{If neg., the value is subtracted from available cores, else value = cores to use}
 
-\item{backend}{estimation backend, \code{"stan"} (default) or
-\code{"julia"}. The native \code{"ctsemjulia"} backend is not yet
-supported for the refit.}
+\item{backend}{estimation backend for the equality refit: ctsem's native
+\code{"ctsemjulia"} (the default), \code{"stan"}, or CoTiMA2's
+experimental \code{"julia"}. A native pooled Gaussian ML input can be
+refitted with these backends; raw starts are not transferred. Native
+binary, Bayesian and derived-DRIFT equality refits are not supported.}
 
-\item{backendArgs}{named list of controls for the selected backend. Calling
-\code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
-defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
-or request \code{"julia"} with this workflow.}
+\item{backendArgs}{named list of controls for the selected backend. Native
+defaults are shown by
+\code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaEqual")};
+use \code{ctmaBackendDefaults("stan")} for the Stan controls.}
 }
 \value{
 returns a model where two or more parameters were set equal across primary studies and a log-likelihood difference test
@@ -58,4 +60,4 @@ CoTiMAFullInvEq23Fit_6 <- ctmaEqual(ctmaInvariantFit=CoTiMAFullInv23Fit_6)
 
 \details{Equality refits use fresh engine starting values because tying parameters changes the raw parameter layout. Equality across incompatible parameter transformations is rejected before fitting.
 
-Native pooled Gaussian ML inputs can be refitted using the supported stan or julia backend without transferring native raw starts. Native binary/ordinal, Bayesian, study-random-effect and derived-DRIFT equality refits are not supported. Numerical failure to obtain admissible uncertainty draws remains an error, not validated inference.}
+Native pooled Gaussian ML inputs can be refitted with any supported backend (by default ctsem's native \code{"ctsemjulia"}) without transferring raw starts. Native binary/ordinal, Bayesian, study-random-effect and derived-DRIFT equality refits are not supported. Numerical failure to obtain admissible uncertainty draws remains an error, not validated inference.}

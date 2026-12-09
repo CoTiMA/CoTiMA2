@@ -70,9 +70,9 @@ ctmaBackendDefaults <- function(
 
   if (identical(backend, "ctsemjulia")) {
     workflow <- workflow[1L]
-    if (!workflow %in% c("ctmaFit", "ctmaInit")) stop(
-      "backend = 'ctsemjulia' is currently available only for ctmaFit() ",
-      "and ctmaInit().",
+    if (!workflow %in% c("ctmaFit", "ctmaInit", "ctmaAllInvFit", "ctmaEqual")) stop(
+      "backend = 'ctsemjulia' is currently available for ctmaFit(), ",
+      "ctmaInit(), ctmaAllInvFit(), ctmaPower() and ctmaEqual().",
       call. = FALSE
     )
     if (is.null(estimation)) estimation <- "ml"
@@ -110,7 +110,9 @@ ctmaBackendDefaults <- function(
         )
       )
     }
-    if (identical(workflow, "ctmaInit")) return(common)
+    # Single pooled or equality refits have no study-level random effects;
+    # they use the same native controls as one ctmaInit() primary-study fit.
+    if (workflow %in% c("ctmaInit", "ctmaAllInvFit", "ctmaEqual")) return(common)
     return(c(list(
       study_id = NULL,
       study_id_ti = NULL,

@@ -25,12 +25,12 @@
 #' @param T0means Default 0 (assuming standardized variables). Can be assigned labels to estimate them freely.
 #' @param manifestMeans Default 0 (assuming standardized variables). Can be assigned labels to estimate them freely.
 #' @param CoTiMAStanctArgs parameters that can be set to improve model fitting of the \code{\link[ctsem]{ctStanFit}} Function
-#' @param backend estimation backend, \code{"stan"} (default) or \code{"julia"}.
-#'   The native \code{"ctsemjulia"} backend is not yet supported here.
-#' @param backendArgs named list of controls for the selected backend. Calling
-#'   \code{ctmaBackendDefaults()} without arguments returns native ctsem Julia
-#'   defaults, which do not apply here; use \code{ctmaBackendDefaults("stan")}
-#'   or request \code{"julia"} with this workflow.
+#' @param backend estimation backend: ctsem's native \code{"ctsemjulia"}
+#'   (the default), \code{"stan"}, or CoTiMA2's experimental \code{"julia"}.
+#' @param backendArgs named list of controls for the selected backend. Native
+#'   defaults are shown by
+#'   \code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaAllInvFit")};
+#'   use \code{ctmaBackendDefaults("stan")} for the Stan controls.
 #' @param lambda R-type matrix with pattern of fixed (=1) or free (any string) loadings.
 #' @param manifestVars define the error variances of the manifests with a single time point using R-type lower triangular matrix with nrow=n.manifest & ncol=n.manifest.
 #' @param lambda R-type matrix with pattern of fixed (=1) or free (any string) loadings.
@@ -66,7 +66,7 @@ ctmaAllInvFit <- function(
   lambda=NULL,
   manifestVars=NULL,
   indVaryingT0=NULL,
-  backend=c("stan", "julia"),
+  backend=c("ctsemjulia", "stan", "julia"),
   backendArgs=list(),
   pointEstimate="auto"
 )
@@ -76,7 +76,7 @@ ctmaAllInvFit <- function(
   .ctma_timer <- .ctmaRegisterExecutionTimer("ctmaAllInvFit")
   on.exit(.ctma_timer(), add = TRUE)
 
-  .ctmaCheckCtsemJuliaRequest(backend, "ctmaAllInvFit")
+  .ctmaCheckCtsemJuliaRequest(backend, "ctmaAllInvFit", supported = TRUE)
 
 
   if (utils::packageDescription("ctsem")$Version > "3.10.2") type <- "ct" else type <- "stanct"
@@ -97,6 +97,25 @@ ctmaAllInvFit <- function(
       verbose = verbose, verbose_was_supplied = !missing(verbose)
     )
     verbose <- CoTiMAStanctArgs$verbose
+  } else if (identical(backend, "ctsemjulia")) {
+    # Native ctsem Julia: Stan arguments only carry scaleTime and the
+    # optimize/priors flags used by the shared summary code.
+    CoTiMAStanctArgs <- .ctmaResolveAllInvStanArgs(
+      scaleTime = scaleTime, optimize = optimize, priors = priors,
+      finishsamples = finishsamples, chains = chains, iter = iter,
+      verbose = verbose, verbose_was_supplied = !missing(verbose)
+    )
+    if (identical(requested_estimation, "Bayes")) {
+      if (!is.null(chains) && is.null(backendArgs$sampleControl$chains))
+        resolved_backend_args$sampleControl$chains <- as.integer(chains)[1L]
+      if (!is.null(iter)) {
+        if (is.null(backendArgs$sampleControl$warmup))
+          resolved_backend_args$sampleControl$warmup <- as.integer(iter %/% 2L)
+        if (is.null(backendArgs$sampleControl$draws))
+          resolved_backend_args$sampleControl$draws <- as.integer(iter - iter %/% 2L)
+      }
+    }
+    verbose <- if (is.null(verbose)) 0 else verbose
   } else {
     CoTiMAStanctArgs <- .ctmaResolveAllInvStanArgs(
       scaleTime = scaleTime, optimize = optimize, priors = priors,
@@ -385,6 +404,8 @@ ctmaAllInvFit <- function(
     allFixedModelFit <- readRDS(file=x1)
     allFixedModelFitSummary <- if (inherits(allFixedModelFit, "ctmaJuliaFit")) {
       allFixedModelFit$ctsem_summary
+    } else if (!is.null(allFixedModelFit$resultsSummary)) {
+      allFixedModelFit$resultsSummary
     } else {
       summary(allFixedModelFit, digits=digits)
     }
@@ -402,6 +423,20 @@ ctmaAllInvFit <- function(
         digits = digits
       )
       allFixedModelFitSummary <- allFixedModelFit$ctsem_summary
+    } else if (identical(backend, "ctsemjulia")) {
+      allFixedModelFit <- .ctmaInitCtsemJuliaStudyFit(
+        datalong = datalong_all,
+        model = allFixedModel,
+        same_initial_times = FALSE,
+        backend_args = resolved_backend_args,
+        priors = priors,
+        finishsamples = finishsamples,
+        cores = coresToUse,
+        verbose = verbose,
+        digits = digits,
+        estimation = requested_estimation
+      )
+      allFixedModelFitSummary <- allFixedModelFit$resultsSummary
     } else {
       #allFixedModelFit <- suppressMessages(ctsem::ctStanFit(
       allFixedModelFit <- (.ctmaCtStanFitCompat(
