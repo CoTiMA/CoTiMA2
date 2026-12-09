@@ -1,3 +1,17 @@
+# CoTiMA2 0.15.6
+
+- Add tests for public study random-effects workflows
+  (`tests/testthat/test-public-study-re.R`) and the example script
+  `inst/examples/study-random-drift.R`, covering `ctmaFit(model=...)` with
+  `backendArgs$study_covariance = "independent"`.
+- Archive historical validation material under `tools/validation/` (not part of
+  the package build): summary-diagnostics report 0.14.34, ctsem 4 covariance and
+  likelihood fixtures, binary identification and independent binary likelihood
+  checks (2026-10-27), and guide reference replay results (2026-11-06).
+- Tests: expect `study_covariance` among the `ctsemjulia` backend defaults.
+- The internal package version used in the startup and call notices now
+  matches `DESCRIPTION` again (it still reported 0.15.3 in 0.15.4 and 0.15.5).
+
 # CoTiMA2 0.15.5
 
 - Export `ctmaPRaw()` for direct use. New arguments `activeDirectory`,
