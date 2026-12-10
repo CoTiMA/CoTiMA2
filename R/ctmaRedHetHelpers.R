@@ -68,14 +68,40 @@
   )
 }
 
+# Native ctsem Julia fits keep their draws in estimate$rawposterior and their
+# parameter layout in model_spec$parameter_table; the stan-shaped slots are
+# absent. The bundled Julia backend instead wraps a ctsem fit in $ctsem_fit.
+.ctmaRedHetIsNative <- function(x) {
+  is.list(x) && inherits(x, "ctJuliaFit") && !is.null(x$model_spec) &&
+    !is.null(x$estimate)
+}
+
 .ctmaRedHetFitObject <- function(fit) {
   out <- fit$studyFitList
+  if (.ctmaRedHetIsNative(out)) return(out)
   if (inherits(out, "ctmaJuliaFit")) out <- out$ctsem_fit
   if (is.null(out$stanfit$rawposterior) &&
       inherits(fit$engine_fit, "ctmaJuliaFit")) {
     out <- fit$engine_fit$ctsem_fit
   }
   out
+}
+
+# Resolve the joint raw draws of a pooled fit for either backend. A descriptor
+# is returned rather than a bare matrix so that callers can report a missing
+# matrix precisely instead of failing inside as.matrix(NULL).
+.ctmaRedHetDraws <- function(fit) {
+  object <- .ctmaRedHetFitObject(fit)
+  native <- .ctmaRedHetIsNative(object)
+  draws <- if (native) {
+    object$estimate$rawposterior
+  } else {
+    object$stanfit$rawposterior
+  }
+  if (is.null(draws) || !length(draws)) return(NULL)
+  draws <- as.matrix(draws)
+  if (!nrow(draws) || !ncol(draws) || any(!is.finite(draws))) return(NULL)
+  list(draws = draws, native = native, object = object)
 }
 
 .ctmaRedHetTransformRaw <- function(values, transform) {
@@ -86,12 +112,19 @@
 }
 
 .ctmaRedHetDriftDraws <- function(fit, undoTimeScaling = TRUE) {
-  ctfit <- .ctmaRedHetFitObject(fit)
-  posterior <- as.matrix(ctfit$stanfit$rawposterior)
-  if (!nrow(posterior)) stop(
-    "Discrete-time heterogeneity requires raw draws in both fits. For a ",
-    "Julia fit, retain or add transformed samples before calling ctmaRedHet().",
+  resolved <- .ctmaRedHetDraws(fit)
+  if (is.null(resolved)) stop(
+    "Discrete-time heterogeneity requires finite joint raw draws in both fits. ",
+    "The pooled fit provides neither stanfit$rawposterior nor ",
+    "estimate$rawposterior, so the study effects cannot be reconstructed. ",
+    "Refit it with ML and retain transformed samples before retrying.",
     call. = FALSE)
+  if (isTRUE(resolved$native)) {
+    return(.ctmaRedHetNativeDriftDraws(
+      fit, resolved$object, resolved$draws, undoTimeScaling))
+  }
+  ctfit <- resolved$object
+  posterior <- resolved$draws
   map <- ctmaParMap(ctfit)
   drift <- map$rawpopmeans[map$rawpopmeans$matrix == "DRIFT", , drop = FALSE]
   n_latent <- as.integer(fit$n.latent)[1L]
@@ -147,6 +180,81 @@
   for (study in seq_len(n_studies)) {
     total[[study]] <- transformed(add_ti(base, study, ti_names))
     predicted[[study]] <- transformed(add_ti(base, study, moderator_names))
+  }
+  list(total = total, predicted = predicted, n_latent = n_latent)
+}
+
+# The predicted study effect is the population prediction with the study dummy
+# columns set to zero, so that only moderator effects remain. This mirrors the
+# stan branch, which adds moderator effects but never the study dummies.
+.ctmaRedHetPredictedProfile <- function(profile, study_dummy_names) {
+  profile <- as.data.frame(profile, stringsAsFactors = FALSE)
+  shared <- intersect(study_dummy_names, names(profile))
+  if (length(shared)) profile[1L, shared] <- 0
+  profile
+}
+
+# Native ctsem Julia evaluates the population DRIFT itself. Its raw transform
+# strings index the whole parameter vector (param[2], param[3], ...), so they
+# cannot be applied cell by cell; ctsem's population evaluator is used instead,
+# exactly as the moderator tables do. One predictor row is recycled across all
+# draws, which is the only safe pairing of samples and profiles.
+.ctmaRedHetNativeDriftDraws <- function(fit, engine, posterior,
+    undoTimeScaling = TRUE) {
+  spec <- engine$model_spec
+  if (length(spec$laplace$levels)) stop(
+    "Discrete-time heterogeneity is not yet supported for native fits with ",
+    "study random effects; their posterior layout adds between-study variance ",
+    "and correlation coordinates.", call. = FALSE)
+  n_latent <- as.integer(fit$n.latent)[1L]
+  n_studies <- length(fit$studyList)
+  ti_names <- as.character(spec$TIpredNames)
+  profiles <- spec$tipred_data
+  if (length(ti_names) && !is.null(profiles)) {
+    profiles <- as.data.frame(profiles)
+    if (!all(ti_names %in% names(profiles))) stop(
+      "The native fit does not retain the TI-predictor profiles required by ",
+      "ctmaRedHet().", call. = FALSE)
+    profiles <- unique(profiles[, ti_names, drop = FALSE])
+    if (nrow(profiles) != n_studies) stop(
+      "Could not identify exactly one TI-predictor profile per study.",
+      call. = FALSE)
+  } else {
+    ti_names <- character()
+    profiles <- matrix(numeric(), nrow = n_studies, ncol = 0L)
+  }
+  study_dummy_names <- head(ti_names, max(0L, n_studies - 1L))
+  scale_time <- if (isTRUE(undoTimeScaling)) {
+    as.numeric(fit$argumentList$scaleTime)[1L]
+  } else 1
+  if (!is.finite(scale_time)) scale_time <- 1
+
+  evaluate <- function(profile) {
+    tipreds <- if (length(ti_names)) {
+      matrix(as.numeric(profile[ti_names]), nrow = 1L,
+        dimnames = list(NULL, ti_names))
+    } else NULL
+    arrays <- getFromNamespace(".ctBackendPopArrays", "ctsem")(
+      engine, samples = posterior, tipreds = tipreds)$pop_DRIFT
+    if (length(dim(arrays)) != 3L || dim(arrays)[2L] != n_latent ||
+        dim(arrays)[3L] != n_latent) stop(
+      "The native population DRIFT has unexpected dimensions.", call. = FALSE)
+    out <- matrix(NA_real_, dim(arrays)[1L], n_latent * n_latent)
+    for (sample in seq_len(dim(arrays)[1L])) {
+      out[sample, ] <- as.numeric(t(arrays[sample, , ]))
+    }
+    out * scale_time
+  }
+
+  # The predicted effect is the population prediction without the study-specific
+  # deviations, i.e. with the study dummy columns set to zero. This matches the
+  # stan branch, which adds moderator effects but never the study dummies.
+  total <- predicted <- vector("list", n_studies)
+  for (study in seq_len(n_studies)) {
+    profile <- profiles[study, , drop = FALSE]
+    total[[study]] <- evaluate(profile)
+    predicted[[study]] <- evaluate(
+      .ctmaRedHetPredictedProfile(profile, study_dummy_names))
   }
   list(total = total, predicted = predicted, n_latent = n_latent)
 }

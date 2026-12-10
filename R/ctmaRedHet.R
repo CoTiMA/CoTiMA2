@@ -7,6 +7,12 @@
 #' moderated model these deviations are measured around the study-specific
 #' means predicted by the moderator model, rather than around one grand mean.
 #'
+#' Discrete-time effects (\code{dt}) additionally require finite joint raw
+#' draws, taken from \code{stanfit$rawposterior} for stan fits and from
+#' \code{estimate$rawposterior} for native \code{"ctsemjulia"} fits. Native fits
+#' with study random effects are rejected for this purpose, because their
+#' posterior layout adds between-study variance and correlation coordinates.
+#'
 #' @param activeDirectory the directory where to save results (if not specified, it is taken from ctmaInitFit)
 #' @param ctmaFitObject A ctmaFit object without moderators, fitted with
 #'   \code{studyCoding="weighted"} and \code{"DRIFT"} included in
