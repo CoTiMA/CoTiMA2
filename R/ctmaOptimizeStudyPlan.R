@@ -22,53 +22,28 @@
   raw<-if(julia)native$estimate$raw else native$stanfit$rawest
   if(!is.numeric(raw)||!length(raw)||any(!is.finite(raw)))
     .ctmaOptimizeStop('The pooled fit must retain finite raw ML point estimates.')
-  keys<-rep(NA_character_,length(raw)); ti<-data.frame(index=integer(),base=character(),predictor=character())
+  # Policy guards stay here; the shared layout only describes coordinates.
   if(julia) {
-    spec<-native$model_spec; p<-spec$parameter_table
-    if(!is.data.frame(p)||!all(c('parnumber','param')%in%names(p))) .ctmaOptimizeStop('Native Julia parameter layout is unavailable.')
-    good<-!is.na(p$parnumber)&p$parnumber>0&!is.na(p$param)
-    for(i in which(good))keys[p$parnumber[i]]<-paste0('base:',p$param[i])
-    levels<-spec$laplace$levels
-    if(length(levels)>1L).ctmaOptimizeStop('Systematic study exclusions currently support fixed study effects, not hierarchical study random effects.')
-    if(length(levels)) {
-      lv<-levels[[1L]];k<-length(lv$re_index)
-      if(length(lv$load_index)||(!is.null(lv$rank)&&lv$rank!=k)) .ctmaOptimizeStop('Reduced-rank population covariance is not supported by systematic start mapping.')
-      labels<-sub('^base:','',keys[lv$re_index])
-      for(i in seq_len(k))if(lv$sd_index[i]>0)keys[lv$sd_index[i]]<-paste0('sd:',labels[i])
-      pair<-which(lower.tri(diag(k)),arr.ind=TRUE);pair<-pair[order(pair[,2],pair[,1]),,drop=FALSE]
-      for(i in seq_len(nrow(pair)))if(lv$cor_index[i]>0)
-        keys[lv$cor_index[i]]<-paste0('cor:',labels[pair[i,1]],'|',labels[pair[i,2]])
-    }
-    e<-spec$ti_effects
-    if(is.data.frame(e)&&nrow(e))ti<-data.frame(index=e$coefficient,
-      base=sub('^base:','',keys[e$parameter]),predictor=spec$TIpredNames[e$predictor],stringsAsFactors=FALSE)
-  } else {
-    d<-native$standata;p<-native$ctstanmodel$pars
-    if(!is.data.frame(p)||nrow(p)!=nrow(d$matsetup)) .ctmaOptimizeStop('Stan generated parameter layout is unavailable.')
-    idx<-d$matsetup[,3L];good<-idx>0&!is.na(p$param)
-    for(i in which(good)) keys[idx[i]]<-paste0('base:',p$param[i])
-    n<-as.integer(d$nparams);k<-as.integer(d$nindvarying)
-    labels<-sub('^base:','',keys[as.integer(d$indvaryingindex)])
-    if(k) {
-      if(d$nindvaryingoffdiagonals!=k*(k-1)/2) .ctmaOptimizeStop('Nonstandard Stan population covariance layout is not supported.')
-      keys[n+seq_len(k)]<-paste0('sd:',labels)
-      pair<-which(lower.tri(diag(k)),arr.ind=TRUE);pair<-pair[order(pair[,2],pair[,1]),,drop=FALSE]
-      for(i in seq_len(nrow(pair)))keys[n+k+i]<-paste0('cor:',labels[pair[i,1]],'|',labels[pair[i,2]])
-    }
-    e<-d$TIPREDEFFECTsetup
-    if(length(e)&&any(e>0)) {
-      cells<-which(e>0,arr.ind=TRUE);offset<-n+k+as.integer(d$nindvaryingoffdiagonals)
-      ti<-data.frame(index=offset+e[cells],base=sub('^base:','',keys[cells[,1L]]),
-        predictor=native$ctstanmodelbase$TIpredNames[cells[,2L]],stringsAsFactors=FALSE)
-    }
+    p<-native$model_spec$parameter_table
+    if(!is.data.frame(p)||!all(c('parnumber','param')%in%names(p)))
+      .ctmaOptimizeStop('Native Julia parameter layout is unavailable.')
+    if(length(native$model_spec$laplace$levels)>1L)
+      .ctmaOptimizeStop('Systematic study exclusions currently support fixed study effects, not hierarchical study random effects.')
   }
+  layout<-.ctmaRawLayout(native)
+  keys<-rep(NA_character_,max(length(raw),layout$n))
+  if(nrow(layout$base))keys[layout$base$index]<-paste0('base:',layout$base$param)
+  if(nrow(layout$sd))keys[layout$sd$index]<-paste0('sd:',layout$sd$param)
+  if(nrow(layout$cor))keys[layout$cor$index]<-paste0('cor:',layout$cor$a,'|',layout$cor$b)
+  ti<-layout$ti
   if(nrow(ti)) for(i in seq_len(nrow(ti))) {
     key<-paste0('ti:',ti$base[i],'|',ti$predictor[i]);at<-ti$index[i]
     if(!is.na(keys[at])&&!identical(keys[at],key)) .ctmaOptimizeStop('Tied or inconsistent TI coefficient layouts are not supported.')
     keys[at]<-key
   }
   if(anyNA(keys)||anyDuplicated(keys)) .ctmaOptimizeStop('Raw coordinates do not have a complete, unique scientific parameter map.')
-  list(raw=stats::setNames(as.numeric(raw),keys),keys=keys,ti=ti)
+  list(raw=stats::setNames(as.numeric(raw),keys),keys=keys,
+    ti=ti[,c('index','base','predictor'),drop=FALSE])
 }
 .ctmaOptimizeContext <- function(fit,init=NULL,backend=NULL) {
   if(is.null(fit)) .ctmaOptimizeStop('gambling=FALSE requires ctmaFitFit.')

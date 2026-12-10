@@ -341,16 +341,12 @@ ctmaParMap <- function(fit, est = NULL) {
     "their posterior layout adds between-study variance and correlation ",
     "coordinates.", call. = FALSE)
 
-  substantive <- which(!is.na(table$parnumber) & table$parnumber > 0L &
-    !is.na(table$param))
-  if (!length(substantive)) stop(
+  layout <- .ctmaRawLayoutNative(spec)
+  base <- layout$base
+  nbase <- nrow(base)
+  if (!nbase) stop(
     "The native parameter table contains no free parameters.", call. = FALSE)
-  substantive <- substantive[!duplicated(table$parnumber[substantive])]
-  substantive <- substantive[order(table$parnumber[substantive])]
-  nbase <- length(substantive)
-
-  ti <- spec$ti_effects
-  if (is.null(ti) || !is.data.frame(ti)) ti <- data.frame()
+  ti <- layout$ti
   nti <- nrow(ti)
 
   draws <- fit$estimate$rawposterior
@@ -363,34 +359,27 @@ ctmaParMap <- function(fit, est = NULL) {
   out <- data.frame(
     rawpopmeans_col = seq_len(nbase),
     rawposterior_col = seq_len(nbase),
-    matrix = as.character(table$matrix[substantive]),
-    row = as.integer(table$row[substantive]),
-    col = as.integer(table$col[substantive]),
-    internal_matrix = as.character(table$matrix[substantive]),
-    internal_row = as.integer(table$row[substantive]),
-    internal_col = as.integer(table$col[substantive]),
-    parameter = as.character(table$param[substantive]),
-    transform = as.character(table$transform[substantive]),
+    matrix = base$matrix,
+    row = as.integer(base$row),
+    col = as.integer(base$col),
+    internal_matrix = base$matrix,
+    internal_row = as.integer(base$row),
+    internal_col = as.integer(base$col),
+    parameter = base$param,
+    transform = base$transform,
     indvarying_index = 0L,
     stringsAsFactors = FALSE
   )
 
-  ti_names <- as.character(spec$TIpredNames)
   if (nti) {
-    needed <- c("coefficient", "parameter", "predictor")
-    missing <- needed[!needed %in% names(ti)]
-    if (length(missing)) stop(
-      "The native fit lacks TI-effect table columns: ",
-      paste(missing, collapse = ", "), ".", call. = FALSE)
     ti_out <- data.frame(
-      tipredeffectparams_col = as.integer(ti$coefficient),
-      rawposterior_col = as.integer(ti$coefficient),
-      TI_predictor = ti_names[as.integer(ti$predictor)],
-      rawpopmeans_col = as.integer(ti$parameter),
-      parameter = out$parameter[as.integer(ti$parameter)],
+      tipredeffectparams_col = as.integer(ti$index),
+      rawposterior_col = as.integer(ti$index),
+      TI_predictor = ti$predictor,
+      rawpopmeans_col = as.integer(ti$base_index),
+      parameter = out$parameter[ti$base_position],
       effect_label = paste0(
-        ti_names[as.integer(ti$predictor)], "_TO_",
-        out$parameter[as.integer(ti$parameter)]
+        ti$predictor, "_TO_", out$parameter[ti$base_position]
       ),
       stringsAsFactors = FALSE
     )
