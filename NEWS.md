@@ -1,3 +1,25 @@
+# CoTiMA2 0.15.8
+
+- `ctmaEqual()` no longer reports a coin-flip equality test. Nesting gives
+  `-2LL(constrained) >= -2LL(free)`, so a constrained refit may legitimately fit
+  worse than the supplied fit and independent starts can differ only by stopping
+  in different local optima. `ctmaEqual()` therefore runs `refitAttempts`
+  independent starts (default 5), reports the lowest -2LL, and warns when the
+  starts disagree or when the refit beats the supplied fit (the impossible
+  direction, which indicates a non-nested setup or a suboptimal input fit). A
+  start that reaches the supplied fit's -2LL ends the search. On the three-study
+  diagnostic case the two basins differ by about 62.9 -2LL units (7166.5 and
+  7229.4 against a supplied 7164.6), which moved the reported p-value between
+  about .17 and 1e-15 across identical calls; the lowest value is now reported.
+- `ctmaEqual()` gains the arguments `refitAttempts` and `refitSeed`. Every
+  attempt runs under its own recorded seed, and the attempts (seed, -2LL,
+  difference, relation, selected) are returned in `$refit_attempts` together
+  with `$refit_diagnostics`, so an accepted result can be recomputed. The
+  caller's random stream is restored.
+- Tests: `tests/testthat/test-ctma-equal-refit-guard.R` covers the nesting
+  relation, the spread over starts, the -2LL readers, the argument validation
+  and the recorded seed, without model fits.
+
 # CoTiMA2 0.15.7
 
 - Native ctsem Julia (`backend="ctsemjulia"`) is now the default for

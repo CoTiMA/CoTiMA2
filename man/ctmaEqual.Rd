@@ -10,7 +10,9 @@ ctmaEqual(
   digits = 4,
   coresToUse = 2,
   backend = c("ctsemjulia", "stan", "julia"),
-  backendArgs = list(), ...
+  backendArgs = list(),
+  refitAttempts = 5L,
+  refitSeed = NULL, ...
 )
 }
 \arguments{
@@ -36,6 +38,17 @@ binary, Bayesian and derived-DRIFT equality refits are not supported.}
 defaults are shown by
 \code{ctmaBackendDefaults("ctsemjulia", "ML", "ctmaEqual")};
 use \code{ctmaBackendDefaults("stan")} for the Stan controls.}
+
+\item{refitAttempts}{Number of independent equality refits (single integer
+>= 1). Every start is run and the lowest -2LL is reported; a start that
+reaches the supplied fit's -2LL ends the search because no constrained fit
+can improve on it. \code{1} restores a single refit.}
+
+\item{refitSeed}{Optional single integer (>= 0) from which the seed of every
+attempt is derived. The seeds are returned in \code{$refit_attempts}, so
+an accepted result can be recomputed with the same \code{refitSeed}. With
+\code{NULL} a seed is drawn from the current random stream, so
+\code{set.seed()} before the call makes the run reproducible.}
 }
 \value{
 returns a model where two or more parameters were set equal across primary studies and a log-likelihood difference test
@@ -58,6 +71,6 @@ CoTiMAFullInvEq23Fit_6 <- ctmaEqual(ctmaInvariantFit=CoTiMAFullInv23Fit_6)
 
 }
 
-\details{Equality refits use fresh engine starting values because tying parameters changes the raw parameter layout. Equality across incompatible parameter transformations is rejected before fitting.
+\details{Equality refits use fresh engine starting values because tying parameters changes the raw parameter layout. Equality across incompatible parameter transformations is rejected before fitting. Nesting gives \code{-2LL(constrained) >= -2LL(free)}, so a constrained refit may legitimately fit worse than the supplied fit and cannot fit better; independent starts can differ only by stopping in different local optima. \code{ctmaEqual} therefore runs \code{refitAttempts} starts, reports the lowest -2LL, and warns when the starts disagree or when the refit beats the supplied fit. Every attempt runs under its own seed, and the attempts are returned in \code{$refit_attempts} together with \code{$refit_diagnostics}.
 
 Native pooled Gaussian ML inputs can be refitted with any supported backend (by default ctsem's native \code{"ctsemjulia"}) without transferring raw starts. Native binary/ordinal, Bayesian, study-random-effect and derived-DRIFT equality refits are not supported. Numerical failure to obtain admissible uncertainty draws remains an error, not validated inference.}
