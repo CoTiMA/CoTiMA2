@@ -1,3 +1,34 @@
+# CoTiMA2 0.15.9
+
+- `ctmaRedHet()` now resolves the joint raw draws of the pooled fit for both
+  backends. Native `backend="ctsemjulia"` fits keep them in
+  `estimate$rawposterior`, so discrete-time effects no longer fail with
+  `'data' must be of a vector type, was 'NULL'`. A missing draw matrix is
+  reported as such, naming both slots that were searched, instead of failing
+  inside `as.matrix(NULL)`. Native fits with study random effects are rejected
+  with a named reason.
+- The native discrete-time path evaluates the population DRIFT through ctsem's
+  own population evaluator. Native raw transform strings index the whole
+  parameter vector (`param[2]`, `param[3]`, ...), so they cannot be applied one
+  cell at a time; the evaluator applies them correctly, exactly as the
+  moderator tables already do. Model-predicted study effects are formed with the
+  study dummy columns set to zero, so only moderator effects remain and both
+  backends agree on what `predicted` means.
+- `ctmaParMap()` now maps native `backend="ctsemjulia"` fits instead of
+  rejecting them with a message that named the object it had just received.
+  The layout is read from `model_spec$parameter_table`, the evaluation matrices
+  (`JAx`, `Jy`) are skipped, and the posterior columns are the base parameters
+  followed by the time-independent predictor coefficients. The returned data
+  frames match the stan mapping, so `ctmaRedHet()` and downstream code need no
+  backend switch. Native fits with study random effects are rejected, and the
+  posterior width is validated against the parameter table.
+- Documentation: `ctmaParMap()`, `ctmaReMoments()` and `ctmaRedHet()` now state
+  their backend coverage, and `ctmaReMoments()` is documented as returning a
+  reduced native `parameterMap`.
+- Tests: `tests/testthat/test-ctma-redhet-native.R` covers the draw resolver and
+  the native guards; `tests/testthat/test-ctma-par-map.R` covers the native
+  mapping. Neither needs a model fit.
+
 # CoTiMA2 0.15.8
 
 - `ctmaEqual()` no longer reports a coin-flip equality test. Nesting gives
