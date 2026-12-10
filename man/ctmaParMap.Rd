@@ -8,7 +8,10 @@ ctmaParMap(fit, est = NULL)
 }
 \arguments{
 \item{fit}{A fitted ctsem object or a \code{"CoTiMAFit"} object. A CoTiMA
-object must contain exactly one pooled ctsem fit. CoTiMA initial-fit
+object must contain exactly one pooled ctsem fit. Both ctsem's stan backend
+and the native \code{"ctsemjulia"} backend are supported; native fits with
+study random effects are rejected because their posterior layout adds
+between-study variance and correlation coordinates. CoTiMA initial-fit
 objects containing several separately fitted studies are ambiguous and
 must first be reduced to the desired ctsem fit.}
 
@@ -20,13 +23,19 @@ supplied, the dimensions of \code{rawpopmeans} and
 A list with data frames named \code{rawpopmeans},
   \code{tipredeffectparams}, \code{individually_varying}, and
   \code{random_effect_covariance}. The mapping includes the corresponding
-  columns of \code{fit$stanfit$rawposterior} where applicable.
+  columns of \code{fit$stanfit$rawposterior} for stan fits and of
+  \code{fit$estimate$rawposterior} for native fits. Native fits have no
+  individually varying parameters in this mapping, so the last two data
+  frames are empty for them.
 }
 \description{
 Creates labels and column mappings for ctsem population means,
 time-independent predictor effects, individually varying parameters, and
 their covariance parameters. The input may be either a fitted ctsem object
 or a CoTiMA fit containing one pooled ctsem fit in \code{studyFitList}.
+Native \code{"ctsemjulia"} fits are mapped from
+\code{model_spec$parameter_table} and their draws are taken from
+\code{estimate$rawposterior}.
 }
 \examples{
 \dontrun{

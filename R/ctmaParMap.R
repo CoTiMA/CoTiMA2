@@ -5,9 +5,15 @@
 #' time-independent predictor effects, individually varying parameters, and
 #' their covariance parameters. The input may be either a fitted ctsem object
 #' or a CoTiMA fit containing one pooled ctsem fit in \code{studyFitList}.
+#' Native \code{"ctsemjulia"} fits are mapped from
+#' \code{model_spec$parameter_table} and their draws are taken from
+#' \code{estimate$rawposterior}.
 #'
 #' @param fit A fitted ctsem object or a \code{"CoTiMAFit"} object. A CoTiMA
-#'   object must contain exactly one pooled ctsem fit. CoTiMA initial-fit
+#'   object must contain exactly one pooled ctsem fit. Both ctsem's stan backend
+#'   and the native \code{"ctsemjulia"} backend are supported; native fits with
+#'   study random effects are rejected because their posterior layout adds
+#'   between-study variance and correlation coordinates. CoTiMA initial-fit
 #'   objects containing several separately fitted studies are ambiguous and
 #'   must first be reduced to the desired ctsem fit.
 #' @param est Optional result returned by \code{ctsem::ctExtract()}. If
@@ -17,7 +23,10 @@
 #' @return A list with data frames named \code{rawpopmeans},
 #'   \code{tipredeffectparams}, \code{individually_varying}, and
 #'   \code{random_effect_covariance}. The mapping includes the corresponding
-#'   columns of \code{fit$stanfit$rawposterior} where applicable.
+#'   columns of \code{fit$stanfit$rawposterior} for stan fits and of
+#'   \code{fit$estimate$rawposterior} for native fits. Native fits have no
+#'   individually varying parameters in this mapping, so the last two data
+#'   frames are empty for them.
 #'
 #' @export
 #'
@@ -36,6 +45,14 @@
 #' }
 ctmaParMap <- function(fit, est = NULL) {
   fit <- .ctmaParMapFit(fit)
+  if (.ctmaParMapIsNativeFit(fit)) {
+    native <- .ctmaParMapNative(fit)
+    if (!is.null(est) && (is.null(est$rawpopmeans) ||
+        ncol(est$rawpopmeans) != nrow(native$rawpopmeans))) stop(
+      "est$rawpopmeans has a different number of columns than the model ",
+      "setup.", call. = FALSE)
+    return(native)
+  }
   pars <- fit$ctstanmodelbase$pars
   setup <- .ctmaParMapFirst(
     fit$data$matsetup,
@@ -248,9 +265,20 @@ ctmaParMap <- function(fit, est = NULL) {
       !is.null(x$standata$matsetup))
 }
 
+# Native ctsem Julia fits carry no stan setup. Their layout lives in
+# model_spec$parameter_table and their draws in estimate$rawposterior.
+.ctmaParMapIsNativeFit <- function(x) {
+  is.list(x) && inherits(x, "ctJuliaFit") &&
+    is.data.frame(x$model_spec$parameter_table) && !is.null(x$estimate)
+}
+
 .ctmaParMapFit <- function(object) {
   if (.ctmaParMapIsCtsemFit(object)) {
     attr(object, "ctmaParMap_source") <- "ctsem fit"
+    return(object)
+  }
+  if (.ctmaParMapIsNativeFit(object)) {
+    attr(object, "ctmaParMap_source") <- "native ctsemjulia fit"
     return(object)
   }
 
@@ -267,8 +295,14 @@ ctmaParMap <- function(fit, est = NULL) {
     attr(candidates, "ctmaParMap_source") <- "CoTiMA fit"
     return(candidates)
   }
+  if (.ctmaParMapIsNativeFit(candidates)) {
+    attr(candidates, "ctmaParMap_source") <- "native ctsemjulia CoTiMA fit"
+    return(candidates)
+  }
   if (is.list(candidates)) {
-    is_fit <- vapply(candidates, .ctmaParMapIsCtsemFit, logical(1L))
+    is_fit <- vapply(candidates, function(x) {
+      .ctmaParMapIsCtsemFit(x) || .ctmaParMapIsNativeFit(x)
+    }, logical(1L))
     fits <- candidates[is_fit]
     if (length(fits) == 1L) {
       fit <- fits[[1L]]
@@ -284,9 +318,95 @@ ctmaParMap <- function(fit, est = NULL) {
   }
 
   stop(
-    "fit must be either a fitted ctsem object or a CoTiMA fit object ",
-    "containing exactly one pooled ctsem fit in $studyFitList.",
-    call. = FALSE
+    "fit must be a fitted ctsem object or a CoTiMA fit object containing ",
+    "exactly one pooled fit in $studyFitList (ctsem stan or native ",
+    "ctsemjulia).", call. = FALSE
+  )
+}
+
+# Native mapping. Evaluation matrices (JAx, Jy) repeat the substantive cells, so
+# the first row per parnumber defines the scientific parameter; PARS and fixed
+# cells carry no parnumber. The posterior layout puts the base parameters first
+# and the time-independent predictor coefficients after them.
+.ctmaParMapNative <- function(fit) {
+  spec <- fit$model_spec
+  table <- spec$parameter_table
+  required <- c("matrix", "row", "col", "param", "parnumber", "transform")
+  missing <- required[!required %in% names(table)]
+  if (length(missing)) stop(
+    "The native fit lacks parameter table columns: ",
+    paste(missing, collapse = ", "), ".", call. = FALSE)
+  if (length(spec$laplace$levels)) stop(
+    "ctmaParMap() does not yet map native fits with study random effects; ",
+    "their posterior layout adds between-study variance and correlation ",
+    "coordinates.", call. = FALSE)
+
+  substantive <- which(!is.na(table$parnumber) & table$parnumber > 0L &
+    !is.na(table$param))
+  if (!length(substantive)) stop(
+    "The native parameter table contains no free parameters.", call. = FALSE)
+  substantive <- substantive[!duplicated(table$parnumber[substantive])]
+  substantive <- substantive[order(table$parnumber[substantive])]
+  nbase <- length(substantive)
+
+  ti <- spec$ti_effects
+  if (is.null(ti) || !is.data.frame(ti)) ti <- data.frame()
+  nti <- nrow(ti)
+
+  draws <- fit$estimate$rawposterior
+  available <- if (is.null(draws)) 0L else ncol(as.matrix(draws))
+  expected <- nbase + nti
+  if (available && available != expected) stop(
+    "The native posterior has ", available, " columns but the parameter table ",
+    "implies ", expected, ".", call. = FALSE)
+
+  out <- data.frame(
+    rawpopmeans_col = seq_len(nbase),
+    rawposterior_col = seq_len(nbase),
+    matrix = as.character(table$matrix[substantive]),
+    row = as.integer(table$row[substantive]),
+    col = as.integer(table$col[substantive]),
+    internal_matrix = as.character(table$matrix[substantive]),
+    internal_row = as.integer(table$row[substantive]),
+    internal_col = as.integer(table$col[substantive]),
+    parameter = as.character(table$param[substantive]),
+    transform = as.character(table$transform[substantive]),
+    indvarying_index = 0L,
+    stringsAsFactors = FALSE
+  )
+
+  ti_names <- as.character(spec$TIpredNames)
+  if (nti) {
+    needed <- c("coefficient", "parameter", "predictor")
+    missing <- needed[!needed %in% names(ti)]
+    if (length(missing)) stop(
+      "The native fit lacks TI-effect table columns: ",
+      paste(missing, collapse = ", "), ".", call. = FALSE)
+    ti_out <- data.frame(
+      tipredeffectparams_col = as.integer(ti$coefficient),
+      rawposterior_col = as.integer(ti$coefficient),
+      TI_predictor = ti_names[as.integer(ti$predictor)],
+      rawpopmeans_col = as.integer(ti$parameter),
+      parameter = out$parameter[as.integer(ti$parameter)],
+      effect_label = paste0(
+        ti_names[as.integer(ti$predictor)], "_TO_",
+        out$parameter[as.integer(ti$parameter)]
+      ),
+      stringsAsFactors = FALSE
+    )
+    ti_out <- ti_out[order(ti_out$tipredeffectparams_col), , drop = FALSE]
+  } else {
+    ti_out <- data.frame()
+  }
+
+  structure(
+    list(
+      rawpopmeans = out,
+      tipredeffectparams = ti_out,
+      individually_varying = data.frame(),
+      random_effect_covariance = data.frame()
+    ),
+    ctsem_fit_source = attr(fit, "ctmaParMap_source", exact = TRUE)
   )
 }
 

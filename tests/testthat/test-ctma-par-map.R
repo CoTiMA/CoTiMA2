@@ -109,3 +109,83 @@ test_that("ctmaParMap rejects ambiguous separate-study CoTiMA fits", {
     fixed = TRUE
   )
 })
+
+make_native_par_map_fit <- function() {
+  parameter_table <- data.frame(
+    matrix = c("PARS", "DRIFT", "DRIFT", "DRIFT", "DRIFT",
+      "JAx", "JAx", "JAx", "JAx"),
+    row = c(1L, 1L, 1L, 2L, 2L, 1L, 1L, 2L, 2L),
+    col = c(1L, 1L, 2L, 1L, 2L, 1L, 2L, 1L, 2L),
+    param = c(NA, "V1toV1", "V2toV1", "V1toV2", "V2toV2",
+      "V1toV1", "V2toV1", "V1toV2", "V2toV2"),
+    parnumber = c(NA, 1L, 2L, 3L, 4L, 1L, 2L, 3L, 4L),
+    transform = c(NA, "param[1]", "param[2]", "param[3]", "param[4]",
+      "param[1]", "param[2]", "param[3]", "param[4]"),
+    stringsAsFactors = FALSE
+  )
+  structure(
+    list(
+      model_spec = list(
+        parameter_table = parameter_table,
+        ti_effects = data.frame(
+          coefficient = 5L, parameter = 1L, predictor = 1L
+        ),
+        TIpredNames = "TI1",
+        laplace = list(levels = list())
+      ),
+      estimate = list(
+        raw = as.numeric(1:5),
+        rawposterior = matrix(1, 3L, 5L)
+      )
+    ),
+    class = c("ctmaCtsemJuliaFit", "ctJuliaFit", "ctFit")
+  )
+}
+
+test_that("ctmaParMap maps a native ctsemjulia fit", {
+  map <- ctmaParMap(make_native_par_map_fit())
+  expect_equal(map$rawpopmeans$rawpopmeans_col, 1:4)
+  expect_equal(map$rawpopmeans$rawposterior_col, 1:4)
+  expect_equal(map$rawpopmeans$matrix, rep("DRIFT", 4L))
+  expect_equal(map$rawpopmeans$row, c(1L, 1L, 2L, 2L))
+  expect_equal(map$rawpopmeans$col, c(1L, 2L, 1L, 2L))
+  expect_equal(
+    map$rawpopmeans$parameter,
+    c("V1toV1", "V2toV1", "V1toV2", "V2toV2")
+  )
+  expect_equal(map$tipredeffectparams$effect_label, "TI1_TO_V1toV1")
+  expect_equal(map$tipredeffectparams$rawposterior_col, 5L)
+  expect_equal(map$tipredeffectparams$rawpopmeans_col, 1L)
+  expect_equal(nrow(map$individually_varying), 0L)
+  expect_equal(nrow(map$random_effect_covariance), 0L)
+  expect_identical(attr(map, "ctsem_fit_source"), "native ctsemjulia fit")
+})
+
+test_that("ctmaParMap resolves a native fit inside a CoTiMA object", {
+  object <- structure(
+    list(studyFitList = make_native_par_map_fit()),
+    class = "CoTiMAFit"
+  )
+  map <- ctmaParMap(object)
+  expect_equal(nrow(map$rawpopmeans), 4L)
+  expect_identical(
+    attr(map, "ctsem_fit_source"),
+    "native ctsemjulia CoTiMA fit"
+  )
+})
+
+test_that("ctmaParMap rejects native fits with study random effects", {
+  fit <- make_native_par_map_fit()
+  fit$model_spec$laplace$levels <- list(list(re_index = 1L))
+  expect_error(ctmaParMap(fit), "study random effects", fixed = TRUE)
+})
+
+test_that("ctmaParMap checks the native posterior width", {
+  fit <- make_native_par_map_fit()
+  fit$estimate$rawposterior <- matrix(1, 3L, 4L)
+  expect_error(ctmaParMap(fit), "implies 5", fixed = TRUE)
+})
+
+test_that("ctmaParMap names the supported backends for unknown input", {
+  expect_error(ctmaParMap(list(a = 1)), "native ctsemjulia", fixed = TRUE)
+})
