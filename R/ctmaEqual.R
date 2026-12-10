@@ -200,19 +200,8 @@ ctmaEqual <- function(
   # copy previous model
   prevStanctModel <- input_model
 
-  # identify Drift coefficents that were fixed (across all TI, which is just a check)
-  tmpRow <- which(prevStanctModel$pars$matrix == "DRIFT"); tmpRow
-  # CHD 28.11.2024
-  if ( (randomIntercepts != "MANIFEST") & (randomIntercepts != "CINT") ) {
-    tmpRow <- invariant_rows
-    equalDriftPos <- match(tmpRow, drift_rows_all)
-  }
-  if ( (randomIntercepts == "MANIFEST") | (randomIntercepts == "CINT") ) {
-    equalDriftPos <- grep("DRIFT", prevStanctModel$pars$matrix); equalDriftPos
-    equalDriftPos <- equalDriftPos[which(is.na(prevStanctModel$pars$value)[equalDriftPos])]; equalDriftPos
-    tmpRow <- equalDriftPos[which(prevStanctModel$pars$TI1_effect[equalDriftPos] == FALSE)]; tmpRow
-    equalDriftPos <- which(equalDriftPos %in% tmpRow); equalDriftPos
-  }
+  # Positions of the invariant DRIFT cells. The shared raw parameter is located
+  # through the row match below; intermediate matrix positions are not used.
   targetDriftRow <- invariant_rows
   .ctmaEqualCheckTransforms(input_model, targetDriftRow)
   equalDriftPos <- match(targetDriftRow,drift_rows_all)
