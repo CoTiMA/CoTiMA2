@@ -64,7 +64,7 @@
 
 \vspace{0.5cm}{\large A package for R to perform\\Continuous Time Meta-Analysis\par}
 
-\vspace{1.0cm}{Version 0.15.5\par}
+\vspace{1.0cm}{Version 0.15.10\par}
 
 \vspace{1.0cm}{Christian Dormann\par}
 
@@ -98,7 +98,11 @@ Version 0.14.58 corrects a study-selection error: when several studies were excl
 
 \code{ctmaEqual()} accepts native pooled Gaussian ML input for an equality refit with its supported \code{stan} or \code{julia} backend. Native raw starts are not transferred. Binary/ordinal likelihoods, study random effects and derived DRIFT expressions are not translated by this route. \code{ctmaCompFit()} reads retained likelihoods and parameter counts, without relying on the short printed overview. A likelihood-ratio interpretation additionally requires the same observations, nested models and appropriate identifiable ML fits; successful execution does not establish these conditions.
 
+Since version 0.15.8 an equality refit is no longer a single random start. Because tying parameters changes the raw parameter layout, \code{ctmaEqual()} discards the start values of the supplied fit and asks the engine for fresh ones; on poorly conditioned likelihood surfaces such starts can stop in different local optima, and the same call could then return either \code{-2ll} 7166.476 or 7229.387 on the same data. \code{refitAttempts} (default 5) now runs several independent starts, reports the lowest \code{-2ll}, and records every attempt with its seed in \code{$refit_attempts}. \code{refitSeed} makes the whole sequence reproducible. Nesting implies \code{-2LL(constrained) >= -2LL(free)}, so an equality refit may legitimately fit worse than the invariance model; it can never fit better. A refit that beats the supplied fit, or starts that disagree, therefore produce a warning rather than a silently reported difference test. Set \code{refitAttempts = 1} to obtain the single-start behaviour of earlier versions.
+
 The legacy randomized optimizer preserves study identity when shuffling. If its best pooled fit did not retain per-study wide caches, \code{usedStudyList} contains the study definitions with cached-data reuse disabled; the saved fit's long data remain separate. A native conditional-drift plot is still unsupported. Failures to obtain admissible uncertainty draws in ctsem are not converted into artificial confidence intervals or treated as successful equality tests.
+
+Since version 0.15.9 \code{ctmaParMap()} maps native \code{backend="ctsemjulia"} fits instead of rejecting them, so the parameter map is available for both backends. The layout is read from \code{model_spec\$parameter_table} and the posterior columns are the base parameters followed by the time-independent predictor coefficients. Native fits with study random effects are rejected with a named reason. Since version 0.15.10 the raw parameter layout of a pooled fit is described by a single internal helper used by \code{ctmaParMap()}, by the systematic search behind \code{ctmaOptimizeFit()} and by the native study estimates. Keys, ordering and messages are unchanged.
 
 \paragraph{Running the examples and choosing an engine.}
 Code listings are examples, whereas listings headed by printed matrices or console output are illustrations, not additional R commands. Run each example's preceding preparation first. Set \code{activeDirectory} to an existing writable folder on your computer, with a trailing slash. Saved example objects can retain an old folder, so pass the current directory explicitly to functions that write files.
@@ -3486,6 +3490,8 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \code{coresToUse} & \code{2} & value > 0 or < 0 & The number of cores (threads) to be used for fitting. If a negative value is provided, the value is subtracted from available cores, else the value sets the number of cores to be used. \\
 \code{ctmaInvariantFit} & \code{NULL} & CoTiMA fit-object & CoTiMA fit-object that was returned by \code{ctmaFit}. In most cases this is probably the fit of a model in which two effects were specified with the \code{invariantDrift} argument (e.g., two cross effects). \\
 \code{digits} & \code{4} & value > 0 & Rounding used in output. \\
+\code{refitAttempts} & \code{5} & integer >= 1 & Number of independent equality refits performed by \code{ctmaEqual}. Tying parameters changes the raw parameter layout, so the equality refit starts from fresh engine values and may stop in an inferior local optimum. The reported \code{-2ll} is the lowest over the attempts. Set to \code{1} to reproduce the single-start behaviour of earlier versions. \\
+\code{refitSeed} & \code{NULL} & single integer >= 0 & Seed from which the seed of every refit attempt is drawn. With a fixed value the accepted result can be recomputed exactly; the seeds used are stored in \code{$refit_attempts}. The caller's random-number stream is restored afterwards. \\
 \bottomrule
 \end{longtable}
 \normalsize
@@ -3862,7 +3868,7 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \toprule
 Argument & Default & Possible \newline{}Values & Explanation \\
 \midrule
-\multicolumn{3}{p{0.54\linewidth}}{\normalsize \code{ctmaRedHet (EPIC-}\textbf{\code{BiG}}\code{-Power)}} & Computes the reduction in heterogeneity of drift effects after moderators are added. Both input models must use \code{studyCoding="weighted"}, include \code{"DRIFT"} in \code{studyVarying}, and use the same study-varying families. The first model contains no substantive moderator and the second adds the moderator of interest. For example, define \code{families <- c("CINT", "DIFFUSION", "T0VAR", "DRIFT")}, fit both models with \code{studyCoding="weighted"}, \code{studyVarying=families}, and the intended \code{invariantDrift} specification, and then supply them to \code{ctmaRedHet}. Interpreting reduction in heterogeneity of individual continuous-time drift coefficients can be challenging because they operate \emph{in concert}; \code{dt} can request corresponding discrete-time effects. \\[0.45em]
+\multicolumn{3}{p{0.54\linewidth}}{\normalsize \code{ctmaRedHet (EPIC-}\textbf{\code{BiG}}\code{-Power)}} & Computes the reduction in heterogeneity of drift effects after moderators are added. Both input models must use \code{studyCoding="weighted"}, include \code{"DRIFT"} in \code{studyVarying}, and use the same study-varying families. The first model contains no substantive moderator and the second adds the moderator of interest. For example, define \code{families <- c("CINT", "DIFFUSION", "T0VAR", "DRIFT")}, fit both models with \code{studyCoding="weighted"}, \code{studyVarying=families}, and the intended \code{invariantDrift} specification, and then supply them to \code{ctmaRedHet}. Interpreting reduction in heterogeneity of individual continuous-time drift coefficients can be challenging because they operate \emph{in concert}; \code{dt} can request corresponding discrete-time effects. Since version 0.15.9 the joint raw draws are resolved for both backends: native \code{backend="ctsemjulia"} fits keep them in \code{estimate\$rawposterior}, so discrete-time effects no longer fail with \code{'data' must be of a vector type, was 'NULL'}. Native fits with study random effects are rejected with a named reason. \\[0.45em]
 \endfirsthead
 \toprule
 Argument & Default & Possible \newline{}Values & Explanation \\
