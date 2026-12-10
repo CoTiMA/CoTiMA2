@@ -18,11 +18,14 @@ ctmaReMoments(
 }
 \arguments{
 \item{fit}{A CoTiMA full-fit object containing one pooled ctsem fit, or that
-pooled ctsem fit itself.}
+pooled ctsem fit itself. Native \code{"ctsemjulia"} fits are supported; they
+return a reduced \code{parameterMap} that lists evaluated DRIFT cells rather
+than raw-coordinate columns.}
 
 \item{study_design}{Optional numeric matrix with one row per study and one
 column for every time-independent predictor in the ctsem model. Column
-names should match \code{fit$ctstanmodelbase$TIpredNames}. If omitted,
+names should match \code{fit$ctstanmodelbase$TIpredNames} for stan fits and
+\code{fit$model_spec$TIpredNames} for native fits. If omitted,
 unique predictor rows are taken from the fitted data. Supply this argument
 when additional moderators produce more than one predictor row per study.}
 
@@ -39,7 +42,8 @@ weighting. When supplied, it overrides \code{weighting}.}
 \item{SEsource}{Source label and validation policy for study-specific SEs:
 \code{"auto"}, \code{"posterior"}, or \code{"hessian"}. All SEs are
 calculated as the SD across the transformed study draws in
-\code{stanfit$rawposterior}. With \code{"auto"}, the function uses the
+\code{stanfit$rawposterior}, or in \code{estimate$rawposterior} for native
+\code{"ctsemjulia"} fits. With \code{"auto"}, the function uses the
 original fit's optimization flag to identify posterior versus
 Hessian/optimization-based draws when possible.}
 
