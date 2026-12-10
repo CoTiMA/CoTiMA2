@@ -31,18 +31,13 @@
       .ctmaOptimizeStop('Systematic study exclusions currently support fixed study effects, not hierarchical study random effects.')
   }
   layout<-.ctmaRawLayout(native)
-  keys<-rep(NA_character_,max(length(raw),layout$n))
-  if(nrow(layout$base))keys[layout$base$index]<-paste0('base:',layout$base$param)
-  if(nrow(layout$sd))keys[layout$sd$index]<-paste0('sd:',layout$sd$param)
-  if(nrow(layout$cor))keys[layout$cor$index]<-paste0('cor:',layout$cor$a,'|',layout$cor$b)
-  ti<-layout$ti
-  if(nrow(ti)) for(i in seq_len(nrow(ti))) {
-    key<-paste0('ti:',ti$base[i],'|',ti$predictor[i]);at<-ti$index[i]
-    if(!is.na(keys[at])&&!identical(keys[at],key)) .ctmaOptimizeStop('Tied or inconsistent TI coefficient layouts are not supported.')
-    keys[at]<-key
-  }
+  keys<-.ctmaRawLayoutKeys(layout)
+  if(length(attr(keys,'collision'))) .ctmaOptimizeStop('Tied or inconsistent TI coefficient layouts are not supported.')
+  attr(keys,'collision')<-NULL
+  if(length(keys)<length(raw)) keys<-c(keys,rep(NA_character_,length(raw)-length(keys)))
   if(anyNA(keys)||anyDuplicated(keys)) .ctmaOptimizeStop('Raw coordinates do not have a complete, unique scientific parameter map.')
-  list(raw=stats::setNames(as.numeric(raw),keys),keys=keys,
+  ti<-layout$ti
+  list(raw=stats::setNames(as.numeric(raw),keys),keys=unname(keys),
     ti=ti[,c('index','base','predictor'),drop=FALSE])
 }
 .ctmaOptimizeContext <- function(fit,init=NULL,backend=NULL) {

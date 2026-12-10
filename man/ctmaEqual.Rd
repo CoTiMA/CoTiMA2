@@ -12,7 +12,8 @@ ctmaEqual(
   backend = c("ctsemjulia", "stan", "julia"),
   backendArgs = list(),
   refitAttempts = 5L,
-  refitSeed = NULL, ...
+  refitSeed = NULL,
+  startValuesFromFit = FALSE, ...
 )
 }
 \arguments{
@@ -49,6 +50,15 @@ attempt is derived. The seeds are returned in \code{$refit_attempts}, so
 an accepted result can be recomputed with the same \code{refitSeed}. With
 \code{NULL} a seed is drawn from the current random stream, so
 \code{set.seed()} before the call makes the run reproducible.}
+
+\item{startValuesFromFit}{Logical. If \code{TRUE}, the raw estimates of the
+supplied fit are transferred to the constrained layout by parameter name,
+and the second and later attempts start there instead of at random engine
+starts. Because tying parameters merges labels, a merged coordinate starts
+at the mean of the estimates it was built from. Coordinates without a
+counterpart are an error; there is no positional fallback. The first
+attempt always runs from an engine start, because the constrained layout is
+only known from a fitted model. Defaults to \code{FALSE}.}
 }
 \value{
 returns a model where two or more parameters were set equal across primary studies and a log-likelihood difference test

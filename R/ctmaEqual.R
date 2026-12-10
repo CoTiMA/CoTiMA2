@@ -30,6 +30,14 @@
 #'   an accepted result can be recomputed with the same \code{refitSeed}. With
 #'   \code{NULL} a seed is drawn from the current random stream, so
 #'   \code{set.seed()} before the call makes the run reproducible.
+#' @param startValuesFromFit Logical. If \code{TRUE}, the raw estimates of the
+#'   supplied fit are transferred to the constrained layout by parameter name,
+#'   and the second and later attempts start there instead of at random engine
+#'   starts. Because tying parameters merges labels, a merged coordinate starts
+#'   at the mean of the estimates it was built from. Coordinates without a
+#'   counterpart are an error; there is no positional fallback. The first
+#'   attempt always runs from an engine start, because the constrained layout is
+#'   only known from a fitted model. Defaults to \code{FALSE}.
 #'
 #' @importFrom  parallel detectCores
 #' @importFrom  ctsem ctFit
@@ -70,7 +78,8 @@ ctmaEqual <- function(
     backend=c("ctsemjulia", "stan", "julia"),
     backendArgs=list(),
     refitAttempts=5L,
-    refitSeed=NULL, ...)
+    refitSeed=NULL,
+    startValuesFromFit=FALSE, ...)
 
 {  # begin function definition (until end of file)
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaEqual")
@@ -230,11 +239,16 @@ ctmaEqual <- function(
   stanctModel$pars[targetDriftRow, "param"] <- newDriftLabel
 
   # Equality changes the free-parameter layout. Matrix-row positions are not
-  # raw-vector indices, especially when TI effects and fixed cells are present.
-  # Until a name-based cross-layout map is available, request fresh engine
-  # starts rather than corrupting a saved raw vector by positional deletion.
+  # raw-vector indices, especially when TI effects and fixed cells are present,
+  # so a saved raw vector is never reused positionally. With
+  # startValuesFromFit = TRUE the estimates are transferred by scientific key
+  # once the constrained layout is known (see below); otherwise the engine draws
+  # fresh starts.
   prevEst <- NULL
-  message("Equality refit: using fresh starting values for the constrained parameter layout.")
+  startValuesFromFit <- .ctmaEqualFlagArgument(startValuesFromFit,
+    "startValuesFromFit")
+  if (!startValuesFromFit) message(
+    "Equality refit: using fresh starting values for the constrained parameter layout.")
 
 
   prevData <- ctmaInvariantFit$data
@@ -264,6 +278,12 @@ ctmaEqual <- function(
       "refitSeed exceeds the supported integer range.", call. = FALSE)
   }
   attempts_total <- refitAttempts
+  # A warm start needs one refit to learn the constrained layout, so at least two
+  # attempts are run when the supplied estimates are to be transferred.
+  if (startValuesFromFit && attempts_total < 2L) {
+    attempts_total <- 2L
+    message("Equality refit: startValuesFromFit = TRUE requires two attempts (one to learn the constrained layout).")
+  }
   refit_tol <- .ctmaEqualRefitTolerance(if (is.finite(input_minus2ll)) input_minus2ll else 0)
 
   # Each attempt runs under its own recorded seed, and the caller's random
@@ -296,6 +316,7 @@ ctmaEqual <- function(
   best_summary <- NULL
   best_value <- Inf
   best_attempt <- NA_integer_
+  warm_start <- NULL
   for (attempt in seq_len(attempts_total)) {
     set.seed(attempt_seeds[attempt])
     candidate <- .ctmaEqualRefitOnce(
@@ -308,9 +329,21 @@ ctmaEqual <- function(
       digits = digits,
       estimation = requested_estimation,
       julia_input = julia_input,
-      start_values = prevEst,
+      start_values = warm_start,
       priors = priors
     )
+    # The constrained layout is only known from a fitted engine model, so the
+    # first attempt runs from an engine start and later attempts reuse the
+    # supplied estimates, transferred by scientific key.
+    if (startValuesFromFit && attempt == 1L) {
+      warm_start <- .ctmaEqualWarmStart(ctmaInvariantFit, candidate)
+      message(
+        "Equality refit: transferred ", length(warm_start),
+        " start values from the supplied fit by parameter name."
+      )
+    } else if (!is.null(warm_start)) {
+      refit_attempts$start[attempt] <- "supplied_fit"
+    }
     candidate_summary <- .ctmaEqualFitSummary(candidate, digits)
     value <- .ctmaEqualRefitMinus2ll(candidate_summary)
     relation <- .ctmaEqualRefitRelation(value, input_minus2ll, refit_tol)
@@ -559,7 +592,8 @@ ctmaEqual <- function(
       cores = cores,
       verbose = 0,
       digits = digits,
-      estimation = estimation
+      estimation = estimation,
+      start_values = start_values
     ))
   }
   if (identical(backend, "julia")) {
@@ -659,4 +693,10 @@ ctmaEqual <- function(
       value != trunc(value) || trunc(value) < minimum) stop(
     name, " must be a single integer >= ", minimum, ".", call. = FALSE)
   as.integer(value)
+}
+
+.ctmaEqualFlagArgument <- function(value, name) {
+  if (!is.logical(value) || length(value) != 1L || is.na(value)) stop(
+    name, " must be TRUE or FALSE.", call. = FALSE)
+  value
 }

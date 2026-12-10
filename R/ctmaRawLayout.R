@@ -43,6 +43,46 @@
   as.integer(max(candidates))
 }
 
+# Scientific keys of a layout, in raw-vector order. NA marks a coordinate the
+# layout does not describe. A TI coefficient that would overwrite a different
+# base key is reported in the "collision" attribute instead of being applied,
+# so each caller keeps its own message for that case.
+.ctmaRawLayoutKeys <- function(layout) {
+  keys <- rep(NA_character_, layout$n)
+  if (nrow(layout$base)) keys[layout$base$index] <-
+    paste0("base:", layout$base$param)
+  if (nrow(layout$sd)) keys[layout$sd$index] <-
+    paste0("sd:", layout$sd$param)
+  if (nrow(layout$cor)) keys[layout$cor$index] <-
+    paste0("cor:", layout$cor$a, "|", layout$cor$b)
+  collision <- character()
+  if (nrow(layout$ti)) for (i in seq_len(nrow(layout$ti))) {
+    key <- paste0("ti:", layout$ti$base[i], "|", layout$ti$predictor[i])
+    at <- layout$ti$index[i]
+    if (!is.na(keys[at]) && !identical(keys[at], key)) {
+      collision <- c(collision, key)
+    } else {
+      keys[at] <- key
+    }
+  }
+  attr(keys, "collision") <- collision
+  keys
+}
+
+# Raw point estimates of a pooled fit, in the order the layout describes.
+.ctmaRawVector <- function(fit) {
+  pooled <- .ctmaOptimizeNative(fit)
+  raw <- if (inherits(pooled, "ctJuliaFit")) {
+    pooled$estimate$raw
+  } else {
+    pooled$stanfit$rawest
+  }
+  if (!is.numeric(raw) || !length(raw)) .ctmaRawLayoutStop(
+    "The pooled fit retains no raw point estimates.")
+  as.numeric(raw)
+}
+
+
 
 .ctmaRawLayoutNative <- function(spec) {
   table <- spec$parameter_table
