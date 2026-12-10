@@ -1,3 +1,19 @@
+# CoTiMA2 0.15.11
+
+- `ctmaEqual()` gains `startValuesFromFit` (default `FALSE`). With `TRUE` the raw
+  estimates of the supplied fit are transferred to the constrained layout by
+  parameter name instead of asking the engine for random starts, so the equality
+  refit begins at the unconstrained optimum and no longer depends on which local
+  optimum a random start happens to reach. On the diagnostic data set the same
+  call returned either -2LL 7166.476 or 7229.387 depending on the start; with
+  `startValuesFromFit = TRUE` both attempts of every seed reach 7166.476. Tying
+  parameters merges labels, so a merged coordinate starts at the mean of the
+  estimates it was built from. Coordinates without a counterpart are an error;
+  there is no positional fallback. The first attempt still runs from an engine
+  start because the constrained layout is only known from a fitted model, so
+  `refitAttempts` is raised to 2 when necessary. `$refit_attempts` records which
+  attempts used the supplied fit.
+
 # CoTiMA2 0.15.10
 
 - The raw parameter layout of a pooled fit is now described in one place,
