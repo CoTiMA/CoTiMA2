@@ -1,3 +1,17 @@
+# CoTiMA2 0.15.10
+
+- The raw parameter layout of a pooled fit is now described in one place,
+  `R/ctmaRawLayout.R`. `ctmaParMap()`, the systematic search behind
+  `ctmaOptimizeFit()` and the native study estimates previously interpreted the
+  same coordinates in three separate implementations, with different backend
+  coverage. The shared helper covers both `stan` and native `ctsemjulia` fits and
+  adds the stan population covariance coordinates (SDs, correlations) that the
+  native branch already had. Each caller keeps its own policy: `ctmaParMap()`
+  still rejects fits with study random effects, and the systematic search still
+  rejects hierarchical blocks and reduced-rank covariance. Nothing changes for
+  callers: keys, ordering and messages are unchanged, and the reported start
+  targets are identical before and after.
+
 # CoTiMA2 0.15.9
 
 - `ctmaRedHet()` now resolves the joint raw draws of the pooled fit for both
