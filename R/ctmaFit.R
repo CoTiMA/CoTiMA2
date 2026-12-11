@@ -902,7 +902,7 @@ ctmaFit <- function(
         datawide_all <- datawide_all[-casesToDelete, ]
         groups <- groups[-casesToDelete]
         n.studies <- length(unique(groups))
-        currentModerators <- currentModerators[-casesToDelete,]
+        currentModerators <- currentModerators[-casesToDelete, , drop = FALSE]
       }
     }
 

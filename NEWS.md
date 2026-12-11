@@ -1,5 +1,13 @@
 # CoTiMA2 0.15.12
 
+- `ctmaFit()` no longer aborts with `Argument der Länge 0` when a pooled fit is
+  moderated by a single study-level moderator and one study has no value for
+  that moderator. CoTiMA drops such studies from the moderator analysis as
+  intended, but removing the cases turned the one-column moderator matrix into
+  a vector, so the later `colnames()` call saw no dimensions and the documented
+  message about a missing moderator value was never reached. Found by the
+  end-to-end validation of the moderated native drift plot.
+
 - `ctmaPlot()` draws moderated and study-varying **native** (`ctsemjulia`)
   drift plots instead of rejecting them. A predictor-varying DRIFT with a single
   fitted moderator now yields one conditional curve per `mod.values` entry, so
