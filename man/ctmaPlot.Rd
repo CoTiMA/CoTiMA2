@@ -10,6 +10,7 @@ ctmaPlot(
   saveFilePrefix = "ctmaPlot",
   plotCrossEffects = TRUE,
   plotAutoEffects = TRUE,
+  plotEffects = NULL,
   timeUnit = "timeUnit (not specified)",
   timeRange = c(),
   yLimitsForEffects = c(),
@@ -33,6 +34,7 @@ ctmaPlot(
 \item{plotCrossEffects}{logical}
 
 \item{plotAutoEffects}{logical}
+\item{plotEffects}{effects to draw, selected by their DRIFT labels, for example \code{c("V1toV2", "V2toV1")} for the two cross-lagged effects of a bivariate model. \code{NULL} (default) keeps the established behaviour, in which \code{plotAutoEffects} and \code{plotCrossEffects} select all auto-regressive or all cross-lagged effects. \code{TRUE} and \code{FALSE} are accepted as shorthands for all and no effects. Unknown labels are rejected with the list of available effects. The selection applies to both plot styles.}
 
 \item{timeUnit}{label for x-axis when plotting discrete time plots}
 

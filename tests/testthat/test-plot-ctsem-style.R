@@ -61,6 +61,23 @@ test_that("the ctsem style honours the effect selection", {
     plotAutoEffects = FALSE, plotCrossEffects = FALSE), 0L)
 })
 
+test_that("the ctsem style draws several fits into one shared figure", {
+  skip_if_not(capabilities("png"), "PNG device is not available")
+  dir <- tempfile("ctsem-multi"); dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE), add = TRUE)
+  local_mocked_bindings(.ctmaPlotSave = function(path) invisible(path),
+    .package = "CoTiMA2")
+  fits <- list(.ctsem_native_fit(), .ctsem_native_fit(diag(c(-.2, -.3))))
+  grDevices::png(file.path(dir, "page%02d.png"), width = 640, height = 640)
+  status <- try(suppressMessages(ctmaPlot(ctmaFitObject = fits,
+    activeDirectory = tempdir(), plot.type = "drift", style = "ctsem")),
+    silent = TRUE)
+  grDevices::dev.off()
+  expect_false(inherits(status, "try-error"), info = as.character(status))
+  # one shared figure, not one per fit
+  expect_length(list.files(dir), 1L)
+})
+
 test_that("the ctsem style rejects plot types it does not implement", {
   # A funnel plot needs no estimation engine and passes the compatibility
   # checks, so the style guard is what stops it.

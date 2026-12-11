@@ -2494,6 +2494,11 @@ ctmaFit <- function(
                       ctModelText = .ctmaModelText(stanctModel),
                       studyList = ctmaInitFit$studyList,
                       emprawList = ctmaInitFit$emprawList,
+                      # The interval and sample-size metadata must reach the
+                      # caller for backend fits as well. ctmaPlot() derives the
+                      # discrete-time axis from it, and without it a pooled
+                      # backend fit could not be plotted at all.
+                      statisticsList = ctmaInitFit$statisticsList,
                       argumentList = list(
                         ctmaInitFit = ctmaInitFitName,
                         primaryStudyList = if (is.null(primaryStudyList)) {

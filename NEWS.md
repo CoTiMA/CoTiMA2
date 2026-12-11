@@ -1,3 +1,39 @@
+# CoTiMA2 0.17.0
+
+Plotting fixes reported by Christian on 2026-12-11, plus a new effect selector.
+
+- `ctmaFit()` now stores `statisticsList` for backend fits as well. It used to
+  be set only in the classical branch (`fit == TRUE`), which every backend skips,
+  so no `ctmaFit()` result carried it. `ctmaPlot()` reads the discrete-time
+  intervals from there, so pooled fits could not be plotted; the bundled
+  `CoTiMAFullFit_6` and `CoTiMAFullFit_6_new` failed with "subscript out of
+  bounds". This is why the defect looked like a full-fit-only problem: `ctmaInit()`
+  results kept the field.
+- `ctmaPlot()` falls back to the per-study `delta_t` values when
+  `statisticsList$allDeltas` is absent, and to the per-study sample sizes when
+  `allSampleSizes` is absent. Already stored fits, which cannot be refitted,
+  are plottable again.
+- `yLimitsForEffects` replaces the data range of the cross-lagged effects
+  instead of widening it, so curves outside the window were cut away without
+  any hint. It now warns with the observed range and how to widen the window.
+  This was the cause of the missing lines Christian saw: only the part of the
+  trajectory that entered the window remained visible.
+- `style = "ctsem"` draws several fitted objects into ONE shared figure, as the
+  ctsem book does, instead of one figure per fit. A fit is identified by its
+  line type; effects keep their colour. The reverse-cross-effect dashed line is
+  used only when a single fit is drawn.
+- New `plotEffects` argument for `ctmaPlot()`: selects effects by their DRIFT
+  labels (`c("V1toV2", "V2toV1")`), which is more precise than the two logical
+  switches. `NULL` (default) keeps the established behaviour, so
+  `plotAutoEffects`/`plotCrossEffects` still work unchanged; `TRUE`/`FALSE` are
+  shorthands for all and none. The selection applies to both plot styles.
+  Unknown labels are rejected with the list of available effects.
+- `plotEffects` needs the DRIFT labels. When a fit carries no `parameterNames`
+  they are now derived from the model parameter table instead of failing.
+- Pinned by `tests/testthat/test-plot-effects.R` (new) and an additional test in
+  `tests/testthat/test-plot-ctsem-style.R`.
+
+
 # CoTiMA2 0.16.0
 
 - `ctmaPlot()` gained `style`, a layout selector. `style = "CoTiMA"` (default)

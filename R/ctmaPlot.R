@@ -55,6 +55,7 @@ ctmaPlot <- function(
 
     plotCrossEffects=TRUE,
     plotAutoEffects=TRUE,
+    plotEffects=NULL,
     timeUnit="timeUnit (not specified)",
     timeRange=c(),
     yLimitsForEffects=c(),
@@ -253,7 +254,16 @@ ctmaPlot <- function(
       #i <- 1
       if ("power" %in% plot.type[[i]]) plot.type[[i]] <- c("power", "drift")
       n.latent[i] <- unlist(ctmaFitObject[[i]]$n.latent); n.latent[i]
-      driftNames[[i]] <- ctmaFitObject[[i]]$parameterNames$DRIFT; driftNames[[i]]
+      driftNames[[i]] <- ctmaFitObject[[i]]$parameterNames$DRIFT
+      if (is.null(driftNames[[i]])) {
+        # Fits assembled by other routes may lack parameterNames; the model
+        # parameter table carries the same DRIFT labels.
+        pars <- ctmaFitObject[[i]]$ctModel$pars
+        if (is.data.frame(pars) && all(c("matrix", "param") %in% names(pars))) {
+          keep <- as.character(pars$matrix) == "DRIFT"
+          if (any(keep)) driftNames[[i]] <- as.character(pars$param[keep])
+        }
+      }
       n.studies[i] <- ctmaFitObject[[i]]$n.studies; n.studies[i]
 
       # CHD Jan 2023:
@@ -284,7 +294,13 @@ ctmaPlot <- function(
         }
       }
 
-      sampleSize[[i]] <- ctmaFitObject[[i]]$statisticsList$allSampleSizes; sampleSize[[i]]
+      sampleSize[[i]] <- ctmaFitObject[[i]]$statisticsList$allSampleSizes
+      if (is.null(sampleSize[[i]])) {
+        # Backend fits used to lose statisticsList; recover the sizes from the
+        # studies so that the funnel plots keep working.
+        sampleSize[[i]] <- unlist(lapply(ctmaFitObject[[i]]$studyList,
+          function(z) z$sampleSize))
+      }
 
       if ( ("funnel" %in% plot.type[[i]]) || ("forest" %in% plot.type[[i]]) ) {
         DRIFTCoeff[[i]] <- .ctmaPlotStudyMatrix(DRIFTCoeff[[i]], n.studies[i], n.latent[i], driftNames[[i]])
@@ -311,7 +327,13 @@ ctmaPlot <- function(
       }
 
       if ("drift" %in% plot.type[[i]]) {
-        allDeltas[[i]] <- ctmaFitObject[[i]]$statisticsList$allDeltas; allDeltas[[i]]
+        allDeltas[[i]] <- ctmaFitObject[[i]]$statisticsList$allDeltas
+        if (!length(allDeltas[[i]])) {
+          # Fits without statisticsList (every backend fit before 0.16.1) still
+          # carry the intervals per study, which is what the discrete-time axis
+          # needs. Without this fallback such a fit cannot be plotted at all.
+          allDeltas[[i]] <- .ctmaNativeDeltas(ctmaFitObject[[i]])
+        }
         if (undoTimeScaling == FALSE) {
           if (!(is.null(ctmaFitObject[[i]]$summary$scaledTime)))  allDeltas[[i]] <- unlist(lapply(allDeltas[[i]], function(x) x * ctmaFitObject[[i]]$summary$scaledTime))
         }
@@ -739,23 +761,59 @@ ctmaPlot <- function(
       {
         autoCols <- seq(1, nlatent^2, (nlatent+1)); autoCols
         crossCols <- (1:(nlatent^2))[!(1:(nlatent^2) %in% autoCols)]; crossCols
+        # plotEffects selects individual effects by their DRIFT labels. NULL
+        # keeps the established behaviour, in which the two logical switches
+        # decide between all auto-regressive and all cross-lagged effects.
+        if (!is.null(plotEffects)) {
+          selected <- .ctmaPlotEffectColumns(plotEffects, autoCols, crossCols,
+            driftNames, nlatent)
+          autoCols <- intersect(autoCols, selected)
+          crossCols <- intersect(crossCols, selected)
+          plotAutoEffects <- length(autoCols) > 0L
+          plotCrossEffects <- length(crossCols) > 0L
+          if (!length(autoCols) && !length(crossCols)) {
+            stop("plotEffects selected no effect of this model.", call. = FALSE)
+          }
+        }
+        yLimitsReported <- FALSE
         yMinAuto <- yMinCross <-  999999
         yMaxAuto <- yMaxCross <- -999999
+        # A selection that leaves one group empty must not leave its sentinel
+        # range behind, or the empty group would supply an invalid ylim.
+        if (!length(autoCols)) { yMinAuto <- -.1; yMaxAuto <- .1 }
+        if (!length(crossCols)) { yMinCross <- -.1; yMaxCross <- .1 }
         for (g in 1:n.fitted.obj) {
           #g <- 1
           tmp1 <- dim(plotPairs[[g]])[3]; tmp1
           tmp2 <- plotPairs[[g]][, , -1, drop=FALSE]; tmp2 # array where in dim 3 there are nlatent dt effects sizes (do not drop if 1st dim=1)
           # y axis, auto
-          yMinAutoTmp <- (min(tmp2[ , , autoCols])-.1); yMinAutoTmp
-          if (yMinAutoTmp < yMinAuto) yMinAuto <- yMinAutoTmp; yMinAuto
-          yMaxAutoTmp <- (max(tmp2[ , , autoCols])); yMaxAutoTmp
-          if (yMaxAutoTmp > yMaxAuto) yMaxAuto <- yMaxAutoTmp; yMaxAuto
+          if (length(autoCols)) {
+            yMinAutoTmp <- (min(tmp2[ , , autoCols])-.1); yMinAutoTmp
+            if (yMinAutoTmp < yMinAuto) yMinAuto <- yMinAutoTmp; yMinAuto
+            yMaxAutoTmp <- (max(tmp2[ , , autoCols])); yMaxAutoTmp
+            if (yMaxAutoTmp > yMaxAuto) yMaxAuto <- yMaxAutoTmp; yMaxAuto
+          }
           # y axis, cross
           if (!length(crossCols)) {
             yMinCross <- -.1; yMaxCross <- .1
           } else if (!(is.null(yLimitsForEffects))) {
             yMinCross <- yLimitsForEffects[1]
             yMaxCross <- yLimitsForEffects[2]
+            # The argument replaces the data range instead of widening it, so
+            # curves outside it are cut away without any other hint. Report the
+            # clipping rather than leaving a silently incomplete figure.
+            if (!yLimitsReported) {
+              yLimitsReported <- TRUE
+              observed <- range(tmp2[, , crossCols, drop = FALSE], na.rm = TRUE)
+              if (any(is.finite(observed)) &&
+                  (observed[1] < yMinCross || observed[2] > yMaxCross)) {
+                warning("yLimitsForEffects = c(", yMinCross, ", ", yMaxCross,
+                  ") cuts the cross-effect curves: the data span ",
+                  signif(observed[1], 4), " to ", signif(observed[2], 4),
+                  ". The affected parts of the trajectories are not drawn. ",
+                  "Widen the limits or omit yLimitsForEffects.", call. = FALSE)
+              }
+            }
           } else {
             yMinCrossTmp <- round(min(tmp2[ , , crossCols]) - .1, 1); yMinCrossTmp
             if (yMinCrossTmp < yMinCross) yMinCross <- yMinCrossTmp; yMinCross
@@ -794,7 +852,7 @@ ctmaPlot <- function(
         # so an explicit new page would stay blank and waste one page per block.
         counter <- 0
         nlatent <- n.latent[[1]]; nlatent
-        coeffSeq <- seq(1, nlatent^2, (nlatent+1)); coeffSeq
+        coeffSeq <- autoCols; coeffSeq
 
         for (j in coeffSeq) { # diagonal elements only
           #j <- 1
@@ -924,7 +982,7 @@ ctmaPlot <- function(
         # only add a blank page.
         counter <- 0
         nlatent <- n.latent[[1]]; nlatent
-        coeffSeq <- seq(1, nlatent^2, 1)[!(seq(1, nlatent^2, 1) %in% seq(1, nlatent^2, (nlatent+1)))]; coeffSeq
+        coeffSeq <- crossCols; coeffSeq
         for (j in coeffSeq) {
           counter <- counter + 1
           for (g in 1:n.fitted.obj) {

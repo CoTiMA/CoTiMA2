@@ -91,38 +91,55 @@
     if (length(cross)) "Cross-lagged" else "Autoregressive"
   main <- paste0("Discrete-time ", kind, " Effects")
 
-  for (g in seq_len(n.fitted.obj)) {
-    graphics::plot(NA, xlim = range(grid), ylim = c(ylo, yhi),
-      xlab = paste0("Time Interval in ", timeUnit),
-      ylab = paste0("Discrete-time ", kind, " Effect"),
-      main = main, xaxt = "n", bty = "n")
-    ticks <- pretty(range(grid), n = 6)
-    graphics::axis(side = 1, at = ticks, labels = format(ticks, trim = TRUE))
+  # All fitted objects share ONE figure, as the book does. A fit is told apart
+  # by its line type so that the same effect stays comparable across fits.
+  fitLty <- rep(seq_len(3L), length.out = n.fitted.obj)
+  graphics::plot(NA, xlim = range(grid), ylim = c(ylo, yhi),
+    xlab = paste0("Time Interval in ", timeUnit),
+    ylab = paste0("Discrete-time ", kind, " Effect"),
+    main = main, xaxt = "n", bty = "n")
+  ticks <- pretty(range(grid), n = 6)
+  graphics::axis(side = 1, at = ticks, labels = format(ticks, trim = TRUE))
 
-    legendCols <- character(0); legendLty <- integer(0); legendLabels <- character(0)
-    for (i in seq_along(cols)) {
-      j <- cols[i]
-      col <- palette[(i - 1L) %% length(palette) + 1L]
-      # Reverse cross effects get a dashed line, as in the book.
-      lty <- if (j %in% cross && which(cross == j) %% 2L == 0L) 2L else 1L
-      graphics::lines(grid, curves[[g]][[i]], col = col, lwd = 3, lty = lty)
-      legendCols <- c(legendCols, col)
-      legendLty <- c(legendLty, lty)
-      legendLabels <- c(legendLabels, effectLabel(g, j))
+  legendCols <- character(0); legendLty <- integer(0); legendLabels <- character(0)
+  for (i in seq_along(cols)) {
+    j <- cols[i]
+    col <- palette[(i - 1L) %% length(palette) + 1L]
+    # Reverse cross effects get a dashed line, as in the book. With several
+    # fits in one figure the line type has to separate the fits instead.
+    lty <- if (n.fitted.obj == 1L && j %in% cross &&
+      which(cross == j) %% 2L == 0L) 2L else 1L
+    for (g in seq_len(n.fitted.obj)) {
+      graphics::lines(grid, curves[[g]][[i]], col = col, lwd = 3,
+        lty = if (n.fitted.obj > 1L) fitLty[g] else lty)
     }
-    graphics::legend("topright", legend = legendLabels, col = legendCols,
-      lty = legendLty, lwd = 3, bty = "n", cex = .85)
-    np <- if (is.list(driftForPlot[[g]]) && !is.matrix(driftForPlot[[g]])) {
+    legendCols <- c(legendCols, col)
+    legendLty <- c(legendLty, lty)
+    legendLabels <- c(legendLabels, effectLabel(1L, j))
+  }
+  graphics::legend("topright", legend = legendLabels, col = legendCols,
+    lty = legendLty, lwd = 3, bty = "n", cex = .85)
+  if (n.fitted.obj > 1L) {
+    graphics::legend("bottomright",
+      legend = paste0("fit ", seq_len(n.fitted.obj)), lty = fitLty, lwd = 3,
+      bty = "n", cex = .85)
+  }
+  profiles <- vapply(seq_len(n.fitted.obj), function(g) {
+    if (is.list(driftForPlot[[g]]) && !is.matrix(driftForPlot[[g]])) {
       length(driftForPlot[[g]])
     } else 1L
-    if (np > 1L) {
-      graphics::mtext(paste0("averaged across ", np, " study profiles"),
-        side = 3, line = .1, cex = .75)
-    }
-
-    tag <- if (n.fitted.obj > 1L) paste0("_fit", g) else ""
-    .ctmaPlotSave(file.path(activeDirectory,
-      paste0(saveFilePrefix, tag, " Discrete-time ", kind, " Effects.png")))
+  }, integer(1))
+  notes <- character(0)
+  if (any(profiles > 1L)) {
+    notes <- c(notes, paste0("averaged across ",
+      paste(unique(profiles[profiles > 1L]), collapse = "/"), " study profiles"))
   }
+  if (n.fitted.obj > 1L) notes <- c(notes, paste0(n.fitted.obj, " fits"))
+  if (length(notes)) {
+    graphics::mtext(paste(notes, collapse = "; "), side = 3, line = .1, cex = .75)
+  }
+
+  .ctmaPlotSave(file.path(activeDirectory,
+    paste0(saveFilePrefix, " Discrete-time ", kind, " Effects.png")))
   invisible(NULL)
 }
