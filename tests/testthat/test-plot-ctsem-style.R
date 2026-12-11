@@ -100,23 +100,25 @@ test_that("the ctsem curves are the discrete-time effects of the drift matrix", 
   grid <- seq(0, 6, by = .5)
 
   # effect 2 is the (1, 2) entry, i.e. V1 -> V2, in row-major order
-  expect_equal(.ctmaPlotCtsemCurve(drift, dd, grid, 2L),
+  expect_equal(.ctmaPlotCtsemCurve(drift, dd, grid, 2L)[, 1],
     vapply(grid, function(t) expm::expm(drift * t)[1, 2], numeric(1)))
-  expect_equal(.ctmaPlotCtsemCurve(drift, dd, grid, 3L),
+  expect_equal(.ctmaPlotCtsemCurve(drift, dd, grid, 3L)[, 1],
     vapply(grid, function(t) expm::expm(drift * t)[2, 1], numeric(1)))
   # interval 0: nothing has had time to act
   expect_equal(.ctmaPlotCtsemCurve(drift, dd, grid, 1L)[1], 1)
   expect_equal(.ctmaPlotCtsemCurve(drift, dd, grid, 2L)[1], 0)
 })
 
-test_that("several study profiles are averaged into one ctsem curve", {
+test_that("several study profiles stay separate ctsem curves", {
+  # Reported on 2026-12-11: an init fit was drawn as one averaged curve, so
+  # the individual primary studies were not visible in style = "ctsem".
   dd <- function(m, t, j) m[1, 1] * t
   driftAt <- function(h) matrix(c(h, 0, 0, 0), 2, 2)
   grid <- c(0, 1, 2)
 
   expect_equal(.ctmaPlotCtsemCurve(driftAt, dd, grid, 1L, profiles = 2L),
-    c(0, 1.5, 3))
-  # a single profile is returned unchanged
+    cbind(c(0, 1, 2), c(0, 2, 4)))
+  # a single profile is returned as a one-column matrix
   expect_equal(.ctmaPlotCtsemCurve(driftAt(1), dd, grid, 1L, profiles = 1L),
-    c(0, 1, 2))
+    matrix(c(0, 1, 2), ncol = 1L))
 })

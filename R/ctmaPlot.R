@@ -294,13 +294,17 @@ ctmaPlot <- function(
         }
       }
 
-      sampleSize[[i]] <- ctmaFitObject[[i]]$statisticsList$allSampleSizes
-      if (is.null(sampleSize[[i]])) {
+      # Assigning NULL with [[i]] <- does not create element i, so the next
+      # read of sampleSize[[i]] would fail with "subscript out of bounds".
+      # Resolve the value first and store it with [i] <- list(...).
+      sizes <- ctmaFitObject[[i]]$statisticsList$allSampleSizes
+      if (is.null(sizes)) {
         # Backend fits used to lose statisticsList; recover the sizes from the
         # studies so that the funnel plots keep working.
-        sampleSize[[i]] <- unlist(lapply(ctmaFitObject[[i]]$studyList,
+        sizes <- unlist(lapply(ctmaFitObject[[i]]$studyList,
           function(z) z$sampleSize))
       }
+      sampleSize[i] <- list(sizes)
 
       if ( ("funnel" %in% plot.type[[i]]) || ("forest" %in% plot.type[[i]]) ) {
         DRIFTCoeff[[i]] <- .ctmaPlotStudyMatrix(DRIFTCoeff[[i]], n.studies[i], n.latent[i], driftNames[[i]])
@@ -327,13 +331,14 @@ ctmaPlot <- function(
       }
 
       if ("drift" %in% plot.type[[i]]) {
-        allDeltas[[i]] <- ctmaFitObject[[i]]$statisticsList$allDeltas
-        if (!length(allDeltas[[i]])) {
+        deltas <- ctmaFitObject[[i]]$statisticsList$allDeltas
+        if (!length(deltas)) {
           # Fits without statisticsList (every backend fit before 0.16.1) still
           # carry the intervals per study, which is what the discrete-time axis
           # needs. Without this fallback such a fit cannot be plotted at all.
-          allDeltas[[i]] <- .ctmaNativeDeltas(ctmaFitObject[[i]])
+          deltas <- .ctmaNativeDeltas(ctmaFitObject[[i]])
         }
+        allDeltas[i] <- list(deltas)
         if (undoTimeScaling == FALSE) {
           if (!(is.null(ctmaFitObject[[i]]$summary$scaledTime)))  allDeltas[[i]] <- unlist(lapply(allDeltas[[i]], function(x) x * ctmaFitObject[[i]]$summary$scaledTime))
         }
@@ -444,10 +449,10 @@ ctmaPlot <- function(
         r <- ranges[[if (i %in% auto) 1L else 2L]]
         scale <- function(value) (value - r[1]) / diff(r) * xMax
         plot(c(0, 0), type = "n",
-          xlim = c(if (is.null(ctmaFitObject[[k]]$xMin)) 0 else ctmaFitObject[[k]]$xMin,
-            if (is.null(ctmaFitObject[[k]]$xMax)) xMax else ctmaFitObject[[k]]$xMax),
-          ylim = c(if (is.null(ctmaFitObject[[k]]$yMin)) 0 else ctmaFitObject[[k]]$yMin,
-            if (is.null(ctmaFitObject[[k]]$yMax)) yMax else ctmaFitObject[[k]]$yMax),
+          xlim = c(if (is.null(ctmaFitObject[[k]][["xMin"]])) 0 else ctmaFitObject[[k]][["xMin"]],
+            if (is.null(ctmaFitObject[[k]][["xMax"]])) xMax else ctmaFitObject[[k]][["xMax"]]),
+          ylim = c(if (is.null(ctmaFitObject[[k]][["yMin"]])) 0 else ctmaFitObject[[k]][["yMin"]],
+            if (is.null(ctmaFitObject[[k]][["yMax"]])) yMax else ctmaFitObject[[k]][["yMax"]]),
           xaxt = "n", yaxt = "n", ann = FALSE)
         size <- precision / (1.1 * max(precision)) * height
         graphics::rect(scale(estimates[, i]) - size/2, y - size/2,
@@ -861,37 +866,41 @@ ctmaPlot <- function(
             #g <- 1
             if (is.null(ctmaFitObject[[g]]$modelResults$MOD)) toPlot <- n.studies[[g]] else toPlot <- length(mod.values[[g]])
 
-            if (is.null(ctmaFitObject[[g]]$type)) plot..type <- "l" else plot..type <- ctmaFitObject[[g]]$type; plot..type
-            if (is.null(ctmaFitObject[[g]]$col)) {
+            # Styling options are read with [[ ]] on purpose: $ matches names
+            # partially, so on a native pooled fit $col returned its
+            # collapsedScales element (an empty data frame) and the pooled
+            # trajectory was drawn invisibly; only the study marker remained.
+            if (is.null(ctmaFitObject[[g]][["type"]])) plot..type <- "l" else plot..type <- ctmaFitObject[[g]][["type"]]; plot..type
+            if (is.null(ctmaFitObject[[g]][["col"]])) {
               plot.col <- "grey"
               if (toPlot == 1) plot.col <- "black"
             } else {
-              plot.col <- ctmaFitObject[[g]]$col; plot.col
+              plot.col <- ctmaFitObject[[g]][["col"]]; plot.col
             }
-            if (is.null(ctmaFitObject[[g]]$lwd)) {
+            if (is.null(ctmaFitObject[[g]][["lwd"]])) {
               plot.lwd <- 1.5
               if (toPlot == 1) plot.lwd <- 2.5
             } else {
-              plot.lwd <- ctmaFitObject[[g]]$lwd; plot.lwd
+              plot.lwd <- ctmaFitObject[[g]][["lwd"]]; plot.lwd
             }
-            if (is.null(ctmaFitObject[[g]]$lty)) {
+            if (is.null(ctmaFitObject[[g]][["lty"]])) {
               plot.lty <- 1
               if (toPlot == 1) plot.lty <- 2
             } else {
-              plot.lty <- ctmaFitObject[[g]]$lty; plot.lty
+              plot.lty <- ctmaFitObject[[g]][["lty"]]; plot.lty
             }
-            if (is.null(ctmaFitObject[[g]]$xMin)) plot.xMin <- xMin else plot.xMin <- ctmaFitObject[[g]]$xMin; plot.xMin
-            if (is.null(ctmaFitObject[[g]]$xMax)) plot.xMax <- xMax else plot.xMax <- ctmaFitObject[[g]]$xMax; plot.xMax
-            if (is.null(ctmaFitObject[[g]]$yMin)) plot.yMin <- yMinAuto else plot.yMin <- ctmaFitObject[[g]]$yMin; plot.yMin
-            if (is.null(ctmaFitObject[[g]]$yMax)) plot.yMax <- yMaxAuto else plot.yMax <- ctmaFitObject[[g]]$yMax; plot.yMax
-            if (is.null(ctmaFitObject[[g]]$dot.type)) dot.plot.type <- "b" else dot.plot.type <- ctmaFitObject[[g]]$dot.type; dot.plot.type
-            if (is.null(ctmaFitObject[[g]]$dot.col)) dot.plot.col <- "black" else dot.plot.col <- ctmaFitObject[[g]]$dot.col; dot.plot.col
-            if (is.null(ctmaFitObject[[g]]$dot.lwd)) dot.plot.lwd <- .5 else dot.plot.lwd <- ctmaFitObject[[g]]$dot.lwd; dot.plot.lwd
-            if (is.null(ctmaFitObject[[g]]$dot.lty)) dot.plot.lty <- 3 else dot.plot.lty <- ctmaFitObject[[g]]$dot.lty; dot.plot.lty
-            if (is.null(ctmaFitObject[[g]]$dot.pch)) dot.plot.pch <- 16 else dot.plot.pch <- ctmaFitObject[[g]]$dot.pch; dot.plot.pch
-            if (is.null(ctmaFitObject[[g]]$dot.cex)) dot.plot.cex <- 3 else dot.plot.cex <- ctmaFitObject[[g]]$dot.cex; dot.plot.cex
+            if (is.null(ctmaFitObject[[g]][["xMin"]])) plot.xMin <- xMin else plot.xMin <- ctmaFitObject[[g]][["xMin"]]; plot.xMin
+            if (is.null(ctmaFitObject[[g]][["xMax"]])) plot.xMax <- xMax else plot.xMax <- ctmaFitObject[[g]][["xMax"]]; plot.xMax
+            if (is.null(ctmaFitObject[[g]][["yMin"]])) plot.yMin <- yMinAuto else plot.yMin <- ctmaFitObject[[g]][["yMin"]]; plot.yMin
+            if (is.null(ctmaFitObject[[g]][["yMax"]])) plot.yMax <- yMaxAuto else plot.yMax <- ctmaFitObject[[g]][["yMax"]]; plot.yMax
+            if (is.null(ctmaFitObject[[g]][["dot.type"]])) dot.plot.type <- "b" else dot.plot.type <- ctmaFitObject[[g]][["dot.type"]]; dot.plot.type
+            if (is.null(ctmaFitObject[[g]][["dot.col"]])) dot.plot.col <- "black" else dot.plot.col <- ctmaFitObject[[g]][["dot.col"]]; dot.plot.col
+            if (is.null(ctmaFitObject[[g]][["dot.lwd"]])) dot.plot.lwd <- .5 else dot.plot.lwd <- ctmaFitObject[[g]][["dot.lwd"]]; dot.plot.lwd
+            if (is.null(ctmaFitObject[[g]][["dot.lty"]])) dot.plot.lty <- 3 else dot.plot.lty <- ctmaFitObject[[g]][["dot.lty"]]; dot.plot.lty
+            if (is.null(ctmaFitObject[[g]][["dot.pch"]])) dot.plot.pch <- 16 else dot.plot.pch <- ctmaFitObject[[g]][["dot.pch"]]; dot.plot.pch
+            if (is.null(ctmaFitObject[[g]][["dot.cex"]])) dot.plot.cex <- 3 else dot.plot.cex <- ctmaFitObject[[g]][["dot.cex"]]; dot.plot.cex
             # CHD 5 Nov 2022
-            if (is.null(ctmaFitObject[[g]]$text.cex)) text.plot.cex <- 2 else text.plot.cex <- ctmaFitObject[[g]]$text.cex; dot.plot.cex
+            if (is.null(ctmaFitObject[[g]][["text.cex"]])) text.plot.cex <- 2 else text.plot.cex <- ctmaFitObject[[g]][["text.cex"]]; dot.plot.cex
 
 
             originalStudyNo <- if (!is.null(ctmaFitObject[[g]]$modelResults$MOD)) mod.values[[g]] else study.numbers[[g]]
@@ -903,7 +912,7 @@ ctmaPlot <- function(
                    ylim = c(plot.yMin, plot.yMax),
                    xaxt='n', yaxt='n', ann=FALSE)
               graphics::par(new=T)
-              if ( (is.null(ctmaFitObject[[g]]$plotStudyNo)) || (ctmaFitObject[[g]]$plotStudyNo==TRUE) ) {
+              if ( (is.null(ctmaFitObject[[g]][["plotStudyNo"]])) || (ctmaFitObject[[g]][["plotStudyNo"]]==TRUE) ) {
                 # black circle
                 currentPlotPair <-cbind(dotPlotPairs[[g]][h, ,1], plotPairs[[g]][h, ,1+j])
                 #currentPlotPair
@@ -988,37 +997,37 @@ ctmaPlot <- function(
           for (g in 1:n.fitted.obj) {
             if (is.null(ctmaFitObject[[g]]$modelResults$MOD)) toPlot <- n.studies[[g]] else toPlot <- length(mod.values[[g]])
             #
-            if (is.null(ctmaFitObject[[g]]$type)) plot..type <- "l" else plot..type <- ctmaFitObject[[g]]$type; plot..type
-            if (is.null(ctmaFitObject[[g]]$col)) {
+            if (is.null(ctmaFitObject[[g]][["type"]])) plot..type <- "l" else plot..type <- ctmaFitObject[[g]][["type"]]; plot..type
+            if (is.null(ctmaFitObject[[g]][["col"]])) {
               plot.col <- "grey"
               if (n.studies[[g]] == 1) plot.col <- "black"
             } else {
-              plot.col <- ctmaFitObject[[g]]$col; plot.col
+              plot.col <- ctmaFitObject[[g]][["col"]]; plot.col
             }
-            if (is.null(ctmaFitObject[[g]]$lwd)) {
+            if (is.null(ctmaFitObject[[g]][["lwd"]])) {
               plot.lwd <- 1.5
               if (n.studies[[g]] == 1) plot.lwd <- 2.5
             } else {
-              plot.lwd <- ctmaFitObject[[g]]$lwd; plot.lwd
+              plot.lwd <- ctmaFitObject[[g]][["lwd"]]; plot.lwd
             }
-            if (is.null(ctmaFitObject[[g]]$lty)) {
+            if (is.null(ctmaFitObject[[g]][["lty"]])) {
               plot.lty <- 1
               if (n.studies[[g]] == 1) plot.lty <- 2
             } else {
-              plot.lty <- ctmaFitObject[[g]]$lty; plot.lty
+              plot.lty <- ctmaFitObject[[g]][["lty"]]; plot.lty
             }
-            if (is.null(ctmaFitObject[[g]]$xMin)) plot.xMin <- xMin else plot.xMin <- ctmaFitObject[[g]]$xMin; plot.xMin
-            if (is.null(ctmaFitObject[[g]]$xMax)) plot.xMax <- xMax else plot.xMax <- ctmaFitObject[[g]]$xMax; plot.xMax
-            if (is.null(ctmaFitObject[[g]]$yMin)) plot.yMin <- yMinCross else plot.yMin <- ctmaFitObject[[g]]$yMin; plot.yMin
-            if (is.null(ctmaFitObject[[g]]$yMax)) plot.yMax <- yMaxCross else plot.yMax <- ctmaFitObject[[g]]$yMax; plot.yMax
-            if (is.null(ctmaFitObject[[g]]$dot.type)) dot.plot.type <- "b" else dot.plot.type <- ctmaFitObject[[g]]$dot.type; dot.plot.type
-            if (is.null(ctmaFitObject[[g]]$dot.col)) dot.plot.col <- "black" else dot.plot.col <- ctmaFitObject[[g]]$dot.col; dot.plot.col
-            if (is.null(ctmaFitObject[[g]]$dot.lwd)) dot.plot.lwd <- .5 else dot.plot.lwd <- ctmaFitObject[[g]]$dot.lwd; dot.plot.lwd
-            if (is.null(ctmaFitObject[[g]]$dot.lty)) dot.plot.lty <- 3 else dot.plot.lty <- ctmaFitObject[[g]]$dot.lty; dot.plot.lty
-            if (is.null(ctmaFitObject[[g]]$dot.pch)) dot.plot.pch <- 16 else dot.plot.pch <- ctmaFitObject[[g]]$dot.pch; dot.plot.pch
-            if (is.null(ctmaFitObject[[g]]$dot.cex)) dot.plot.cex <- 2 else dot.plot.cex <- ctmaFitObject[[g]]$dot.cex; dot.plot.cex
+            if (is.null(ctmaFitObject[[g]][["xMin"]])) plot.xMin <- xMin else plot.xMin <- ctmaFitObject[[g]][["xMin"]]; plot.xMin
+            if (is.null(ctmaFitObject[[g]][["xMax"]])) plot.xMax <- xMax else plot.xMax <- ctmaFitObject[[g]][["xMax"]]; plot.xMax
+            if (is.null(ctmaFitObject[[g]][["yMin"]])) plot.yMin <- yMinCross else plot.yMin <- ctmaFitObject[[g]][["yMin"]]; plot.yMin
+            if (is.null(ctmaFitObject[[g]][["yMax"]])) plot.yMax <- yMaxCross else plot.yMax <- ctmaFitObject[[g]][["yMax"]]; plot.yMax
+            if (is.null(ctmaFitObject[[g]][["dot.type"]])) dot.plot.type <- "b" else dot.plot.type <- ctmaFitObject[[g]][["dot.type"]]; dot.plot.type
+            if (is.null(ctmaFitObject[[g]][["dot.col"]])) dot.plot.col <- "black" else dot.plot.col <- ctmaFitObject[[g]][["dot.col"]]; dot.plot.col
+            if (is.null(ctmaFitObject[[g]][["dot.lwd"]])) dot.plot.lwd <- .5 else dot.plot.lwd <- ctmaFitObject[[g]][["dot.lwd"]]; dot.plot.lwd
+            if (is.null(ctmaFitObject[[g]][["dot.lty"]])) dot.plot.lty <- 3 else dot.plot.lty <- ctmaFitObject[[g]][["dot.lty"]]; dot.plot.lty
+            if (is.null(ctmaFitObject[[g]][["dot.pch"]])) dot.plot.pch <- 16 else dot.plot.pch <- ctmaFitObject[[g]][["dot.pch"]]; dot.plot.pch
+            if (is.null(ctmaFitObject[[g]][["dot.cex"]])) dot.plot.cex <- 2 else dot.plot.cex <- ctmaFitObject[[g]][["dot.cex"]]; dot.plot.cex
             # CHD 5 Nov 2022
-            if (is.null(ctmaFitObject[[g]]$text.cex)) text.plot.cex <- 2 else text.plot.cex <- ctmaFitObject[[g]]$text.cex; dot.plot.cex
+            if (is.null(ctmaFitObject[[g]][["text.cex"]])) text.plot.cex <- 2 else text.plot.cex <- ctmaFitObject[[g]][["text.cex"]]; dot.plot.cex
 
             #if (is.null(ctmaFitObject[[g]]$modelResults$MOD)) toPlot <- n.studies[[g]] else toPlot <- length(mod.values[[g]])
             originalStudyNo <- if (!is.null(ctmaFitObject[[g]]$modelResults$MOD)) mod.values[[g]] else study.numbers[[g]]
@@ -1030,7 +1039,7 @@ ctmaPlot <- function(
                    ylim = c(plot.yMin, plot.yMax),
                    xaxt='n', yaxt='n', ann=FALSE)
               graphics::par(new=T)
-              if ( (is.null(ctmaFitObject[[g]]$plotStudyNo)) || (ctmaFitObject[[g]]$plotStudyNo==TRUE) ) {
+              if ( (is.null(ctmaFitObject[[g]][["plotStudyNo"]])) || (ctmaFitObject[[g]][["plotStudyNo"]]==TRUE) ) {
                 currentPlotPair <-cbind(dotPlotPairs[[g]][h, ,1], dotPlotPairs[[g]][h, ,1+j])
                 plot(currentPlotPair, type=dot.plot.type, col=dot.plot.col, lwd=dot.plot.lwd,
                      pch=dot.plot.pch, lty=dot.plot.lty, cex=dot.plot.cex,

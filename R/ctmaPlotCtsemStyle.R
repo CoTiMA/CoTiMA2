@@ -1,15 +1,16 @@
-## One curve of the ctsem-style figure: the discrete-time effect j over the
-## interval grid. A pooled fit carries one drift profile; a per-study fit
-## (ctmaInit) carries one per study, and the ctsem book plots the population
-## mean, so the row average is the analogue.
+## Curves of the ctsem-style figure: the discrete-time effect j over the
+## interval grid, one column per drift profile. A pooled fit carries one drift
+## profile; a per-study fit (ctmaInit) carries one per study. Each study is
+## returned as its own column, because averaging the study curves would hide
+## exactly what an init fit is plotted for.
 .ctmaPlotCtsemCurve <- function(drift, discreteDrift, grid, j, profiles = 1L) {
   if (profiles == 1L) {
-    return(vapply(grid, function(t) discreteDrift(drift, t, j), numeric(1)))
+    return(matrix(vapply(grid, function(t) discreteDrift(drift, t, j), numeric(1)),
+      ncol = 1L))
   }
-  rows <- vapply(seq_len(profiles), function(h) {
+  vapply(seq_len(profiles), function(h) {
     vapply(grid, function(t) discreteDrift(drift(h), t, j), numeric(1))
   }, numeric(length(grid)))
-  as.numeric(rowMeans(rows, na.rm = TRUE))
 }
 
 ## Plot style requested by Christian on 2026-12-10 and specified on 2026-12-11.
@@ -91,9 +92,18 @@
     if (length(cross)) "Cross-lagged" else "Autoregressive"
   main <- paste0("Discrete-time ", kind, " Effects")
 
+  profiles <- vapply(seq_len(n.fitted.obj), function(g) {
+    if (is.list(driftForPlot[[g]]) && !is.matrix(driftForPlot[[g]])) {
+      length(driftForPlot[[g]])
+    } else 1L
+  }, integer(1))
+
   # All fitted objects share ONE figure, as the book does. A fit is told apart
   # by its line type so that the same effect stays comparable across fits.
+  # Per-study fits draw one thin, translucent line per study; a pooled fit
+  # draws one thick line, so that it stays visible on top of the studies.
   fitLty <- rep(seq_len(3L), length.out = n.fitted.obj)
+  fitLwd <- ifelse(profiles > 1L, 1.2, 3)
   graphics::plot(NA, xlim = range(grid), ylim = c(ylo, yhi),
     xlab = paste0("Time Interval in ", timeUnit),
     ylab = paste0("Discrete-time ", kind, " Effect"),
@@ -109,8 +119,10 @@
     # fits in one figure the line type has to separate the fits instead.
     lty <- if (n.fitted.obj == 1L && j %in% cross &&
       which(cross == j) %% 2L == 0L) 2L else 1L
-    for (g in seq_len(n.fitted.obj)) {
-      graphics::lines(grid, curves[[g]][[i]], col = col, lwd = 3,
+    # Per-study fits first, so that pooled curves are drawn on top.
+    for (g in order(profiles, decreasing = TRUE)) {
+      lineCol <- if (profiles[g] > 1L) grDevices::adjustcolor(col, alpha.f = .6) else col
+      graphics::matlines(grid, curves[[g]][[i]], col = lineCol, lwd = fitLwd[g],
         lty = if (n.fitted.obj > 1L) fitLty[g] else lty)
     }
     legendCols <- c(legendCols, col)
@@ -119,20 +131,15 @@
   }
   graphics::legend("topright", legend = legendLabels, col = legendCols,
     lty = legendLty, lwd = 3, bty = "n", cex = .85)
+  fitLabels <- ifelse(profiles > 1L, paste0(profiles, " studies"), "pooled")
   if (n.fitted.obj > 1L) {
     graphics::legend("bottomright",
-      legend = paste0("fit ", seq_len(n.fitted.obj)), lty = fitLty, lwd = 3,
-      bty = "n", cex = .85)
+      legend = paste0("fit ", seq_len(n.fitted.obj), " (", fitLabels, ")"),
+      lty = fitLty, lwd = fitLwd, bty = "n", cex = .85)
   }
-  profiles <- vapply(seq_len(n.fitted.obj), function(g) {
-    if (is.list(driftForPlot[[g]]) && !is.matrix(driftForPlot[[g]])) {
-      length(driftForPlot[[g]])
-    } else 1L
-  }, integer(1))
   notes <- character(0)
   if (any(profiles > 1L)) {
-    notes <- c(notes, paste0("averaged across ",
-      paste(unique(profiles[profiles > 1L]), collapse = "/"), " study profiles"))
+    notes <- c(notes, "thin lines: one per primary study")
   }
   if (n.fitted.obj > 1L) notes <- c(notes, paste0(n.fitted.obj, " fits"))
   if (length(notes)) {

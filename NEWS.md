@@ -1,3 +1,29 @@
+# CoTiMA2 0.17.1
+
+Plotting fixes reported by Christian on 2026-12-11, after 0.17.0.
+
+- `style = "CoTiMA"` drew no trajectory for a native full fit (`ctmaFit()`),
+  only the marker at the study interval. `ctmaPlot()` read its styling options
+  (`col`, `lty`, `lwd`, `type`, `xMin`, ..., `plotStudyNo`) with `$`, which
+  matches names partially: on a native pooled fit `fit$col` returned the
+  `collapsedScales` element (an empty data frame), so the pooled curve was drawn
+  without a visible colour. All 42 lookups now use exact `[[ ]]`. Init fits were
+  not affected because they carry no element whose name starts with `col`.
+- `ctmaPlot()` failed with "subscript out of bounds" for a fit without
+  `statisticsList` (e.g. the bundled `CoTiMAFullFit_6`, or
+  `ctmaFitList(initFit, fullFit)` with such a full fit) in both styles. The
+  0.17.0 fallback assigned `NULL` with `x[[i]] <-`, which does not create list
+  element `i`, so the following read failed before the fallback could run.
+- `style = "ctsem"` collapsed the primary studies of an init fit into one
+  averaged curve. Every study is now drawn as a thin translucent line in the
+  colour of its effect, a pooled fit as a thick line on top, and fits are still
+  told apart by line type, so several init fits and init plus full fits can be
+  compared in one figure. The fit legend names each fit as "k studies" or
+  "pooled".
+- New `tests/testthat/test-plot-fit-combinations.R` pins all three defects; it
+  fails on 0.17.0 and passes now. `test-plot-ctsem-style.R` was adapted to the
+  per-study curve matrix.
+
 # CoTiMA2 0.17.0
 
 Plotting fixes reported by Christian on 2026-12-11, plus a new effect selector.
