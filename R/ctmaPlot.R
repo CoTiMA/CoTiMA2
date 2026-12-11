@@ -2,7 +2,7 @@
 #'
 #' @description Forest plot, funnel plots, plots of discrete time cross-lagged and autoregressive effect, and plots of required sample sizes
 #'
-#' @details Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. Predictor-varying or random DRIFT is rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified.
+#' @details Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. A predictor-varying DRIFT with a single fitted moderator is drawn as one conditional curve per moderator value; the curves are evaluated by the ctsem engine (R/ctmaPlotNativeConditional.R) for the requested predictor profile and averaged over the posterior draws, while study contrasts stay at their reference profile. Two or more active moderators and random DRIFT are rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified.
 #'
 #' @param ctmaFitObject 'CoTiMA' Fit object
 #' @param activeDirectory  defines another active directory than the one used in ctmaInitFit
@@ -480,6 +480,22 @@ ctmaPlot <- function(
             counter <- 1
             originalStudyNo <- delta_t <- c()
 
+            # Native fits: ctsem evaluates the model-implied DRIFT for any
+            # predictor profile, so the conditional curves come from the engine.
+            # The Stan path below recomputes them from the raw parameter vector.
+            conditional <- ctmaFitObject[[g]]$modelResults$MODconditional
+            native_conditional <- is.function(conditional)
+            if (native_conditional) {
+              DRIFTCoeff[[g]] <- conditional(unlist(mod.values[[g]]))
+              if (isTRUE(undoTimeScaling) &&
+                  !is.null(ctmaFitObject[[g]]$summary$scaledTime)) {
+                DRIFTCoeff[[g]] <- lapply(DRIFTCoeff[[g]], function(m)
+                  m * ctmaFitObject[[g]]$summary$scaledTime)
+              }
+              names(DRIFTCoeff[[g]]) <- paste0("Moderator Value = ",
+                mod.values[[g]])
+            } else {
+
             for (i in unlist(mod.values[[g]]) ) {
               #i <- unlist(mod.values[[g]])[1]; i
               originalStudyNo[counter] <- i # used for labeling in plot
@@ -619,6 +635,7 @@ ctmaPlot <- function(
               ErrorMsg <- "Some of the moderated drift matrices have values > 0 in their diagonals. \nThis is likely if the model used to create \"ctmaFitObject\" was not identified! \nYou may want to try smaller moderator values (e.g., \"mod.values=c(-.5, 0., .5)\")! \nSome of the moderated drift matrices have values > 0 in their diagonals. \nThis is likely if the model used to create \"ctmaFitObject\" was not identified! \nYou may want to try smaller moderator values (e.g., \"mod.values=c(-.5, 0., .5)\")! \nGood luck for the next try!"
               stop(ErrorMsg)
             }
+            } # END if (!native_conditional)
           } ########################## end dealing with possible moderator values #############################################
 
         } # END for (g in 1:n.fitted.obj)
@@ -1070,7 +1087,10 @@ ctmaPlot <- function(
 
   } ### END  ("power" %in% unlist(plot.type))
 
-  if (!(is.null(ctmaFitObject[[1]]$modelResults$MOD))) {
+  if (!(is.null(ctmaFitObject[[1]]$modelResults$MOD)) &&
+      length(unlist(linearizedTIpredEffect))) {
+    # The linearized TIPRED effects are a Stan-side cross-check only. Native
+    # conditional curves are evaluated by the engine and have none.
     invisible(round(unlist(linearizedTIpredEffect)[-(1:(nlatent^2))], 4)) # just as a check
   }
 
@@ -1248,8 +1268,13 @@ ctmaPlot <- function(
   ti <- grep("_effect$", names(pars), value=TRUE)
   varying <- length(ti) && any(vapply(pars[relevant,ti,drop=FALSE],
     function(v) any(v %in% TRUE), logical(1)))
-  if (isTRUE(varying) || any(pars$indvarying[relevant] %in% TRUE)) stop(
-    "Native pooled drift plots currently require common fixed DRIFT. Study/predictor or random DRIFT effects need explicit conditional curves; a reference curve is not substituted.",
+  varying_fit <- isTRUE(varying) || any(pars$indvarying[relevant] %in% TRUE)
+  conditional <- x$modelResults$MODconditional
+  if (varying_fit && !is.function(conditional)) {
+    conditional <- .ctmaPlotNativeConditional(native, pars, relevant)
+  }
+  if (varying_fit && !is.function(conditional)) stop(
+    "Native pooled drift plots need explicit conditional curves. Study/predictor or random DRIFT effects are supported only with a single fitted moderator; a reference curve is not substituted.",
     call. = FALSE)
   matrices <- native$ctsemjulia_diagnostics$population_matrices
   if (is.null(matrices$DRIFT)) matrices <-
@@ -1266,12 +1291,21 @@ ctmaPlot <- function(
   x$n.studies <- 1L; x$n.latent <- nl; x$plot.type <- "drift"
   x$modelResults <- list(DRIFT=as.numeric(A),
     DRIFToriginal_time_scale=as.numeric(A)*scale)
+  if (is.function(conditional)) {
+    # A non-NULL MOD switches ctmaPlot() to its moderator branch; the curves
+    # themselves are produced by MODconditional.
+    x$modelResults$MOD <- matrix(0, nl, nl)
+    x$modelResults$MODconditional <- conditional
+  }
   x$parameterNames <- list(DRIFT=as.character(labels))
   x$statisticsList <- list(
     allDeltas=as.numeric(unlist(lapply(x$studyList,function(z) z$delta_t))),
     allSampleSizes=as.numeric(unlist(lapply(x$studyList,function(z) z$sampleSize))))
   x$summary$scaledTime <- scale
   if (is.null(x$activeDirectory)) x$activeDirectory <- x$argumentList$activeDirectory
-  .ctma_print_message("Native pooled plot uses the common transformed DRIFT point estimate; it does not display uncertainty bands or study-specific drift effects.")
+  .ctma_print_message(if (is.function(conditional))
+    "Native pooled plot draws one conditional DRIFT curve per moderator value, evaluated by the ctsem engine; it does not display uncertainty bands."
+  else
+    "Native pooled plot uses the common transformed DRIFT point estimate; it does not display uncertainty bands or study-specific drift effects.")
   x
 }

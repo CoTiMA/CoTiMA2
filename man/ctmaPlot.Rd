@@ -76,4 +76,4 @@ plot(CoTiMABiG_D_BO)
 
 }
 
-\details{Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. Predictor-varying or random DRIFT is rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified.}
+\details{Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. A predictor-varying DRIFT with a single fitted moderator is drawn as one conditional curve per moderator value; the curves are evaluated by the ctsem engine (R/ctmaPlotNativeConditional.R) for the requested predictor profile and averaged over the posterior draws, while study contrasts stay at their reference profile. Two or more active moderators and random DRIFT are rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified.}

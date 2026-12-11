@@ -7,9 +7,10 @@
 ##      full interval grid, with the fitted study interval marked on the curve.
 ##   2. ctmaPlot() must not emit blank pages. An explicit plot.new() in front of
 ##      the first plot() call wasted one empty page per effect block.
-##   3. Moderated and study-varying native fits are still rejected. These tests
-##      document the open break and have to be inverted once conditional curves
-##      are implemented.
+##   3. Moderated and study-varying native fits draw one conditional curve per
+##      moderator value. The curves come from a conditional evaluator that
+##      ctsem evaluates (R/ctmaPlotNativeConditional.R); the tests inject one so
+##      that no estimation engine is needed.
 
 .trajectory_native_fit <- function(drift = diag(c(-.4, -.6))) {
   model <- list(n.latent = 2L, pars = data.frame(
@@ -122,9 +123,40 @@ test_that("drift plots do not emit blank pages", {
   expect_false(any(is_blank))
 })
 
-test_that("moderated native fits are still rejected (open break)", {
+test_that("moderated native fits draw one conditional curve per moderator value", {
   fit <- .trajectory_native_fit()
   fit$ctModel$pars$TI1_effect[2] <- TRUE
+  seen <- new.env(parent = emptyenv())
+  seen$values <- NULL
+  fit$modelResults$MODconditional <- function(values) {
+    seen$values <- values
+    lapply(values, function(v) diag(c(-.4, -.6) * (1 + 0.1 * v)))
+  }
+  state <- .trajectory_capture(fit, plot.type = "drift", mod.values = c(-1, 0, 1))
+  expect_equal(seen$values, c(-1, 0, 1))
+  curves <- .trajectory_curves(state)
+  # four effects, one curve per moderator value each
+  expect_length(curves, 12L)
+  expect_true(all(vapply(curves, function(curve) all(is.finite(curve$x[, 2])),
+    logical(1))))
+  # the curves must differ between moderator values
+  expect_false(isTRUE(all.equal(curves[[1]]$x[, 2], curves[[2]]$x[, 2])))
+  expect_false(isTRUE(all.equal(curves[[2]]$x[, 2], curves[[3]]$x[, 2])))
+})
+
+test_that("study-varying native drift draws conditional curves as well", {
+  fit <- .trajectory_native_fit()
+  fit$ctModel$pars$indvarying[1] <- TRUE
+  fit$modelResults$MODconditional <- function(values)
+    lapply(values, function(v) diag(c(-.4, -.6) * (1 + 0.1 * v)))
+  state <- .trajectory_capture(fit, plot.type = "drift", mod.values = c(-1, 1))
+  expect_length(.trajectory_curves(state), 8L)
+})
+
+test_that("native fits without a usable conditional evaluator are still rejected", {
+  fit <- .trajectory_native_fit()
+  fit$ctModel$pars$TI1_effect[2] <- TRUE
+  # the fixture stores no TIpred names, so no evaluator can be built
   grDevices::pdf(file = NULL)
   device <- grDevices::dev.cur()
   on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device), add = TRUE)
@@ -132,12 +164,17 @@ test_that("moderated native fits are still rejected (open break)", {
     activeDirectory = tempdir())), "conditional curves")
 })
 
-test_that("study-varying native drift is still rejected (open break)", {
-  fit <- .trajectory_native_fit()
-  fit$ctModel$pars$indvarying[1] <- TRUE
-  grDevices::pdf(file = NULL)
-  device <- grDevices::dev.cur()
-  on.exit(if (device %in% grDevices::dev.list()) grDevices::dev.off(device), add = TRUE)
-  expect_error(suppressMessages(ctmaPlot(ctmaFitObject = fit, plot.type = "drift",
-    activeDirectory = tempdir())), "conditional curves")
+test_that("the conditional evaluator needs exactly one fitted moderator", {
+  native <- structure(list(
+    model_spec = list(model = list(TIpredNames = c("TI1", "TI2"))),
+    estimate = list(raw = c(a = .1), rawposterior = matrix(.1, 2L, 1L))),
+    class = "ctJuliaFit")
+  pars <- data.frame(matrix = c("DRIFT", "DRIFT"), param = c("V1toV1", "V2toV2"),
+    indvarying = FALSE, TI1_effect = c(FALSE, TRUE), TI2_effect = c(FALSE, FALSE))
+  expect_true(is.function(.ctmaPlotNativeConditional(native, pars, 1:2)))
+  # two moderators would need a grid of curves, not a single one
+  pars$TI2_effect[2] <- TRUE
+  expect_null(.ctmaPlotNativeConditional(native, pars, 1:2))
+  # no moderator effect on DRIFT at all
+  expect_null(.ctmaPlotNativeConditional(native, pars[1L, , drop = FALSE], 1L))
 })
