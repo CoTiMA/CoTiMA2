@@ -1,3 +1,23 @@
+# CoTiMA2 0.15.15
+
+- `ctmaPlot()` no longer extrapolates the default moderator values of a native
+  categorical fit. Native fits carry no `summary$mod.effects`, so the category
+  detection fell back to `mod.values = -2:2` and drew five curves per effect -
+  for a 0/1 dummy that is extrapolation far outside the fitted categories. The
+  default now uses the categories recorded in the fit's `moderatorCoding`, and
+  the Stan sentinel `-999` (comparison group, drawn as "R") is no longer handed
+  to the native evaluator, which would have evaluated the model at predictor
+  value -999. Explicit `mod.values` still work but must name fitted categories;
+  anything else is rejected with a message that lists them. Internally,
+  `.ctmaPlotNativeCategoryValues()` reads the categories and
+  `.ctmaPlotNativeTranslator()` maps an original category onto the centred dummy
+  coding that `ctmaFit()` used, so the plot labels keep the category values
+  while the engine receives the coded TI predictor. Continuous moderators are
+  unchanged (`mod.values` stay in fitted units), and a moderator with more than
+  two categories still needs explicit conditional curves because it requires a
+  profile grid rather than a single curve. Pinned by
+  `tests/testthat/test-native-pooled-plot.R`, which needs no engine.
+
 # CoTiMA2 0.15.14
 
 - The printed `summary()` of a CoTiMA fit reports the optimal time lag (OTL)

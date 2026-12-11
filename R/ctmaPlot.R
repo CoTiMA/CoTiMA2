@@ -211,7 +211,18 @@ ctmaPlot <- function(
       #
       if (!(is.null(ctmaFitObject[[i]]$mod.type))) {
         if (ctmaFitObject[[i]]$mod.type == "cat") {
-          mod.values[[i]] <- c(-999, .ctmaPlotCategories(rownames(ctmaFitObject[[i]]$summary$mod.effects)))
+          categories <- .ctmaPlotCategories(rownames(ctmaFitObject[[i]]$summary$mod.effects))
+          if (length(categories)) {
+            # Stan summaries label the comparison group with the -999 sentinel.
+            mod.values[[i]] <- c(-999, categories)
+          } else {
+            # Native fits carry no summary$mod.effects. Their curves are
+            # evaluated by the engine, which needs real category values and must
+            # never see the -999 sentinel, so the default uses the fitted
+            # categories instead of extrapolating over -2:2.
+            categories <- .ctmaPlotNativeCategoryValues(ctmaFitObject[[i]], mod.number)
+            if (length(categories) > 1L) mod.values[[i]] <- categories
+          }
         }
       }
     }
@@ -1273,7 +1284,8 @@ ctmaPlot <- function(
   varying_fit <- isTRUE(varying) || any(pars$indvarying[relevant] %in% TRUE)
   conditional <- x$modelResults$MODconditional
   if (varying_fit && !is.function(conditional)) {
-    conditional <- .ctmaPlotNativeConditional(native, pars, relevant)
+    conditional <- .ctmaPlotNativeConditional(native, pars, relevant,
+      coding = x$moderatorCoding)
   }
   if (varying_fit && !is.function(conditional)) stop(
     "Native pooled drift plots need explicit conditional curves. Study/predictor or random DRIFT effects are supported only with a single fitted moderator; a reference curve is not substituted.",

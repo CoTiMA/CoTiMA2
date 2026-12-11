@@ -24,3 +24,7 @@
 
 # Local outputs of user-guide example runs
 /tests/user_guide_examples/
+
+# Stray device output: plot tests that do not open a PNG device fall through to
+# the default pdf() device, which writes Rplots.pdf into the test directory.
+Rplots.pdf

@@ -21,8 +21,11 @@
 }
 
 # A function(values) -> list of DRIFT matrices, or NULL when the fit does not
-# support a one-dimensional conditional curve.
-.ctmaPlotNativeConditional <- function(native, pars, relevant) {
+# support a one-dimensional conditional curve. `coding` is the fit's stored
+# moderator coding; it is needed because a categorical moderator is supplied as
+# original category values but has to reach the engine as the coded TI
+# predictor it was fitted with.
+.ctmaPlotNativeConditional <- function(native, pars, relevant, coding = NULL) {
   moderators <- .ctmaPlotNativeModerators(native, pars, relevant)
   # A single moderator defines a curve; two or more would need a grid.
   if (length(moderators) != 1L) return(NULL)
@@ -30,6 +33,7 @@
   raw <- native$estimate$rawposterior
   if (!is.matrix(raw) || !nrow(raw)) raw <- matrix(native$estimate$raw, nrow = 1L)
   if (!length(raw) || !is.numeric(raw) || any(!is.finite(raw))) return(NULL)
+  translate <- .ctmaPlotNativeTranslator(coding, moderators)
 
   function(values) {
     values <- as.numeric(values)
@@ -38,11 +42,13 @@
       call. = FALSE)
     lapply(values, function(value) {
       # Study contrasts stay at their reference profile; only the moderator
-      # varies. mod.values are expressed in fitted (standardized) units, which
-      # is the scale ctsem expects for tipreds.
+      # varies. Continuous mod.values are expressed in fitted (standardized)
+      # units, which is the scale ctsem expects for tipreds. Categorical values
+      # are original category labels and are translated to that scale here.
+      coded <- if (is.null(translate)) value else translate(value)
       profile <- matrix(0, nrow = 1L, ncol = length(predictors),
         dimnames = list(NULL, predictors))
-      profile[1L, moderators] <- value
+      profile[1L, moderators] <- coded
       drift <- getFromNamespace(".ctBackendPopArrays", "ctsem")(native,
         samples = raw, tipreds = profile)$pop_DRIFT
       if (length(dim(drift)) != 3L || any(!is.finite(drift))) stop(
@@ -50,5 +56,49 @@
         call. = FALSE)
       matrix(apply(drift, c(2L, 3L), mean), nrow = dim(drift)[2L])
     })
+  }
+}
+
+# Original category values of a fitted categorical moderator. Native fits carry
+# no `summary$mod.effects`, so ctmaPlot() cannot read the categories from the
+# Stan-style moderator table; the stored moderator coding has them.
+.ctmaPlotNativeCategoryValues <- function(fit, mod.number) {
+  coding <- fit[["moderatorCoding"]]
+  if (!length(coding) || !is.numeric(mod.number) || length(mod.number) != 1L ||
+      !is.finite(mod.number) || mod.number != floor(mod.number) ||
+      mod.number < 1L || mod.number > length(coding)) return(numeric())
+  categories <- coding[[mod.number]][["categories"]]
+  if (is.null(categories)) return(numeric())
+  values <- suppressWarnings(as.numeric(categories))
+  values[is.finite(values)]
+}
+
+# Map original category values onto the coded TI predictor of a categorical
+# moderator. Returns NULL for continuous moderators, whose mod.values are
+# already expressed in fitted (standardized) units.
+.ctmaPlotNativeTranslator <- function(coding, moderator) {
+  if (!length(coding) || length(moderator) != 1L) return(NULL)
+  candidates <- Filter(function(entry) {
+    !is.null(entry[["categories"]]) &&
+      length(entry[["predictors"]]) == 1L &&
+      identical(as.character(entry[["predictors"]]), as.character(moderator))
+  }, coding)
+  # More than one dummy would need a profile grid, not a single curve.
+  if (length(candidates) != 1L) return(NULL)
+  entry <- candidates[[1L]]
+  categories <- suppressWarnings(as.numeric(entry[["categories"]]))
+  center <- entry[["center"]]
+  if (length(categories) < 2L || any(!is.finite(categories)) ||
+      !is.numeric(center) || length(center) != 1L || !is.finite(center))
+    return(NULL)
+  function(value) {
+    if (is.na(match(value, categories))) stop(
+      "mod.values must name fitted categories of the moderator (",
+      paste(categories, collapse = ", "),
+      "), not arbitrary predictor values.", call. = FALSE)
+    # The reference category has all dummies at zero; every other category sets
+    # its own dummy to one. ctmaFit() centres the dummies, so the engine expects
+    # the centred coding rather than the raw dummy.
+    as.numeric(value == categories[-1L]) - center
   }
 }
