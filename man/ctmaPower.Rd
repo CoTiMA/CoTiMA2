@@ -123,6 +123,9 @@ A \code{"CoTiMAFit"} object containing the invariant model, matrix
   \code{summary$estimates[["All optimal lags"]]} retains every tied lag.
   Infinite N denotes an unattainable target or a requirement beyond the
   exact-integer search range; unavailable powers remain NA.
+  \code{studyFitList} holds the complete all-invariant \code{"CoTiMAFit"}
+  object returned by \code{\link{ctmaAllInvFit}}, not the bare ctsem fit; the
+  engine fit is its \code{studyFitList[[1]]}.
 }
 \description{
 Fits or loads an invariant continuous-time model, then computes plug-in Gaussian discrete-time regression power and required sample sizes across positive time lags. Verified unrestricted regressions use covariance calculations; supported restrictions use lavaan regression fits.

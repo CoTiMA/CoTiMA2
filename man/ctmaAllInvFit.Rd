@@ -94,7 +94,10 @@ use \code{ctmaBackendDefaults("stan")} for the Stan controls.}
 \item{pointEstimate}{Point estimator: auto uses optimized mode for ML/MAP where available; mean selects historical draw means and Mean/SD ratios; mode requires optimized values.}
 }
 \value{
-returns a fitted CoTiMA object, in which all drift parameters, Time 0 variances and covariances, and diffusion parameters were set invariant across primary studies
+returns a fitted CoTiMA object, in which all drift parameters, Time 0 variances and covariances, and diffusion parameters were set invariant across primary studies.
+  The single all-invariant ctsem fit is returned in \code{studyFitList}, which here is a list of length one holding that fit
+  (\code{\link{ctmaFit}} and \code{\link{ctmaEqual}} store the fit directly instead). Because all effects are invariant, no
+  \code{studyList}, \code{statisticsList} or \code{parameterNames} element is returned and \code{n.studies} is 1.
 }
 \description{
 Fit a CoTiMA model with all params (drift, T0var, diffusion) invariant across primary studies

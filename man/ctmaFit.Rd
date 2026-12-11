@@ -352,8 +352,10 @@ in \code{model$initialFit}. Existing standalone RE functions remain available.}
 ctmaFit returns a list containing somearguments supplied, the fitted model, different elements summarizing the main results,
 model type, and the type of plot that could be performed with the returned object. The arguments in the returned object are activeDirectory,
 coresToUse, moderator names (mod.names), and moderator type (mod.type). Further arguments, which are just copied from the init-fit object
-supplied, are, n.latent, studyList, parameterNames, and statisticsList. The fitted model is found in studyFitList, which is a large list
-with many elements (e.g., the ctsem model specified by CoTiMA, the rstan model created by ctsem, the fitted rstan model etc.). Further
+supplied, are, n.latent, studyList, parameterNames, and statisticsList. The fitted model is found in studyFitList, which holds the single
+pooled ctsem fit itself (a ctStanFit for the Stan backend, a ctJuliaFit for the native ctsemjulia backend) rather than a list of fits.
+This differs from ctmaInit(), where studyFitList is a list with one element per primary study. Note that n.studies is 1 although studyList
+still describes all primary studies, and that the example objects shipped with the package carry studyFitList = NULL. Further
 results returned are n.studies = 1 (required for proper plotting), data (synthesised pseudo raw data), and a list with modelResults (i.e.,
 DRIFT=model_Drift_Coef, DIFFUSION=model_Diffusion_Coef, T0VAR=model_T0var_Coef, CINT=model_Cint_Coef, MOD=modTI_Coeff,  and
 CLUS=clusTI_Coeff). Possible invariance constraints are included in invariantDrift. The number of moderators simultaneously analyzed are

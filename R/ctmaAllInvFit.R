@@ -37,7 +37,10 @@
 #'
 #' @importFrom utils packageDescription
 #'
-#' @return returns a fitted CoTiMA object, in which all drift parameters, Time 0 variances and covariances, and diffusion parameters were set invariant across primary studies
+#' @return returns a fitted CoTiMA object, in which all drift parameters, Time 0 variances and covariances, and diffusion parameters were set invariant across primary studies.
+#'   The single all-invariant ctsem fit is returned in \code{studyFitList}, which here is a list of length one holding that fit
+#'   (\code{\link{ctmaFit}} and \code{\link{ctmaEqual}} store the fit directly instead). Because all effects are invariant, no
+#'   \code{studyList}, \code{statisticsList} or \code{parameterNames} element is returned and \code{n.studies} is 1.
 #'
 ctmaAllInvFit <- function(
   ctmaInitFit=NULL,

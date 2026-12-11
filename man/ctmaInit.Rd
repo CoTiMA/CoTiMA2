@@ -255,8 +255,11 @@ ctmaFit returns a list containing some arguments supplied, the fitted models, di
 model type, and the type of plot that could be performed with the returned object. The arguments in the returned object are activeDirectory,
 coresToUse, n.latent, n.manifest, and primaryStudyList. The study count is returned as n.studies, the created matrix of loadings of
 manifest on latent factors is returned as lambda, and a re-organized list of primary studies with some information ommited is returned as
-studyList. The fitted models for each primary study are found in studyFitList, which is a large list with many elements (e.g., the ctsem
-model specified by CoTiMA, the rstan model created by ctsem, the fitted rstan model etc.). Further results returned are emprawList
+studyList. The fitted models for each primary study are found in studyFitList, a list with one element per primary study (its length
+equals n.studies). Each element is the ctsem fit of that study, enriched with CoTiMA's own elements such as empraw, cotima_study,
+standata and resultsSummary; with the native ctsemjulia backend the element is a ctmaJuliaFit wrapper whose ctsem_fit element holds the
+engine fit. The example objects shipped with the package carry only reference_only placeholders instead of complete fits. Further
+results returned are emprawList
 (containing the synthesised raw data created), statisticsList (comprising baisc stats such as average sample size, no. of measurement points,
 etc.), a list with modelResults (i.e., DRIFT=model_Drift_Coef, DIFFUSION=model_Diffusion_Coef, T0VAR=model_T0var_Coef,
 CINT=model_Cint_Coef), and the paramter names internally used. The summary list,  which is printed if the summary function is applied to the

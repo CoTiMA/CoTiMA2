@@ -85,6 +85,9 @@
 #'   \code{summary$estimates[["All optimal lags"]]} retains every tied lag.
 #'   Infinite N denotes an unattainable target or a requirement beyond the
 #'   exact-integer search range; unavailable powers remain NA.
+#'   \code{studyFitList} holds the complete all-invariant \code{"CoTiMAFit"}
+#'   object returned by \code{\link{ctmaAllInvFit}}, not the bare ctsem fit; the
+#'   engine fit is its \code{studyFitList[[1]]}.
 #'
 #' @param ... Reserved. Unknown arguments are rejected with a migration hint where applicable.
 ctmaPower <- function(
