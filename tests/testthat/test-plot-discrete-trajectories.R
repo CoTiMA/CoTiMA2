@@ -107,6 +107,11 @@ test_that("the fitted study interval is marked on the trajectory", {
 
 test_that("drift plots do not emit blank pages", {
   skip_if_not(capabilities("png"), "PNG device is not available")
+  # .ctmaPlotSave() copies with dev.copy() and closes with dev.off(); whether
+  # that closes the recording device too depends on the device stack, so the
+  # save is mocked away and only the pages opened by plot.new()/plot() count.
+  local_mocked_bindings(
+    .ctmaPlotSave = function(path) invisible(path), .package = "CoTiMA2")
   dir <- tempfile("trajectory-pages")
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE), add = TRUE)
@@ -115,7 +120,7 @@ test_that("drift plots do not emit blank pages", {
     plot.type = "drift", activeDirectory = tempdir())), silent = TRUE)
   grDevices::dev.off()
   expect_false(inherits(status, "try-error"), info = as.character(status))
-  pages <- sort(list.files(dir, full.names = TRUE))
+  pages <- sort(list.files(dir, pattern = "[.]png$", full.names = TRUE))
   expect_length(pages, 4L)
   blank <- .trajectory_blank_page()
   is_blank <- vapply(pages, function(path) identical(.trajectory_bytes(path), blank),
