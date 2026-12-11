@@ -22,6 +22,9 @@ Raw parameters and diagnostics are not rescaled. Other methods delegate
 to the unchanged engine object.}
 \value{The native summary plus \code{estimates_fitted_time_scale},
 \code{estimates_original_time_scale} and \code{time_scale_info}; or the native
-coefficients or covariance matrix. Native DT intervals retain their fitted
+coefficients or covariance matrix. The stored \code{$summary} element carries
+\code{loglik}, \code{minus2ll}, \code{n.parameters}, the optimal time lag
+fields, \code{max.effects} and \code{estimates}, the parameter table that Stan
+fits have always exposed under that name. Native DT intervals retain their fitted
 time units; \code{time_scale_info} records the corresponding original intervals. Printing returns the pooled object invisibly.}
 \seealso{\code{\link{ctmaFit}}, \code{\link{ctmaFitDiagnostics}}}

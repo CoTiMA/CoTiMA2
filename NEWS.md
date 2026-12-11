@@ -1,3 +1,17 @@
+# CoTiMA2 0.15.17
+
+- `fit$summary$estimates` is now filled for native (`ctsemjulia`) pooled fits.
+  Stan fits always carried the parameter table there, native fits stored only
+  `loglik`, `minus2ll` and `n.parameters`, so code reading `$summary$estimates`
+  returned `NULL` after a backend switch. `.ctmaNativeEstimateTable()` builds
+  the table from the engine summary through the same point-estimate route that
+  `summary.CoTiMAPooledJuliaFit()` uses, and `.ctmaWrapPooledJuliaFit()` stores
+  it under the Stan field name. `summary()` keeps its established engine shape
+  (`parmatrices`). Pinned by `tests/testthat/test-pooled-summary-estimates.R`;
+  an engine that cannot be summarised degrades to no table instead of failing.
+- Documented in `?pooledJuliaFit`.
+
+
 # CoTiMA2 0.15.16
 
 - `.ctmaJuliaExtractFit()` now rejects a `study` number beyond the stored engine

@@ -10,6 +10,31 @@
   answer
 }
 
+# Stan fits carry the parameter table in $summary$estimates, while native engine
+# summaries call the same data frame $parmatrices. Store it under
+# $summary$estimates as well, so code written against either backend reads the
+# same field. The table is built through the point-estimate route that
+# summary.CoTiMAPooledJuliaFit() uses, so both report the same values.
+# `engine` is only supplied by tests, which cannot instantiate a real fit.
+.ctmaNativeEstimateTable <- function(fit, setup, engine = NULL) {
+  if (is.null(engine)) {
+    engine <- tryCatch(summary(fit, digits = 8), error = function(e) NULL)
+  }
+  if (!is.list(engine)) return(NULL)
+  if (!is.data.frame(engine$parmatrices) && !is.data.frame(engine$estimates)) {
+    return(NULL)
+  }
+  reporting <- fit
+  if (is.list(setup$argumentList)) reporting$argumentList <- setup$argumentList
+  pointEstimate <- reporting$argumentList$pointEstimate
+  if (is.null(pointEstimate)) pointEstimate <- "auto"
+  engine <- tryCatch(.ctmaPointSummary(engine, reporting, pointEstimate,
+    timeinterval = 1), error = function(e) engine)
+  if (is.data.frame(engine$parmatrices)) return(engine$parmatrices)
+  if (is.data.frame(engine$estimates)) return(engine$estimates)
+  NULL
+}
+
 # Keep the engine fit unchanged inside the established pooled CoTiMA container.
 .ctmaWrapPooledJuliaFit <- function(fit, setup) {
   if (!is.list(fit) || !is.list(setup)) stop("A native fit and matching setup are required.", call. = FALSE)
@@ -44,6 +69,14 @@
     if (!is.null(otl)) {
       for (name in names(otl)) out$summary[[name]] <- otl[[name]]
     }
+  }
+  # The stored $summary used to carry only likelihood values, so code reading
+  # $summary$estimates - as it must for Stan fits - found nothing. Add the
+  # parameter table under the Stan name; $parmatrices stays reachable through
+  # summary(), which keeps its established engine shape.
+  if (is.null(out$summary$estimates)) {
+    table <- .ctmaNativeEstimateTable(fit, setup)
+    if (!is.null(table)) out$summary$estimates <- table
   }
   # The wrapper must not inherit an engine class: dispatch and extraction must
   # distinguish the pooled container from its native studyFitList object.
@@ -89,7 +122,10 @@
 #' @param ... Arguments forwarded to the corresponding native-fit method.
 #' @return The native summary plus \code{estimates_fitted_time_scale},
 #' \code{estimates_original_time_scale} and \code{time_scale_info}; or the native
-#' coefficients or covariance matrix. Native DT intervals retain their fitted
+#' coefficients or covariance matrix. The stored \code{$summary} element carries
+#' \code{loglik}, \code{minus2ll}, \code{n.parameters}, the optimal time lag
+#' fields, \code{max.effects} and \code{estimates}, the parameter table that Stan
+#' fits have always exposed under that name. Native DT intervals retain their fitted
 #' time units; \code{time_scale_info} records the corresponding original intervals. Printing
 #'   returns the pooled object invisibly.
 #' @name pooledJuliaFit
