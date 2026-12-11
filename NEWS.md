@@ -1,3 +1,22 @@
+# CoTiMA2 0.15.12
+
+- `ctmaPlot()` draws moderated and study-varying **native** (`ctsemjulia`)
+  drift plots instead of rejecting them. A predictor-varying DRIFT with a single
+  fitted moderator now yields one conditional curve per `mod.values` entry, so
+  the discrete-interval expected trajectories are back for moderator analyses
+  as well. The curves are evaluated by the engine: the new internal
+  `R/ctmaPlotNativeConditional.R` reads the active moderator from
+  `model_spec$model$TIpredNames` and the `*_effect` columns of the DRIFT
+  parameter rows and calls `ctsem::.ctBackendPopArrays()` for each predictor
+  profile over the retained `estimate$rawposterior` draws, i.e. the same route
+  the moderator tables already use. `ctmaPlot()` consumes the evaluator through
+  `modelResults$MODconditional`; the Stan branch is unchanged. Study contrasts
+  stay at their reference profile, the curves are point curves averaged over the
+  posterior draws (no uncertainty band), and a fit with two or more active
+  moderators or with random DRIFT but no single moderator is still rejected with
+  a named reason instead of being replaced by a reference curve. The docs of
+  `ctmaPlot()` state this behaviour.
+
 # CoTiMA2 0.15.11
 
 - `ctmaEqual()` gains `startValuesFromFit` (default `FALSE`). With `TRUE` the raw
