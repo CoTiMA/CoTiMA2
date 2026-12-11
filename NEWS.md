@@ -1,3 +1,22 @@
+# CoTiMA2 0.15.14
+
+- The printed `summary()` of a CoTiMA fit reports the optimal time lag (OTL)
+  sensu Dormann & Griffin (2015) again under its established field name
+  `opt.lag.orig.time`. The time-scale wrapper introduced with the ctsem 4.0.0
+  migration hid exactly that field from the printed view, so the OTL vanished
+  from the output although every fit still stored it; only
+  `opt.lag.scaled.time` and `max.effects` were printed. The fitted-time
+  duplicate is now suppressed only while both time scales coincide, because
+  then it would repeat the identical matrix. Stan and native `ctsemjulia`
+  summaries are affected alike, and the returned summary always kept every
+  field - only the printed view was incomplete. Pinned by the new print-path
+  tests in `tests/testthat/test-pooled-otl-summary.R`.
+
+- 0.15.13 had already restored the OTL *computation* for native fits, which
+  never ran because `ctmaFit()` sets `fit <- FALSE` when a backend performs the
+  fitting. Both steps are needed: 0.15.13 stores the values, 0.15.14 prints
+  them.
+
 # CoTiMA2 0.15.13
 
 - `summary()` reports the optimal time lag (OTL) and the largest effects again

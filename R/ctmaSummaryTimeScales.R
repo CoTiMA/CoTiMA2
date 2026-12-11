@@ -159,7 +159,14 @@ print.summary.ctmaTimeScales <- function(x, ...) {
   view <- x
   hidden <- c(reporting$added, "originalTime", "parameterTables", "pointEstimate",
     "pointEstimateNote", "legacyPointEstimateNote",
-    grep("_original_time_scale$|^opt\\.lag\\.orig\\.time$", names(view), value = TRUE))
+    grep("_original_time_scale$", names(view), value = TRUE))
+  # The optimal time lag (Dormann & Griffin, 2015) keeps its established field
+  # name, which the original CoTiMA summaries printed. Only the fitted-time
+  # duplicate is suppressed, and only when both time scales coincide, because
+  # then it would repeat the identical matrix.
+  if (isTRUE(all.equal(s, 1)) &&
+      !is.null(view[["opt.lag.orig.time", exact = TRUE]]))
+    hidden <- c(hidden, "opt.lag.scaled.time")
   for (name in hidden) view[[name]] <- NULL
   class(view) <- setdiff(class(view), "summary.ctmaTimeScales")
   attr(view, "ctma_time_reporting") <- NULL

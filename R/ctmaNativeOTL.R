@@ -53,6 +53,20 @@
        maxCrossEffect = round(maxCrossEffect, digits))
 }
 
+# Observed time intervals. Native pooled fits carry no statisticsList (the
+# setup that ctmaFit() builds for backend fitting does not include one), but
+# every study in the copied studyList records its intervals in `delta_t`.
+.ctmaNativeDeltas <- function(setup) {
+  deltas <- setup$statisticsList$allDeltas
+  if (!length(deltas) && is.list(setup$studyList)) {
+    deltas <- lapply(setup$studyList, function(study) {
+      study[["delta_t", exact = TRUE]]
+    })
+  }
+  values <- suppressWarnings(as.numeric(unlist(deltas, use.names = FALSE)))
+  values[is.finite(values) & values > 0]
+}
+
 # Derive the inputs from a native fit and its CoTiMA setup. Returns NULL (and
 # adds nothing to the summary) whenever a required piece is unavailable.
 .ctmaNativeOptimalTimeLag <- function(fit, setup) {
@@ -61,10 +75,9 @@
   if (!is.matrix(drift) || nrow(drift) != ncol(drift) || nrow(drift) < 2L) {
     return(NULL)
   }
-  deltas <- setup$statisticsList$allDeltas
-  if (is.null(deltas) || !length(deltas)) return(NULL)
-  maxDelta <- suppressWarnings(max(unlist(deltas, use.names = FALSE),
-                                   na.rm = TRUE))
+  deltas <- .ctmaNativeDeltas(setup)
+  if (!length(deltas)) return(NULL)
+  maxDelta <- max(deltas)
   if (!is.finite(maxDelta) || maxDelta <= 0) return(NULL)
 
   scaleTime <- setup$argumentList$scaleTime

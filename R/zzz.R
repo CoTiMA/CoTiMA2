@@ -1,5 +1,5 @@
 .ctma_package_name <- "CoTiMA2"
-.ctma_package_version <- "0.15.13"
+.ctma_package_version <- "0.15.14"
 # Columns of ctsem's parameter table that are evaluated by subset() inside
 # .ctmaModeratorStanDrift().
 utils::globalVariables(c("param", "value"))
