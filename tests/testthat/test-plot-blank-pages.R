@@ -57,7 +57,14 @@
 }
 
 ## Draws the plot on a numbered multi-page PNG device and returns the page files.
+## .ctmaPlotSave() is mocked away on purpose: it copies the page with dev.copy()
+## and closes it with dev.off(), and on cairo devices dev.off() then closes this
+## recording device, so only the first page would reach the file pattern. The
+## blank pages this test looks for are opened by plot.new()/plot(), not by the
+## saving, so skipping the save keeps the measurement device independent.
 .blank_page_pages <- function(object, ...) {
+  testthat::local_mocked_bindings(
+    .ctmaPlotSave = function(path) invisible(path), .package = "CoTiMA2")
   dir <- tempfile("blank-pages")
   dir.create(dir)
   grDevices::png(file.path(dir, "page%02d.png"), width = 640, height = 640)
