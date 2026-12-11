@@ -1,5 +1,15 @@
 # CoTiMA2 0.15.12
 
+- Release hygiene found by `R CMD check`: the internal
+  `.ctma_package_version` constant still said `"0.15.11"` while `DESCRIPTION`
+  already said `0.15.12`, so the runtime version notice and the package version
+  disagreed. Both now say `0.15.12`. The backend tests were also aligned with the
+  native ctsem Julia backend being the default: the `formals()` order of
+  `ctmaInit()`, `ctmaFit()`, `ctmaPower()` and `ctmaEqual()` is
+  `c("ctsemjulia", "stan", "julia")`, and the deprecated `CoTiMAStanctArgs`
+  controls are only reachable with an explicitly selected `backend = "stan"`
+  (with the native default they are rejected). No user-facing behaviour changed.
+
 - `ctmaPlot()` no longer wastes a blank page in funnel and power plots. Both
   blocks opened a page with `graphics::plot.new()` and then let the following
   `plot()` open a second one, so every funnel plot lost one page (pages 1, 3, 5

@@ -180,52 +180,67 @@ test_that("ctmaFit rejects unknown legacy Stan controls", {
 })
 
 test_that("ctmaFit applies backend validation before fitting", {
+  # The legacy Stan controls stay reachable for the explicitly selected Stan
+  # backend; the native ctsem Julia default rejects them instead.
   expect_error(
-    ctmaFit(
+    suppressWarnings(ctmaFit(
       ctmaInitFit = NULL,
       CoTiMAStanctArgs = list(control = list(adapt_delta = 0.9))
-    ),
+    )),
+    "cannot be used with backend = 'ctsemjulia'"
+  )
+  expect_error(
+    suppressWarnings(ctmaFit(
+      ctmaInitFit = NULL,
+      backend = "stan",
+      CoTiMAStanctArgs = list(control = list(adapt_delta = 0.9))
+    )),
     "A fitted CoTiMA object has to be supplied"
   )
   expect_error(
-    ctmaFit(
+    suppressWarnings(ctmaFit(
       ctmaInitFit = NULL,
+      backend = "stan",
       CoTiMAStanctArgs = list(not_a_control = TRUE)
-    ),
+    )),
     "Unknown CoTiMAStanctArgs: not_a_control"
   )
 })
 
-test_that("ctmaFit keeps Stan as its default backend", {
+test_that("ctmaFit defaults to the native ctsem Julia backend", {
   expect_identical(
     eval(formals(ctmaFit)$backend),
-    c("stan", "julia", "ctsemjulia")
+    c("ctsemjulia", "stan", "julia")
   )
 
   resolved <- CoTiMA2:::.ctmaResolveFitBackend()
-  expect_identical(resolved$backend, "stan")
+  expect_identical(resolved$backend, "ctsemjulia")
   expect_null(resolved$stan_args)
 })
 
 test_that("ctmaFit accepts either new or legacy Stan controls", {
   modern <- CoTiMA2:::.ctmaResolveFitBackend(
+    backend = "stan",
     backendArgs = list(control = list(adapt_delta = 0.9))
   )
-  legacy <- CoTiMA2:::.ctmaResolveFitBackend(
+  legacy <- suppressWarnings(CoTiMA2:::.ctmaResolveFitBackend(
+    backend = "stan",
     legacy_stan_args = list(control = list(adapt_delta = 0.8))
-  )
+  ))
   expect_identical(modern$stan_args$control$adapt_delta, 0.9)
   expect_identical(legacy$stan_args$control$adapt_delta, 0.8)
 
   expect_error(
-    CoTiMA2:::.ctmaResolveFitBackend(
+    suppressWarnings(CoTiMA2:::.ctmaResolveFitBackend(
+      backend = "stan",
       backendArgs = list(iter = 500),
       legacy_stan_args = list(iter = 1000)
-    ),
+    )),
     "either 'CoTiMAStanctArgs' or 'backendArgs'"
   )
   expect_error(
     CoTiMA2:::.ctmaResolveFitBackend(
+      backend = "stan",
       backendArgs = list(not_a_control = TRUE)
     ),
     "Unknown backendArgs: not_a_control"
@@ -273,7 +288,7 @@ test_that("Julia backend requests point users to the installation guide", {
 test_that("ctmaInit exposes Julia backend defaults and rejects outer parallelism", {
   expect_identical(
     eval(formals(ctmaInit)$backend),
-    c("stan", "julia", "ctsemjulia")
+    c("ctsemjulia", "stan", "julia")
   )
   defaults <- ctmaBackendDefaults("julia", "ML", "ctmaInit")
   expect_true(defaults$uncertainty)
@@ -575,17 +590,19 @@ test_that("ctmaAllInvFit explicit verbose overrides the legacy list", {
 
 test_that("ctmaAllInvFit validates controls before requiring a fit", {
   expect_error(
-    ctmaAllInvFit(
+    suppressWarnings(ctmaAllInvFit(
       ctmaInitFit = NULL,
+      backend = "stan",
       CoTiMAStanctArgs = list(control = list(adapt_delta = 0.9))
-    ),
+    )),
     "A fitted CoTiMA object has to be supplied"
   )
   expect_error(
-    ctmaAllInvFit(
+    suppressWarnings(ctmaAllInvFit(
       ctmaInitFit = NULL,
+      backend = "stan",
       CoTiMAStanctArgs = list(not_a_control = TRUE)
-    ),
+    )),
     "Unknown CoTiMAStanctArgs: not_a_control"
   )
 })
@@ -630,25 +647,28 @@ test_that("ctmaPower direct scale and verbose controls take precedence", {
 
 test_that("ctmaPower validates controls before requiring a fit", {
   expect_error(
-    ctmaPower(
+    suppressWarnings(ctmaPower(
       ctmaInitFit = NULL,
       statisticalPower = 0.8,
+      backend = "stan",
       CoTiMAStanctArgs = list(control = list(adapt_delta = 0.9))
-    ),
+    )),
     "A fitted CoTiMA object.*has to be supplied"
   )
   expect_error(
-    ctmaPower(
+    suppressWarnings(ctmaPower(
       ctmaInitFit = NULL,
       statisticalPower = 0.8,
+      backend = "stan",
       CoTiMAStanctArgs = list(not_a_control = TRUE)
-    ),
+    )),
     "Unknown CoTiMAStanctArgs: not_a_control"
   )
 })
 
 test_that("ctmaPower exposes and validates backend controls", {
-  expect_identical(eval(formals(ctmaPower)$backend), c("stan", "julia"))
+  expect_identical(eval(formals(ctmaPower)$backend),
+    c("ctsemjulia", "stan", "julia"))
   expect_true("backendArgs" %in% names(formals(ctmaPower)))
 
   expect_error(
@@ -672,7 +692,8 @@ test_that("ctmaPower exposes and validates backend controls", {
 })
 
 test_that("ctmaEqual exposes and validates backend controls", {
-  expect_identical(eval(formals(ctmaEqual)$backend), c("stan", "julia"))
+  expect_identical(eval(formals(ctmaEqual)$backend),
+    c("ctsemjulia", "stan", "julia"))
   expect_true("backendArgs" %in% names(formals(ctmaEqual)))
   expect_true("ctmaEqual" %in% eval(formals(ctmaBackendDefaults)$workflow))
 

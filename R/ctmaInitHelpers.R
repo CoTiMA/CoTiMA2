@@ -578,7 +578,7 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
 }
 
 .ctmaResolveFitBackend <- function(
-    backend = c("stan", "julia", "ctsemjulia"),
+    backend = c("ctsemjulia", "stan", "julia"),
     backendArgs = list(), legacy_stan_args = NULL,
     estimation = c("ML", "Bayes"), workflow = "ctmaFit") {
   backend <- match.arg(
