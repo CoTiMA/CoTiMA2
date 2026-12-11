@@ -26,6 +26,15 @@
   if (!is.list(object)) return(FALSE)
   fits <- object$studyFitList
   if (!is.list(fits) || !length(fits) || .ctmaIsStudyFitObject(fits)) return(FALSE)
+  # A nested CoTiMA object (ctmaPower() stores the whole ctmaAllInvFit() result)
+  # is never a per-study list, however many fields it happens to have.
+  if (!is.null(fits[["studyFitList", exact = TRUE]])) return(FALSE)
+  # Every element must be a stored engine fit and none may be a container. A
+  # bare length comparison would let a nested object through whenever its field
+  # count happens to equal the number of studies.
+  usable <- vapply(fits, function(fit) is.null(fit) || .ctmaIsStudyFitObject(fit),
+    logical(1))
+  if (!all(usable)) return(FALSE)
   studies <- object$studyList
   is.list(studies) && length(studies) == length(fits)
 }

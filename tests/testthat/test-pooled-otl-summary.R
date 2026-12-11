@@ -180,3 +180,32 @@ test_that("the optimal time lag survives the printed native summary fields", {
   expect_equal(shown$max.effects[1, 2], 0.6)
 })
 
+
+test_that("the native path uses the same grid and core as ctmaFit", {
+  # t * exp(-0.7 t) peaks at 1/0.7, which is not a grid point of the coarse
+  # 0.1 grid, so the comparison is not trivial.
+  drift <- matrix(c(-0.7, 1, 0, -0.7), 2, 2, byrow = TRUE)
+  fit <- list(ctsemjulia_diagnostics =
+                list(population_matrices = list(DRIFT = drift)))
+  setup <- list(studyList = list(list(delta_t = 2), list(delta_t = 4)),
+                argumentList = list(scaleTime = 1, digits = 4))
+
+  native <- .ctmaNativeOptimalTimeLag(fit, setup)
+  # the grid ctmaFit() uses: seq(0, 3 * maxDelta, 0.1)
+  shared <- .ctmaOptimalTimeLag(drift, seq(0, 3 * 4, 0.1), 2L, 4)
+
+  expect_identical(native$opt.lag.orig.time, shared$optimalCrossLag)
+  expect_identical(native$max.effects, shared$maxCrossEffect)
+
+  # Independent brute-force reference on a 0.001 grid.
+  fine <- seq(0, 12, 0.001)
+  reference <- vapply(fine, function(t) OpenMx::expm(drift * t)[1, 2], numeric(1))
+  brute <- fine[which.max(abs(reference))]
+  expect_lt(abs(brute - 1 / 0.7), 0.001)
+  expect_lt(abs(native$opt.lag.orig.time[1, 2] - brute), 0.05)
+
+  # The duplicate implementation inside ctmaFit() is gone: both backends reach
+  # the same helper, so the two rules cannot drift apart again.
+  expect_true(".ctmaOptimalTimeLag" %in% all.names(body(ctmaFit)))
+})
+

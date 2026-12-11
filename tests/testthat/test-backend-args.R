@@ -232,11 +232,18 @@ test_that("CoTiMA2 preview identity and major-call notices are explicit", {
   call_state <- getFromNamespace(".ctma_call_state", "CoTiMA2")
   call_state$depth <- 0L
   expect_identical(utils::packageDescription("CoTiMA2")$Package, "CoTiMA2")
-  expect_identical(CoTiMA2:::.ctma_package_version,
+  # There is no hand-kept version constant any more: the note reads the version
+  # from the installed namespace, so the two can no longer drift apart.
+  expect_identical(unname(getNamespaceVersion("CoTiMA2")),
     as.character(utils::packageVersion("CoTiMA2")))
   expect_message(
     CoTiMA2:::.ctmaVersionNote(),
     "This is the experimental CoTiMA 2.0 package"
+  )
+  expect_message(
+    CoTiMA2:::.ctmaVersionNote(),
+    paste0("(version ", as.character(utils::packageVersion("CoTiMA2")), ")"),
+    fixed = TRUE
   )
 
   major_functions <- c(

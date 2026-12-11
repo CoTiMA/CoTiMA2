@@ -120,3 +120,30 @@ test_that('coreset is never partially matched as a core count', {
  expect_false(x$optimcontrol$coreset)
  expect_identical(.ctmaBoundCtFitResources(list(coreset=FALSE)),list(coreset=FALSE))
 })
+
+
+test_that('the native default backend shares the bounded core pool', {
+ # coresToUse is the documented control for the native backend (ctmaFitConfig
+ # says so in its note), so the clamp must apply there too.
+ local_mocked_bindings(.ctmaAvailableCores=function(...) 4L)
+ expect_identical(.ctmaResolveCores(63L,backend='ctsemjulia',announce=FALSE)$resolved,4L)
+ expect_identical(.ctmaResolveCores(-1L,backend='ctsemjulia',announce=FALSE)$resolved,3L)
+ expect_identical(.ctmaResolveCores(2L,backend='ctsemjulia',announce=FALSE)$resolved,2L)
+})
+
+
+test_that('configuration pilots never run for the native backend', {
+ # ctmaFitConfig() returns early for ctsemjulia; it must not start a benchmark
+ # pilot, because the native backend exposes no such interface. The setup step
+ # needs a real initialization fit, so it is mocked like in the julia test above.
+ local_mocked_bindings(.ctmaAvailableCores=function(...) 4L,
+   .ctmaCheckCtsemJuliaRequest=function(...) invisible(TRUE),
+   ctmaFit=function(ctmaInitFit=NULL,fit=FALSE,backend=NULL,backendArgs=list(),
+     coresToUse=2L,...) list(),
+   ctmaJuliaFit=function(object,...) stop('native pilot must not run'))
+ x <- suppressMessages(ctmaFitConfig(list(),backend='ctsemjulia',coresToUse=2L,
+   verbose=FALSE))
+ expect_identical(x$backend,'ctsemjulia')
+ expect_identical(nrow(x$benchmarks),0L)
+ expect_match(x$note,'coresToUse',fixed=TRUE)
+})

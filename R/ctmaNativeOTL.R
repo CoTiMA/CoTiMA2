@@ -20,6 +20,8 @@
       any(!is.finite(timeRange)) || any(diff(timeRange) <= 0)) {
     stop("'timeRange' must be a strictly increasing numeric grid.", call. = FALSE)
   }
+  if (is.null(digits) || !is.numeric(digits) || !is.finite(digits[1L])) digits <- 4
+  digits <- digits[1L]
 
   optimalCrossLag <- matrix(NA_real_, n.latent, n.latent)
   maxCrossEffect <- matrix(NA_real_, n.latent, n.latent)

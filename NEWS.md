@@ -1,3 +1,29 @@
+# CoTiMA2 0.15.16
+
+- `.ctmaJuliaExtractFit()` now rejects a `study` number beyond the stored engine
+  fits instead of silently returning the first one. The structural fallback below
+  the range check was reachable with any out-of-range study and answered with
+  study 1. Pinned by `tests/testthat/test-extract-fit-study-range.R`.
+- `.ctmaStudyFitIsPerStudy()` no longer decides by comparing the length of
+  `studyFitList` with the length of `studyList`. A nested CoTiMA object such as
+  the one `ctmaPower()` stores passed that test whenever its field count happened
+  to equal the number of studies. Every element must now be a stored engine fit
+  (an empty slot from a failed study is tolerated) and no element may itself
+  carry a `studyFitList`.
+- The optimal time lag is computed in exactly one place. `ctmaFit()` used to
+  carry its own copy of the Dormann & Griffin search; it now calls the shared
+  `.ctmaOptimalTimeLag()` from `R/ctmaNativeOTL.R`, so the Stan and the native
+  backend cannot drift apart. A new test checks that the native path uses the
+  same grid, that the shared core matches an independent brute-force optimum on
+  a 0.001 grid, and that `ctmaFit()` still reaches the helper.
+- The hand-kept `.ctma_package_version` constant is gone. It was read nowhere in
+  `R/` (`.ctmaVersionNote()` uses `getNamespaceVersion()`) and had already lagged
+  behind `DESCRIPTION` twice, so the version can no longer disagree with itself.
+  `test-backend-args.R` now pins the note against `utils::packageVersion()`.
+- `tests/testthat/test-resource-cache-safety.R` covers the native default
+  backend: `coresToUse` is clamped to the detected cores for `ctsemjulia` as
+  well, and `ctmaFitConfig()` starts no benchmark pilot for it.
+
 # CoTiMA2 0.15.15
 
 - `ctmaPlot()` no longer extrapolates the default moderator values of a native

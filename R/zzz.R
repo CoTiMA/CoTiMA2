@@ -1,5 +1,7 @@
 .ctma_package_name <- "CoTiMA2"
-.ctma_package_version <- "0.15.15"
+# The version is read from the installed namespace (getNamespaceVersion() in
+# .ctmaVersionNote()) instead of a hand-kept constant, which twice lagged behind
+# DESCRIPTION. Do not reintroduce a .ctma_package_version constant.
 # Columns of ctsem's parameter table that are evaluated by subset() inside
 # .ctmaModeratorStanDrift().
 utils::globalVariables(c("param", "value"))

@@ -2495,6 +2495,11 @@ print.summary.ctmaJuliaFitStudy <- function(
   # Every shape of studyFitList (per study, list of length one, nested pooled
   # result, bare list of fits) is resolved in ctmaStudyFitLayout.R.
   candidates <- .ctmaStudyFitCandidates(object)
+  # An out-of-range study must fail here: otherwise the structural fallback
+  # below would silently return the first stored fit.
+  if (length(candidates) && study > length(candidates)) stop(
+    paste0("'study' = ", study, " exceeds the ", length(candidates),
+      " stored engine fit(s)."), call. = FALSE)
   chosen <- NULL
   if (length(candidates) >= study) {
     candidate <- candidates[[study]]
