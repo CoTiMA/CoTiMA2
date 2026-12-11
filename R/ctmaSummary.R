@@ -79,9 +79,10 @@ summary.CoTiMAFit <- function(
   # Refresh reporting from stored native tables only: no engine or refit.
   object <- .ctmaRefreshInitUncertainty(object)
   # Keep established fields; add consistently labelled time-scale aliases.
-  kind <- if (is.list(object$studyFitList) && length(object$n.studies) == 1L &&
-    length(object$studyFitList) == object$n.studies &&
-    !.ctmaIsNativeFit(object$studyFitList)) "initialization" else "conventional"
+  # An initialization fit holds one fit per primary study; ctmaFit(),
+  # ctmaEqual(), ctmaAllInvFit() and ctmaPower() are conventional fits.
+  kind <- if (.ctmaStudyFitIsPerStudy(object) &&
+    length(object$n.studies) == 1L) "initialization" else "conventional"
   object$summary <- .ctmaAddSummaryTimeScales(object$summary, object, kind)
   print(object$summary)
   if (.ctmaHasJuliaFit(object)) {

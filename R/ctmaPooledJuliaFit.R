@@ -39,8 +39,18 @@
 }
 
 .ctmaPooledJuliaNative <- function(object) {
-  native <- object$studyFitList
-  if (!inherits(native, c("ctJuliaFit", "ctmaJuliaFit"))) stop(
+  # Accepts every pooled shape listed in ctmaStudyFitLayout.R: the fit itself
+  # (ctmaFit, ctmaEqual), a list of length one (ctmaAllInvFit) and the nested
+  # all-invariant result stored by ctmaPower. A per-study list (ctmaInit) is
+  # not a pooled fit and is rejected.
+  native <- .ctmaResolveStudyFit(object, study = 1L)
+  ok <- !is.null(native) && inherits(native, c("ctJuliaFit", "ctmaJuliaFit"))
+  if (ok) {
+    bare <- is.list(object) && is.null(object$studyFitList) &&
+      !.ctmaIsStudyFitObject(object)
+    if (bare || .ctmaStudyFitIsPerStudy(object)) ok <- FALSE
+  }
+  if (!ok) stop(
     "This pooled object does not contain a supported native Julia fit.", call. = FALSE)
   native
 }

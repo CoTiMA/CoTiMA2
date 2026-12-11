@@ -2487,19 +2487,26 @@ print.summary.ctmaJuliaFitStudy <- function(
     return(object)
   }
 
-  study_fit_list <- if (is.list(object)) object$studyFitList else NULL
-  if (.ctmaJuliaIsCtsemFit(study_fit_list)) {
-    return(study_fit_list)
-  }
-
   study <- as.integer(study)[1L]
   if (is.na(study) || study < 1L) {
     stop("'study' must be a positive integer.", call. = FALSE)
   }
-  if (is.list(study_fit_list) && length(study_fit_list) >= study &&
-      .ctmaJuliaIsCtsemFit(study_fit_list[[study]])) {
-    return(study_fit_list[[study]])
+
+  # Every shape of studyFitList (per study, list of length one, nested pooled
+  # result, bare list of fits) is resolved in ctmaStudyFitLayout.R.
+  candidates <- .ctmaStudyFitCandidates(object)
+  chosen <- NULL
+  if (length(candidates) >= study) {
+    candidate <- candidates[[study]]
+    if (.ctmaJuliaIsCtsemFit(candidate) || .ctmaIsStudyFitObject(candidate)) {
+      chosen <- candidate
+    }
   }
+  if (is.null(chosen)) {
+    structural <- Filter(.ctmaJuliaIsCtsemFit, candidates)
+    if (length(structural)) chosen <- structural[[1L]]
+  }
+  if (!is.null(chosen)) return(chosen)
 
   stop(
     paste0(

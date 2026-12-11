@@ -59,9 +59,10 @@
 
 .ctmaHasJuliaFit <- function(object) {
   if (inherits(object, c("ctJuliaFit", "ctmaJuliaFit"))) return(TRUE)
-  fits <- object$studyFitList
-  if (.ctmaIsNativeFit(fits)) return(inherits(fits, c("ctJuliaFit", "ctmaJuliaFit")))
-  is.list(fits) && any(vapply(fits, function(x)
+  # Every shape of studyFitList is resolved in one place, so the nested
+  # all-invariant result stored by ctmaPower() is found as well.
+  candidates <- .ctmaStudyFitCandidates(object)
+  any(vapply(candidates, function(x)
     inherits(x, c("ctJuliaFit", "ctmaJuliaFit")), logical(1)))
 }
 
