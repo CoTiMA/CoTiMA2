@@ -11,4 +11,5 @@
 ^vignettes/.*\.(aux|fdb_latexmk|fls|log|out|toc|tex)$
 ^CoTiMA2_.*[.]tar[.]gz$
 ^Rplots[.]pdf$
+^tests/testthat/_problems$
 ^tests/testthat/Rplots[.]pdf$
