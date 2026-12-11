@@ -18,6 +18,7 @@ ctmaPlot(
   aggregateLabel = "",
   xLabels = NULL,
   undoTimeScaling = TRUE,
+  style = c("CoTiMA", "ctsem"),
   ...
 )
 }
@@ -48,6 +49,7 @@ ctmaPlot(
 \item{xLabels}{Optional finite numeric tick positions on the time axis; labels show these actual time values.}
 
 \item{undoTimeScaling}{if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )}
+\item{style}{Plot layout. \code{"CoTiMA"} (default) keeps the established output: one figure per effect with the fitted study interval marked by a point. \code{"ctsem"} follows Section 4.7 of the ctsem book: all requested effects in a single figure, the discrete-time effect on the y-axis, the time interval on the x-axis, a fine interval grid starting at 0, and distinct colours and line types with a legend. Currently implemented for \code{plot.type = "drift"} only; moderated fits and uncertainty bands are not yet drawn in that style.}
 
 \item{...}{arguments passed through to plot()}
 }

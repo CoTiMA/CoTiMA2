@@ -17,6 +17,7 @@
 #' @param aggregateLabel label to indicate aggregated discrete time effects
 #' @param xLabels Optional finite numeric tick positions on the time axis; labels show these actual time values.
 #' @param undoTimeScaling if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )
+#' @param style Plot layout. \code{"CoTiMA"} (default) keeps the established output: one figure per effect with the fitted study interval marked by a point. \code{"ctsem"} follows Section 4.7 of the ctsem book: all requested effects in a single figure, the discrete-time effect on the y-axis, the time interval on the x-axis, a fine interval grid starting at 0, and distinct colours and line types with a legend. Currently implemented for \code{plot.type = "drift"} only; moderated fits and uncertainty bands are not yet drawn in that style.
 #' @param ... arguments passed through to plot()
 #'
 #' @importFrom crayon red
@@ -62,10 +63,12 @@ ctmaPlot <- function(
     aggregateLabel="",
     xLabels=NULL,
     undoTimeScaling=TRUE,
+    style=c("CoTiMA", "ctsem"),
     ...
 )
 {  # begin function definition (until end of file)
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaPlot", allow_other = TRUE)
+  style <- match.arg(style)
 
   par.original <- par("new"); par.original
   on.exit(par(new=par.original))
@@ -161,6 +164,16 @@ ctmaPlot <- function(
         ErrorMsg <- paste0("All fitted CoTiMA object to plot have to be of the same plot.type. \nThe following ploty.type arguments were found: \n", unique(unlist(plot.type)), "\nGood luck for the next try!")
         stop(ErrorMsg)
       }
+    }
+
+    # The ctsem style (Section 4.7 of the ctsem book) is implemented for the
+    # discrete-interval drift plots only. Say so instead of silently drawing the
+    # CoTiMA layout.
+    if (!identical(style, "CoTiMA") &&
+        !all(unique(unlist(plot.type)) %in% c("drift", "power"))) {
+      stop("style = \"ctsem\" is currently implemented for plot.type = \"drift\" only; ",
+        "requested: ", paste(unique(unlist(plot.type)), collapse = ", "), ".",
+        call. = FALSE)
     }
 
     if (length(unique(unlist(activeDirectory))) > 1) {
@@ -758,6 +771,21 @@ ctmaPlot <- function(
 
       ############################################ PLOTTING ##############################################
 
+      if (identical(style, "ctsem")) {
+        # One figure with all requested effects, following Section 4.7 of the
+        # ctsem book. The CoTiMA layout below stays untouched.
+        .ctmaPlotCtsemDrift(driftForPlot = DriftForPlot,
+          discreteDrift = discreteDrift, n.latent = n.latent,
+          n.fitted.obj = n.fitted.obj, driftNames = driftNames,
+          usedTimeRange = usedTimeRange, timeUnit = timeUnit,
+          activeDirectory = activeDirectory, saveFilePrefix = saveFilePrefix,
+          yLimitsForEffects = yLimitsForEffects,
+          plotAutoEffects = plotAutoEffects, plotCrossEffects = plotCrossEffects,
+          autoCols = autoCols, crossCols = crossCols,
+          moderated = vapply(ctmaFitObject, function(x)
+            !is.null(x$modelResults$MOD), logical(1)))
+      } else {
+
       ## PLOT (auto effects)
       xLabelsBckup <- xLabels
 
@@ -1028,6 +1056,7 @@ ctmaPlot <- function(
 
       } ## END PLOT (if (plotCrossEffects == TRUE & nlatent > 1))
     } ### END if (plotCrossEffects == TRUE | plotAutoEffects == TRUE)
+      } ### END if (style == "CoTiMA") -- the ctsem branch above drew its own figure
   }  ## END if ("drift" %in% plot.type)
 
 

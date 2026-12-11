@@ -1,3 +1,26 @@
+# CoTiMA2 0.16.0
+
+- `ctmaPlot()` gained `style`, a layout selector. `style = "CoTiMA"` (default)
+  keeps the established output unchanged: one figure per effect, with the fitted
+  study interval marked by a point on the trajectory. `style = "ctsem"` follows
+  Section 4.7 of the ctsem book ("Plotting cross-lagged effects across
+  discrete-time intervals"): all requested effects in ONE figure, the
+  discrete-time effect on the y-axis, the time interval on the x-axis, a fine
+  interval grid starting at 0 (where cross effects are 0 by construction and
+  auto-regressive effects are 1), distinct colours, the reverse cross effect
+  dashed, and a legend naming the effects.
+- Implemented for `plot.type = "drift"` only; any other plot type is rejected by
+  name instead of silently drawing the CoTiMA layout. Moderated fits are also
+  rejected, because the simple slopes of ctsem book Section 9.3 are a separate
+  step and averaging across moderator values would carry no meaning. No
+  uncertainty band is drawn yet; the book obtains it from the stored draws.
+- A per-study fit (`ctmaInit`) carries one drift profile per study. The ctsem
+  style plots their average, which is the analogue of the book's `popmean`, and
+  labels the figure accordingly.
+- New `R/ctmaPlotCtsemStyle.R`; pinned by
+  `tests/testthat/test-plot-ctsem-style.R` (17 assertions, no engine).
+
+
 # CoTiMA2 0.15.17
 
 - `fit$summary$estimates` is now filled for native (`ctsemjulia`) pooled fits.
