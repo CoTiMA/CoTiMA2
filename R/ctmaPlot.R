@@ -733,7 +733,8 @@ ctmaPlot <- function(
       xLabelsBckup <- xLabels
 
       if (plotAutoEffects == TRUE) {
-        graphics::plot.new()
+        # Do not call plot.new() here: the first plot() below opens a page itself,
+        # so an explicit new page would stay blank and waste one page per block.
         counter <- 0
         nlatent <- n.latent[[1]]; nlatent
         coeffSeq <- seq(1, nlatent^2, (nlatent+1)); coeffSeq
@@ -862,7 +863,8 @@ ctmaPlot <- function(
 
       ## PLOT (cross effects)
       if (plotCrossEffects == TRUE & nlatent > 1) {
-        graphics::plot.new()
+        # See the auto-effect block: plot() opens the page, so plot.new() would
+        # only add a blank page.
         counter <- 0
         nlatent <- n.latent[[1]]; nlatent
         coeffSeq <- seq(1, nlatent^2, 1)[!(seq(1, nlatent^2, 1) %in% seq(1, nlatent^2, (nlatent+1)))]; coeffSeq
