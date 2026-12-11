@@ -1,5 +1,14 @@
 # CoTiMA2 0.15.12
 
+- `ctmaPlot()` no longer wastes a blank page in funnel and power plots. Both
+  blocks opened a page with `graphics::plot.new()` and then let the following
+  `plot()` open a second one, so every funnel plot lost one page (pages 1, 3, 5
+  and 7 of 8 were blank for a 2x2 drift matrix) and the power block lost one
+  page at the start. The drift plots had the same defect and were fixed
+  separately. Pinned by `tests/testthat/test-plot-blank-pages.R`, which draws
+  both plot types on a numbered PNG device and compares every page with a
+  reference blank page.
+
 - `ctmaFit()` no longer aborts with `Argument der Länge 0` when a pooled fit is
   moderated by a single study-level moderator and one study has no value for
   that moderator. CoTiMA drops such studies from the moderator analysis as

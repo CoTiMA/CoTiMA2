@@ -344,7 +344,8 @@ ctmaPlot <- function(
         xMin2 <- 0 - max(abs(lowLeft), abs(lowRight), abs(DRIFTCoeff[[k]][,i])); xMin2
         xMax2 <- 0 + max(abs(lowLeft), abs(lowRight), abs(DRIFTCoeff[[k]][,i])); xMax2
 
-        graphics::plot.new()
+        # Do not call plot.new() here: the plot() below opens a page itself,
+        # so an explicit new page would stay blank and waste one page per effect.
         plot(pairs, #xlab=colnames(DRIFTCoeff[[k]])[i],
              ylab="Standard Error", xlab="Continous Time Drift Coefficient",
              xlim = c(xMin2, xMax2), ylim = c(yMax2, 0))
@@ -1024,7 +1025,8 @@ ctmaPlot <- function(
   #######################################################################################################################
 
   if ("power" %in% unlist(plot.type)) {
-    graphics::plot.new()
+    # Do not call plot.new() here: the first plot() of each effect below opens a
+    # page itself, so an explicit new page would stay blank and waste one page.
     g <- 1 # only a single power plot
     statisticalPower <- ctmaFitObject[[g]]$summary$estimates$`Requested Statistical Power`
     if (is.null(ctmaFitObject[[g]]$pow.type)) pow.plot.type <- "b" else pow.plot.type <- ctmaFitObject[[g]]$pow.type
