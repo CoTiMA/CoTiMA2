@@ -210,9 +210,9 @@
   # generally differs from summarizing transformed posterior/approximation draws.
   values<-means;colnames(values)<-paste0('Mean_',targetNames)
   for(j in seq_len(2*n)) for(i in j:(2*n))
-    values<-cbind(values,setNames(data.frame(covs[,i,j]),paste0('Cov_',targetNames[i],'__',targetNames[j])))
+    values<-cbind(values,stats::setNames(data.frame(covs[,i,j]),paste0('Cov_',targetNames[i],'__',targetNames[j])))
   for(j in seq_len(n)) for(i in seq_len(n))
-    values<-cbind(values,setNames(data.frame(transitions[,i,j]),paste0(if(i==j)'LCSProportion_' else 'LCSCoupling_',latent[j],'_to_',latent[i])))
+    values<-cbind(values,stats::setNames(data.frame(transitions[,i,j]),paste0(if(i==j)'LCSProportion_' else 'LCSCoupling_',latent[j],'_to_',latent[i])))
   colnames(constants)<-paste0('LCSConstantChange_',latent)
   values<-cbind(values,constants)
   ans<-t(vapply(as.data.frame(values),function(x)c(est=mean(x),SD=if(length(x)>1)stats::sd(x) else NA_real_,

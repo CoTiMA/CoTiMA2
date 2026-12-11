@@ -1,3 +1,40 @@
+# CoTiMA2 0.15.13
+
+- `summary()` reports the optimal time lag (OTL) and the largest effects again
+  for native `ctsemjulia` pooled fits. `ctmaFit()` computes both sensu Dormann
+  & Griffin (2015) before it dispatches to a backend, but a native engine fit
+  brings its own summary list and `.ctmaWrapPooledJuliaFit()` kept only that
+  list, so `opt.lag.orig.time`, `opt.lag.scaled.time` and `max.effects` were
+  silently dropped. The pooled container now carries them over and
+  `summary.CoTiMAPooledJuliaFit()` reports them next to the native fields. The
+  Stan summaries were never affected. Pinned by
+  `tests/testthat/test-pooled-otl-summary.R`, which needs no engine.
+
+- `R CMD check` release hygiene, no user-facing behaviour changed:
+  - `R/ctmaTablesModerator.R` used a Unicode minus sign in the moderator table
+    labels ("Mean - 1 SD"); it is now ASCII, so the package has no non-ASCII
+    characters in code outside comments.
+  - The bundled `CoTiMABiG_D_BO`, `CoTiMAInitFit_D_BO` and `CoTiMAPower_D_BO`
+    objects stored accented citation strings ("Senécal", "Füllemann",
+    "Örtqvist"). They are transliterated to ASCII, which removes the "data for
+    non-ASCII characters" warning. `data/pubList_8.rda` keeps its accented
+    author name because `ctmaGetPub()` searches for it literally.
+  - The three `CoTiMA2:::` self-references in `R/ctmaStudyCompute.R` (needed
+    because the workers run with `baseenv()` as their enclosure) now use
+    `utils::getFromNamespace()`, and bare `setNames()` calls in
+    `.ctmaComputeConnect()`, `.ctmaExistingREMasks()` and `.ctmaLCSExplicit()`
+    are qualified as `stats::setNames()`.
+  - `utils::globalVariables(c("param", "value"))` documents the ctsem parameter
+    columns that `.ctmaModeratorStanDrift()` evaluates through `subset()`.
+
+- Two stale tests were corrected. `test-ctma-re-summary-estimands.R` checked a
+  `message()` with `expect_output()` (which only captures stdout), and
+  `test-resource-cache-safety.R` exercised the Julia pilot path without
+  selecting `backend = "julia"`, although `ctsemjulia` is the default and
+  `ctmaFitConfig()` returns early for it. `.ctmaEqualNativeModel()` now names
+  the actual reason ("require the same native likelihood") instead of only
+  saying that binary/ordinal refits are unsupported.
+
 # CoTiMA2 0.15.12
 
 - Release hygiene found by `R CMD check`: the internal

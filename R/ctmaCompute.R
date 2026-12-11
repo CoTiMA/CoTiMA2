@@ -88,7 +88,7 @@ ctmaCompute <- function(workers=c(local=1L), threads=1L, local=NULL, remote=NULL
   # OpenSSH owns the password dialogue; R never receives or serializes the secret.
   ask <- NULL
   old <- Sys.getenv(c("SSH_ASKPASS","SSH_ASKPASS_REQUIRE","DISPLAY"),unset=NA)
-  on.exit({for(n in names(old)) if(is.na(old[[n]])) Sys.unsetenv(n) else do.call(Sys.setenv,setNames(list(old[[n]]),n));if(!is.null(ask)) unlink(ask)},add=TRUE)
+  on.exit({for(n in names(old)) if(is.na(old[[n]])) Sys.unsetenv(n) else do.call(Sys.setenv,stats::setNames(list(old[[n]]),n));if(!is.null(ask)) unlink(ask)},add=TRUE)
   if(h$authentication=="ask" && Sys.info()[["sysname"]]=="Darwin") {
     ask <- tempfile("ctma-askpass-");writeLines(c("#!/bin/sh",
       "exec /usr/bin/osascript - \"$1\" <<'APPLESCRIPT'",

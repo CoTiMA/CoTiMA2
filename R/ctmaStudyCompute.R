@@ -2,7 +2,7 @@
   args$cores <- cores
   notes <- character()
   fit <- tryCatch(withCallingHandlers(
-    do.call(CoTiMA2:::.ctmaInitCtsemJuliaStudyFit, args),
+    do.call(utils::getFromNamespace(".ctmaInitCtsemJuliaStudyFit", "CoTiMA2"), args),
     warning = function(w) {
       notes <<- c(notes, conditionMessage(w))
       invokeRestart("muffleWarning")
@@ -49,7 +49,7 @@
       list(cotima = as.character(utils::packageVersion("CoTiMA2")),
            ctsem = as.character(utils::packageVersion("ctsem")),
            sha = utils::packageDescription("ctsem")$RemoteSha,
-           available = CoTiMA2:::.ctmaCtsemJuliaLaplaceStatus()$available)
+           available = utils::getFromNamespace(".ctmaCtsemJuliaLaplaceStatus", "CoTiMA2")()$available)
     }
     environment(initialize) <- baseenv()
     versions <- parallel::clusterCall(nodes, initialize, cores)
@@ -63,7 +63,7 @@
   }
 
   run <- function(args) {
-    CoTiMA2:::.ctmaStudyWorkerFit(args, get(".ctmaStudyCores", envir = .GlobalEnv))
+    utils::getFromNamespace(".ctmaStudyWorkerFit", "CoTiMA2")(args, get(".ctmaStudyCores", envir = .GlobalEnv))
   }
   environment(run) <- baseenv()
   fitted <- parallel::clusterApplyLB(cluster, requests[ids], run)

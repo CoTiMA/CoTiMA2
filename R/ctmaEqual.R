@@ -544,7 +544,7 @@ ctmaEqual <- function(
   native <- .ctmaPooledJuliaNative(object)
   types <- native$model_spec$manifesttype
   if(length(types) && any(types!=0)) stop(
-    "Native binary/ordinal equality refits are not yet supported by ctmaEqual; it does not translate this model.",call.=FALSE)
+    "Native equality refits require the same native likelihood; ctmaEqual does not translate binary/ordinal manifest types (manifesttype != 0).",call.=FALSE)
   if(isFALSE(object$argumentList$optimize) || isTRUE(object$argumentList$priors)) stop(
     "Native-input equality refits currently require an ML fit without priors.",call.=FALSE)
   model <- object$ctModel

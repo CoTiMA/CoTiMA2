@@ -41,7 +41,7 @@
         if (!is.finite(spread) || spread <= 0)
           .ctmaTablesStop("The moderator has no estimable SD. Supply moderatorValues explicitly.")
         values <- mean(m$reference) + c(-1, 0, 1)*spread
-        labels <- paste0(c("Mean − 1 SD", "Mean", "Mean + 1 SD"),
+        labels <- paste0(c("Mean - 1 SD", "Mean", "Mean + 1 SD"),
                          " (", format(signif(values, 7), trim=TRUE), ")")
       } else labels <- as.character(values)
       if (!is.numeric(values) || !length(values) || any(!is.finite(values)))

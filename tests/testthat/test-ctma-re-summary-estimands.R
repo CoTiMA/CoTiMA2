@@ -22,7 +22,7 @@ test_that("hierarchical summaries distinguish raw centres and study averages", {
     )
   ), class = c("CoTiMAFit", "CoTiMAStudyREFit", "ctmaStudyREFit"))
 
-  expect_output(
+  expect_message(
     result <- summary(fit),
     "Hierarchical summary estimands"
   )

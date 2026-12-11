@@ -63,7 +63,7 @@
     "Unknown or unsupported study_parameters: ",
     paste(setdiff(labels, available), collapse = ", "), call. = FALSE)
   n <- as.integer(model$n.latent)
-  setNames(lapply(families, function(family) {
+  stats::setNames(lapply(families, function(family) {
     mask <- .ctma_bool_matrix(args[[paste0("re",family)]], n, paste0("re",family))
     rows <- which(free & pars$matrix == family &
       (family %in% requested | pars$param %in% labels))

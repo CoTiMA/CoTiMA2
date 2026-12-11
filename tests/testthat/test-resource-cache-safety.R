@@ -101,8 +101,8 @@ test_that('configuration pilots cannot reset a resolved smaller pool', {
      seen <<- c(seen,list(...)$julia_threads)
      stop('captured pilot boundary')
    })
- expect_error(ctmaFitConfig(list(),coresToUse=2L,verbose=FALSE), 'captured pilot boundary')
- expect_error(ctmaFitConfig(list(),coresToUse=-1L,verbose=FALSE), 'captured pilot boundary')
+ expect_error(ctmaFitConfig(list(),backend='julia',coresToUse=2L,verbose=FALSE), 'captured pilot boundary')
+ expect_error(ctmaFitConfig(list(),backend='julia',coresToUse=-1L,verbose=FALSE), 'captured pilot boundary')
  expect_identical(seen,c(2L,3L))
 })
 
