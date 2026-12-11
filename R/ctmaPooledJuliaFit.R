@@ -1,3 +1,15 @@
+# CoTiMA-level summary fields that ctmaFit() computes before dispatching to a
+# backend. Native engine summaries do not contain them, so the pooled
+# container has to carry them over.
+.ctmaPooledOtlFields <- function(summary_list, answer) {
+  if (!is.list(summary_list) || !is.list(answer)) return(answer)
+  for (name in c("opt.lag.orig.time", "opt.lag.scaled.time", "max.effects")) {
+    value <- summary_list[[name, exact = TRUE]]
+    if (!is.null(value)) answer[[name]] <- value
+  }
+  answer
+}
+
 # Keep the engine fit unchanged inside the established pooled CoTiMA container.
 .ctmaWrapPooledJuliaFit <- function(fit, setup) {
   if (!is.list(fit) || !is.list(setup)) stop("A native fit and matching setup are required.", call. = FALSE)
@@ -23,6 +35,11 @@
       minus2ll = -2 * as.numeric(ll)[1L],
       n.parameters = if (is.null(raw)) NA_integer_ else length(raw))
   }
+  # ctmaFit() determines the optimal time lag (Dormann & Griffin, 2015) and the
+  # largest effects before it dispatches to a backend, so the setup carries
+  # them. A native fit supplies its own summary list, and the wrapper must not
+  # drop those CoTiMA-level quantities while keeping the native fields.
+  out$summary <- .ctmaPooledOtlFields(setup$summary, out$summary)
   # The wrapper must not inherit an engine class: dispatch and extraction must
   # distinguish the pooled container from its native studyFitList object.
   class(out) <- c("CoTiMAPooledJuliaFit", "CoTiMAFit")
@@ -98,6 +115,10 @@ summary.CoTiMAPooledJuliaFit <- function(object, ..., pointEstimate = NULL) {
   } else NULL
   answer <- .ctmaPointSummary(answer,reporting,pointEstimate,
     timeinterval=if(is.null(interval)) 1 else interval)
+  # The native engine summary has no optimal time lag or largest effects. The
+  # pooled container holds the values ctmaFit() computed before the backend
+  # dispatch, so report them here as the Stan summaries do.
+  answer <- .ctmaPooledOtlFields(object$summary, answer)
   .ctmaAddSummaryTimeScales(answer, object, "native", interval)
 }
 
