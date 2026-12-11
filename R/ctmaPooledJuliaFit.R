@@ -35,11 +35,16 @@
       minus2ll = -2 * as.numeric(ll)[1L],
       n.parameters = if (is.null(raw)) NA_integer_ else length(raw))
   }
-  # ctmaFit() determines the optimal time lag (Dormann & Griffin, 2015) and the
-  # largest effects before it dispatches to a backend, so the setup carries
-  # them. A native fit supplies its own summary list, and the wrapper must not
-  # drop those CoTiMA-level quantities while keeping the native fields.
-  out$summary <- .ctmaPooledOtlFields(setup$summary, out$summary)
+  # ctmaFit() sets `fit <- FALSE` for backend fitting, so its summary block -
+  # and with it the optimal time lag (Dormann & Griffin, 2015) and the largest
+  # effects - never runs for native fits. Compute them from the native
+  # population matrices so summary() reports what the Stan summaries report.
+  if (is.null(out$summary$opt.lag.orig.time)) {
+    otl <- .ctmaNativeOptimalTimeLag(fit, setup)
+    if (!is.null(otl)) {
+      for (name in names(otl)) out$summary[[name]] <- otl[[name]]
+    }
+  }
   # The wrapper must not inherit an engine class: dispatch and extraction must
   # distinguish the pooled container from its native studyFitList object.
   class(out) <- c("CoTiMAPooledJuliaFit", "CoTiMAFit")

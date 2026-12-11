@@ -1,13 +1,14 @@
 # CoTiMA2 0.15.13
 
 - `summary()` reports the optimal time lag (OTL) and the largest effects again
-  for native `ctsemjulia` pooled fits. `ctmaFit()` computes both sensu Dormann
-  & Griffin (2015) before it dispatches to a backend, but a native engine fit
-  brings its own summary list and `.ctmaWrapPooledJuliaFit()` kept only that
-  list, so `opt.lag.orig.time`, `opt.lag.scaled.time` and `max.effects` were
-  silently dropped. The pooled container now carries them over and
-  `summary.CoTiMAPooledJuliaFit()` reports them next to the native fields. The
-  Stan summaries were never affected. Pinned by
+  for native `ctsemjulia` pooled fits. `ctmaFit()` sets `fit <- FALSE` whenever
+  a backend performs the fitting, so its summary block - and with it the OTL
+  sensu Dormann & Griffin (2015) and `max.effects` - never ran for native fits;
+  the pooled container carried only the native engine summary. The new internal
+  `.ctmaNativeOptimalTimeLag()` computes both from the native
+  `ctsemjulia_diagnostics$population_matrices$DRIFT` and the observed intervals,
+  using the same algorithm and grid as the Stan block, so both backends report
+  the same quantities. The Stan summaries were never affected. Pinned by
   `tests/testthat/test-pooled-otl-summary.R`, which needs no engine.
 
 - `R CMD check` release hygiene, no user-facing behaviour changed:
