@@ -322,3 +322,76 @@ test_that("pooled, power and equality workflows default to native ctsem Julia", 
  expect_error(.ctmaCheckCtsemJuliaRequest("ctsemjulia", "ctmaReFit"),
    "Use backend = 'stan' or 'julia' here")
 })
+
+test_that("native sampler and optimizer controls pass the ctsemjulia validation", {
+  # The accepted set is wider than the names listed by ctmaBackendDefaults().
+  # `.ctmaResolveFitBackend()` treats optimcontrol as an extensible ctsem
+  # interface and validates sampleControl against its own allowlist, so a
+  # control that ctsem documents must not be rejected here. Pinned because the
+  # visible defaults suggest a narrower interface than the one that is usable.
+  local_mocked_bindings(
+    .ctmaRequireCtsemJuliaLaplace = function() list(available = TRUE),
+    .package = "CoTiMA2"
+  )
+  resolve <- function(estimation, args = list()) {
+    suppressMessages(.ctmaResolveFitBackend(
+      backend = "ctsemjulia", backendArgs = args,
+      estimation = estimation, workflow = "ctmaFit"
+    ))
+  }
+
+  # NUTS tuning: tree depth and step-size adaptation are ctsem controls that
+  # the visible defaults do not list.
+  nuts <- resolve("Bayes", list(sampleControl = list(
+    sampler = "nuts", maxdepth = 12L, target_accept = 0.9, maxdelta = 0.99,
+    init_scale = 0.05, adapt_metric = "dense", adapt_effects = FALSE,
+    settleTol = 0.01
+  )))
+  control <- nuts$backend_args$sampleControl
+  expect_identical(control$sampler, "nuts")
+  expect_identical(control$maxdepth, 12L)
+  expect_identical(control$target_accept, 0.9)
+  expect_identical(control$maxdelta, 0.99)
+  expect_identical(control$init_scale, 0.05)
+  expect_identical(control$adapt_metric, "dense")
+  expect_identical(control$adapt_effects, FALSE)
+  expect_identical(control$settleTol, 0.01)
+
+  # Stan-style aliases are accepted as well.
+  aliases <- resolve("Bayes", list(
+    sampleControl = list(max_treedepth = 11L, adapt_delta = 0.95)
+  ))
+  expect_identical(aliases$backend_args$sampleControl$max_treedepth, 11L)
+  expect_identical(aliases$backend_args$sampleControl$adapt_delta, 0.95)
+
+  # The sampling length can be requested directly, without ctmaFit(iter = ).
+  length_args <- resolve("Bayes", list(sampleControl = list(iter = 6000L)))
+  expect_identical(length_args$backend_args$sampleControl$iter, 6000L)
+
+  # Unset controls stay unset: they are dropped, never filled with a guess.
+  plain <- resolve("Bayes")
+  expect_length(plain$backend_args$sampleControl, 0L)
+
+  # The documented fast-diagnostics recipe keeps the explicit Hessian default.
+  fast <- resolve("ML", list(optimcontrol = list(estonly = TRUE)))
+  expect_identical(
+    fast$backend_args$optimcontrol, list(uncertainty = "hessian", estonly = TRUE)
+  )
+  iter_limit <- resolve("ML", list(optimcontrol = list(maxiter = 20000L)))
+  expect_identical(
+    iter_limit$backend_args$optimcontrol,
+    list(uncertainty = "hessian", maxiter = 20000L)
+  )
+
+  # A genuinely unknown control is still rejected, and the message names the
+  # complete accepted set so the interface stays discoverable.
+  expect_error(
+    resolve("Bayes", list(sampleControl = list(slice = TRUE))),
+    "Unknown backendArgs\\$sampleControl: slice.*Accepted names: .*maxdepth"
+  )
+  # Sampler controls are meaningless for an optimized fit.
+  expect_error(
+    resolve("ML", list(sampleControl = list(maxdepth = 10L))),
+    "optimize = FALSE"
+  )
+})

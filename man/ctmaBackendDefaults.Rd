@@ -50,6 +50,15 @@ Model-construction controls such as time scaling and TI-predictor scaling
 remain top-level CoTiMA arguments. \code{backendArgs} is intended only for
 controls of the selected estimation engine.
 
+\code{optimcontrol} and \code{sampleControl} are extensible native
+interfaces, so the lists below are not exhaustive. ctsem optimizer controls
+such as \code{maxiter}, \code{tol}, \code{g_tol}, \code{initsd},
+\code{carefulfit}, or \code{estonly} are accepted even though only
+\code{uncertainty} is listed, and sampler controls such as \code{iter},
+\code{maxdepth}, \code{target_accept}, \code{maxdelta},
+\code{init_scale}, \code{adapt_metric}, \code{adapt_effects}, or
+\code{settleTol} are accepted beyond the common settings shown. An unknown
+control is rejected with the complete accepted list.
 Calling \code{ctmaBackendDefaults()} without arguments returns the
 \code{"ctsemjulia"} defaults; it does not display defaults for every backend.
 Request the previous backend explicitly, for example

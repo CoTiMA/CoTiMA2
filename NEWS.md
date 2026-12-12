@@ -1,4 +1,31 @@
-# CoTiMA2 0.17.5
+# CoTiMA2 0.17.6
+
+Documentation and tests for the native sampler and optimizer controls. No
+behaviour change.
+
+- `backendArgs$sampleControl` already accepted 26 ctsem controls while
+  `ctmaBackendDefaults("ctsemjulia", "Bayes")` listed only the 12 common ones.
+  That made `maxdepth`, `target_accept`, `maxdelta`, `init_scale`,
+  `adapt_metric`, `adapt_effects`, `settleTol` and `iter` look unsupported,
+  although `.ctmaResolveFitBackend()` accepts them and passes them to
+  `ctsem::ctFit()`. `?ctmaFit` and `?ctmaBackendDefaults` now say that both
+  lists are extensible interfaces and that a rejected control is reported
+  together with the complete accepted set.
+- `backendArgs$optimcontrol` is equally extensible: `estonly`, `maxiter`,
+  `tol`, `g_tol`, `initsd` and `carefulfit` are accepted although only
+  `uncertainty = "hessian"` is listed as a CoTiMA2 default. The documented
+  fast-diagnostics recipe `optimcontrol = list(estonly = TRUE)` therefore
+  works, and an iteration limit is set with
+  `optimcontrol = list(maxiter = 20000L)`.
+- New test in `tests/testthat/test-backend-args.R` (16 assertions, no engine)
+  pins the NUTS controls, the Stan-style aliases `max_treedepth` and
+  `adapt_delta`, `sampleControl$iter`, the empty result when no sampler control
+  is supplied, the `estonly` and `maxiter` recipes, the rejection of an unknown
+  control with the accepted list, and the rejection of `sampleControl` for an
+  optimized fit. A native NUTS tree depth is therefore requested with
+  `backendArgs = list(sampleControl = list(sampler = "nuts", maxdepth = 12L))`
+  and needs no code change.
+
 
 Moderator coding for contrast and transformation fits (open point 5a of the
 2026-12-12 handover).

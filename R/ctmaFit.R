@@ -160,6 +160,12 @@
 #'   \code{target_accept}, \code{maxdepth}, \code{minESS}, and
 #'   \code{rhatTarget}. SMC uses \code{particles} and \code{coreset}; do not
 #'   supply \code{chains}, \code{warmup}, or \code{stepsize} for SMC.
+#'   \code{ctmaBackendDefaults()} lists the common sampler controls only; the
+#'   accepted set is larger, including \code{iter}, \code{maxdepth},
+#'   \code{target_accept}, \code{maxdelta}, \code{init_scale},
+#'   \code{adapt_metric}, \code{adapt_effects}, and \code{settleTol}. The
+#'   complete list is reported when an unknown control is supplied, so a
+#'   rejected name is never left unexplained.
 #'   SAEM and map require joint random-effects sampling; SMC requires a
 #'   marginal target. CoTiMA2 never changes the integration target merely
 #'   because a sampler is selected.
