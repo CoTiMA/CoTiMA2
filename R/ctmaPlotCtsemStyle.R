@@ -62,8 +62,10 @@
       if (grepl("to", nm, fixed = TRUE)) return(sub("to", " -> ", nm, fixed = TRUE))
       return(nm)
     }
+    # Position j counts the DRIFT matrix row by row; cell [row, col] is the
+    # effect of V<col> on V<row>.
     row <- ceiling(j / n); col <- j - (row - 1L) * n
-    paste0("V", row, " -> V", col)
+    paste0("V", col, " -> V", row)
   }
   driftAt <- function(g) function(h) .ctmaPlotDriftAt(driftForPlot[[g]], h, n)
 

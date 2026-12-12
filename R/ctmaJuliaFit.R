@@ -11,7 +11,10 @@
 #' @param object A ctsem fit, a fitted or unfitted CoTiMA object, or a path to
 #'   an RDS file containing one of these objects.
 #' @param study Which element of `studyFitList` to use when it is a list of
-#'   ctsem fits. Ignored when `studyFitList` is itself a ctsem fit.
+#'   ctsem fits. Ignored when `studyFitList` is itself a ctsem fit. The number
+#'   always addresses the slot of that primary study, also when earlier slots
+#'   are empty (a failed study or a `reference_only` placeholder); an empty slot
+#'   or a number beyond the list is an error, never another study's fit.
 #' @param julia_file Path to `CtsemJulia.jl`. In an installed CoTiMA2 package,
 #'   the default looks for `inst/julia/CtsemJulia.jl` via `system.file()`.
 #' @param initialize Whether to initialise JuliaCall when it is not already
@@ -2486,6 +2489,9 @@ print.summary.ctmaJuliaFitStudy <- function(
   if (.ctmaJuliaIsCtsemFit(object)) {
     return(object)
   }
+  # Internal callers that only need a structural template omit 'study'; they
+  # may fall back to the first stored fit. An explicit study never does.
+  explicit <- !missing(study)
 
   study <- as.integer(study)[1L]
   if (is.na(study) || study < 1L) {
@@ -2493,22 +2499,33 @@ print.summary.ctmaJuliaFitStudy <- function(
   }
 
   # Every shape of studyFitList (per study, list of length one, nested pooled
-  # result, bare list of fits) is resolved in ctmaStudyFitLayout.R.
-  candidates <- .ctmaStudyFitCandidates(object)
+  # result, bare list of fits) is resolved in ctmaStudyFitLayout.R. The slots
+  # keep the study positions: an empty slot (failed study, reference_only
+  # placeholder) must not shift later studies onto earlier numbers.
+  slots <- .ctmaStudyFitSlots(object)
+  filled <- which(!vapply(slots, is.null, logical(1)))
   # An out-of-range study must fail here: otherwise the structural fallback
   # below would silently return the first stored fit.
-  if (length(candidates) && study > length(candidates)) stop(
-    paste0("'study' = ", study, " exceeds the ", length(candidates),
-      " stored engine fit(s)."), call. = FALSE)
+  if (length(slots) && study > length(slots)) stop(
+    paste0("'study' = ", study, " exceeds the ", length(slots),
+      " study slot(s) of studyFitList (", length(filled),
+      " with a stored engine fit)."), call. = FALSE)
   chosen <- NULL
-  if (length(candidates) >= study) {
-    candidate <- candidates[[study]]
-    if (.ctmaJuliaIsCtsemFit(candidate) || .ctmaIsStudyFitObject(candidate)) {
+  if (length(slots) >= study) {
+    candidate <- slots[[study]]
+    if (!is.null(candidate) &&
+        (.ctmaJuliaIsCtsemFit(candidate) || .ctmaIsStudyFitObject(candidate))) {
       chosen <- candidate
     }
   }
+  if (is.null(chosen) && explicit && length(slots) >= study) stop(
+    paste0("'study' = ", study, " has no stored engine fit (its slot in ",
+      "studyFitList is empty). ",
+      if (length(filled)) paste0("Engine fits are stored for study ",
+        paste(filled, collapse = ", "), ".") else "No study has a stored engine fit."),
+    call. = FALSE)
   if (is.null(chosen)) {
-    structural <- Filter(.ctmaJuliaIsCtsemFit, candidates)
+    structural <- Filter(.ctmaJuliaIsCtsemFit, slots[filled])
     if (length(structural)) chosen <- structural[[1L]]
   }
   if (!is.null(chosen)) return(chosen)

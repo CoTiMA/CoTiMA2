@@ -64,7 +64,10 @@ ctmaJuliaFit(
 an RDS file containing one of these objects.}
 
 \item{study}{Which element of `studyFitList` to use when it is a list of
-ctsem fits. Ignored when `studyFitList` is itself a ctsem fit.}
+ctsem fits. Ignored when `studyFitList` is itself a ctsem fit. The number
+always addresses the slot of that primary study, also when earlier slots
+are empty (a failed study or a `reference_only` placeholder); an empty slot
+or a number beyond the list is an error, never another study's fit.}
 
 \item{julia_file}{Path to `CtsemJulia.jl`. In an installed CoTiMA2 package,
 the default looks for `inst/julia/CtsemJulia.jl` via `system.file()`.}

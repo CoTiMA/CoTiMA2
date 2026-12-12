@@ -9,8 +9,10 @@ test_that('native plotting restores dimensions, matrices and original time units
  z<-.native_plot_fixture(); before<-z$fit
  x<-suppressMessages(.ctmaPlotCompatible(z$fit))
  expect_identical(x$n.latent,2L);expect_identical(x$n.studies,1L)
- expect_equal(matrix(x$modelResults$DRIFT,2),z$A)
- expect_equal(matrix(x$modelResults$DRIFToriginal_time_scale,2),z$A*.25)
+ # row-wise, the order of every stored CoTiMA DRIFT vector
+ expect_equal(matrix(x$modelResults$DRIFT,2,byrow=TRUE),z$A)
+ expect_equal(matrix(x$modelResults$DRIFToriginal_time_scale,2,byrow=TRUE),z$A*.25)
+ expect_identical(x$parameterNames$DRIFT,c('V1toV1','V2toV1','V1toV2','V2toV2'))
  expect_identical(x$summary$scaledTime,.25)
  expect_identical(z$fit,before)
 })

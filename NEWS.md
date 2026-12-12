@@ -1,3 +1,59 @@
+# CoTiMA2 0.17.2
+
+Two defects found in the night review of 2026-12-11/12, after 0.17.1.
+
+- `ctmaPlot(ctmaFitList(initFit, fullFit))` swapped the two cross-lagged
+  effects of a native (`ctsemjulia`) full fit against those of the init fit, in
+  both styles. Every stored CoTiMA fit (`ctmaInit()`, Stan `ctmaFit()`, the
+  bundled examples) lists DRIFT row by row (`V1toV1, V2toV1, V1toV2, V2toV2`),
+  but the native plot adapter `.ctmaPlotNativePooled()` stored the vector and
+  its labels column by column (`V1toV1, V1toV2, V2toV1, V2toV2`). Each fit on its
+  own was consistent, so single-fit plots were correct, but `ctmaPlot()`
+  overlays fits by effect position: the curve and file labelled `V2toV1` showed
+  the full fit's `V1toV2` (real fits, interval 1: 0.1411 drawn instead of
+  0.2881). The adapter now stores DRIFT row by row. Combined plots made with
+  0.17.1 or earlier should be redrawn.
+  - The same column-wise order was used when a legacy summary table was turned
+    into DRIFT point estimates, and when labels were taken from
+    `ctModel$pars`; both are row-wise now.
+  - The moderator branch of `ctmaPlot()` drew its curves from real DRIFT
+    matrices (column-wise positions) and transposed the labels for the titles,
+    on the assumption that they were row-wise. For native moderated fits, whose
+    labels were column-wise, title and file therefore named the wrong cross
+    effect; and `plotEffects`, which selects by position in the row-wise label
+    list, picked the other cross effect for every moderated fit, Stan included.
+    The moderated matrices are now stored as row-wise vectors like all other
+    fits, and the label transposition is gone. Stan moderated titles are
+    unchanged.
+  - Overlaid fits whose DRIFT labels are the same set in a different order are
+    now rejected (`.ctmaPlotCheckDriftOrder()`) instead of being drawn under the
+    label of fit 1.
+  - The label fallback of `style = "ctsem"` (used only when a fit carries no
+    DRIFT labels) named the row-wise cell `[row, col]` as `V<row> -> V<col>`;
+    it is the effect of `V<col>` on `V<row>`.
+  - New `tests/testthat/test-plot-effect-order.R` compares every drawn curve
+    with `expm(A * t)[row, col]` for the effect in its title or legend (init +
+    native full fit in both orders, both styles, bundled Stan full fit against a
+    native fit with the same drift, moderated native curves and `plotEffects`
+    in the moderator branch). It fails on 0.17.1 and passes now.
+- `ctmaJuliaFit(object, study = k)` returned the wrong study when
+  `studyFitList` had empty slots (a failed study, or a `reference_only`
+  placeholder). `.ctmaStudyFitCandidates()` dropped those slots, so every later
+  study moved down by one: with `list(fit1, NULL, fit3, fit4)`, `study = 3`
+  returned study 4 and `study = 4` failed as out of range; an in-range empty
+  slot fell back to study 1 without notice. The new
+  `.ctmaStudyFitSlots()` keeps one slot per study, `.ctmaResolveStudyFit()` and
+  `.ctmaJuliaExtractFit()` address the slot of the requested study, and an empty
+  slot is an error that lists the studies with a stored fit. Internal callers
+  that only need a structural template (and therefore pass no `study`) may
+  still use the first stored fit. The out-of-range message now reads
+  "exceeds the n study slot(s) of studyFitList". Pinned by five new tests in
+  `tests/testthat/test-extract-fit-study-range.R`.
+- User Guide: `style = "ctsem"` and `plotEffects` are described next to the
+  default `style = "CoTiMA"` (Section "A CoTiMA Example" and the argument table
+  of `plot/ctmaPlot`), and "Plotting corrections and interpretation" explains
+  the effect order of combined plots.
+
 # CoTiMA2 0.17.1
 
 Plotting fixes reported by Christian on 2026-12-11, after 0.17.0.

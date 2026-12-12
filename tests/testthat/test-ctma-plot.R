@@ -214,6 +214,8 @@ test_that("continuous moderator curves average draws and select only mod.number"
     expect_no_warning(r <- .plot_run(x,timeRange=c(1,4,1),mod.values=c(-1,0,1),mod.number=number))
     a <- matrix(c(-1,0,0,-1)+colMeans(effects[,,number]),2,byrow=TRUE)
     diag(a) <- -exp(diag(a))
-    expect_equal(as.numeric(r$local$plotPairs[[1]][3,1,-1]),as.numeric(OpenMx::expm(a)),tolerance=1e-10)
+    # Effect positions are row-wise (V1toV1, V2toV1, V1toV2, V2toV2) in the
+    # moderator branch as well since 0.17.2, matching parameterNames$DRIFT.
+    expect_equal(as.numeric(r$local$plotPairs[[1]][3,1,-1]),as.numeric(t(OpenMx::expm(a))),tolerance=1e-10)
   }
 })

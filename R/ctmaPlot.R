@@ -2,7 +2,7 @@
 #'
 #' @description Forest plot, funnel plots, plots of discrete time cross-lagged and autoregressive effect, and plots of required sample sizes
 #'
-#' @details Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. A predictor-varying DRIFT with a single fitted moderator is drawn as one conditional curve per moderator value; the curves are evaluated by the ctsem engine (R/ctmaPlotNativeConditional.R) for the requested predictor profile and averaged over the posterior draws, while study contrasts stay at their reference profile. Two or more active moderators and random DRIFT are rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified.
+#' @details Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. A predictor-varying DRIFT with a single fitted moderator is drawn as one conditional curve per moderator value; the curves are evaluated by the ctsem engine (R/ctmaPlotNativeConditional.R) for the requested predictor profile and averaged over the posterior draws, while study contrasts stay at their reference profile. Two or more active moderators and random DRIFT are rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified. Fits combined with \code{ctmaFitList()} are overlaid effect by effect; every fit lists its DRIFT effects row by row (V1toV1, V2toV1, V1toV2, V2toV2), native pooled fits included, so a curve always shows the effect named in its title or legend. Overlaid fits whose DRIFT labels come in a different order are rejected.
 #'
 #' @param ctmaFitObject 'CoTiMA' Fit object
 #' @param activeDirectory  defines another active directory than the one used in ctmaInitFit
@@ -260,8 +260,12 @@ ctmaPlot <- function(
         # parameter table carries the same DRIFT labels.
         pars <- ctmaFitObject[[i]]$ctModel$pars
         if (is.data.frame(pars) && all(c("matrix", "param") %in% names(pars))) {
-          keep <- as.character(pars$matrix) == "DRIFT"
-          if (any(keep)) driftNames[[i]] <- as.character(pars$param[keep])
+          keep <- which(as.character(pars$matrix) == "DRIFT")
+          # Row-wise order, as in parameterNames$DRIFT of every stored fit.
+          if (all(c("row", "col") %in% names(pars))) {
+            keep <- keep[order(pars$row[keep], pars$col[keep])]
+          }
+          if (length(keep)) driftNames[[i]] <- as.character(pars$param[keep])
         }
       }
       n.studies[i] <- ctmaFitObject[[i]]$n.studies; n.studies[i]
@@ -497,6 +501,11 @@ ctmaPlot <- function(
       ############## Extracting Parameters from Fitted Primary Studies created with ctmaInit Function  ######################
       #######################################################################################################################
 
+      # Overlaid fits are indexed by effect position, so every fit has to list
+      # its DRIFT effects in the same order. A different order of the same
+      # labels would draw a different effect under the label of fit 1.
+      .ctmaPlotCheckDriftOrder(driftNames)
+
       # can only plot (overlay) multiple fitted objects if nlatent is identical
       if (length(unique(unlist(n.latent))) > 1) {
 
@@ -704,6 +713,15 @@ ctmaPlot <- function(
 
       # Drift matrix used for plotting effects of primary studies (just renamed to adapt to older plotting procedures)
       DriftForPlot <- DRIFTCoeff; DriftForPlot
+      # The moderator branch holds real DRIFT matrices. Store them as row-wise
+      # vectors, the order of every other fit, so that effect position j names
+      # the same effect (and the same plotEffects label) in both branches.
+      for (g in seq_len(n.fitted.obj)) {
+        if (!is.null(ctmaFitObject[[g]]$modelResults$MOD) && is.list(DriftForPlot[[g]])) {
+          DriftForPlot[[g]] <- lapply(DriftForPlot[[g]], function(m)
+            if (is.matrix(m)) as.numeric(t(m)) else m)
+        }
+      }
 
       ##################################### COMPUTE DOTS FOR PLOTTING ########################################
       plotPairs <- list()    # effect sizes and (scaled) time point
@@ -1102,11 +1120,8 @@ ctmaPlot <- function(
           graphics::axis(side=1, at = posForXLabel, labels=xLabels, las=2)
 
           # Add labels and title
-          if (!(is.null(ctmaFitObject[[g]]$modelResults$MOD))) {
-            driftNamesTmp <- c(t(matrix(driftNames[[1]], nlatent))); driftNamesTmp
-          } else {
-            driftNamesTmp <- driftNames[[1]]
-          }
+          # Moderated curves are row-wise like all others (see DriftForPlot).
+          driftNamesTmp <- driftNames[[1]]
 
           if (!(is.null(ctmaFitObject[[g]]$modelResults$MOD))) {
             graphics::title(main = paste0("Moderated Cross-lagged Effects of ", driftNamesTmp[j]), sub = NULL,
@@ -1300,7 +1315,8 @@ ctmaPlot <- function(
     if (!is.data.frame(table) || n != 1L || !all(c("row", "col", "Mean") %in% names(table))) stop(
       "This legacy fit does not contain recoverable DRIFT estimates.", call. = FALSE)
     rows <- grep("^DRIFT(?:[ _]|$)", rownames(table), perl = TRUE)
-    cells <- (table$col[rows] - 1L) * nl + table$row[rows]
+    # Row-wise cell index, the order of every stored CoTiMA DRIFT vector.
+    cells <- (table$row[rows] - 1L) * nl + table$col[rows]
     if (length(rows) != nl^2 || anyDuplicated(cells) || !setequal(cells, seq_len(nl^2))) stop(
       "Legacy summary does not uniquely identify every DRIFT matrix cell.", call. = FALSE)
     recover <- function(tab) {
@@ -1333,6 +1349,24 @@ ctmaPlot <- function(
     "The DRIFT/SE matrix must have one row per study and one column per effect.", call. = FALSE)
   colnames(x) <- labels
   x
+}
+
+# Stop when overlaid fits list the same DRIFT labels in a different order.
+# Labels that differ in substance (e.g. other latent names) are left alone,
+# because they cannot be matched to each other.
+.ctmaPlotCheckDriftOrder <- function(driftNames) {
+  ref <- driftNames[[1L]]
+  if (length(driftNames) < 2L || is.null(ref)) return(invisible(TRUE))
+  for (g in seq_along(driftNames)[-1L]) {
+    nm <- driftNames[[g]]
+    if (is.null(nm) || identical(as.character(nm), as.character(ref))) next
+    if (length(nm) == length(ref) && setequal(nm, ref)) stop(
+      "Fit ", g, " lists its DRIFT effects in a different order than fit 1 (",
+      paste(nm, collapse = ", "), " vs. ", paste(ref, collapse = ", "),
+      "). Overlaying them would draw a different effect under the same label.",
+      call. = FALSE)
+  }
+  invisible(TRUE)
 }
 
 .ctmaPlotDriftAt <- function(x, h, nl) {
@@ -1397,17 +1431,22 @@ ctmaPlot <- function(
   if (length(scale)!=1L || !is.finite(scale) || scale<=0) stop(
     "Cannot recover the native fit's time scale.", call.=FALSE)
   nl <- nrow(A)
+  # Every other CoTiMA fit (ctmaInit(), Stan ctmaFit(), the bundled examples)
+  # stores DRIFT row by row: V1toV1, V2toV1, V1toV2, V2toV2. ctmaPlot() relies
+  # on that order when it overlays fits in ctmaFitList(), because it indexes
+  # the effects by position. A column-wise vector here swapped the two cross
+  # effects of a native pooled fit against an init fit under the same label.
   labels <- outer(seq_len(nl),seq_len(nl),function(row,col) paste0("V",col,"toV",row))
   x$n.studies <- 1L; x$n.latent <- nl; x$plot.type <- "drift"
-  x$modelResults <- list(DRIFT=as.numeric(A),
-    DRIFToriginal_time_scale=as.numeric(A)*scale)
+  x$modelResults <- list(DRIFT=as.numeric(t(A)),
+    DRIFToriginal_time_scale=as.numeric(t(A))*scale)
   if (is.function(conditional)) {
     # A non-NULL MOD switches ctmaPlot() to its moderator branch; the curves
     # themselves are produced by MODconditional.
     x$modelResults$MOD <- matrix(0, nl, nl)
     x$modelResults$MODconditional <- conditional
   }
-  x$parameterNames <- list(DRIFT=as.character(labels))
+  x$parameterNames <- list(DRIFT=as.character(t(labels)))
   x$statisticsList <- list(
     allDeltas=as.numeric(unlist(lapply(x$studyList,function(z) z$delta_t))),
     allSampleSizes=as.numeric(unlist(lapply(x$studyList,function(z) z$sampleSize))))
