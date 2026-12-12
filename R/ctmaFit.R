@@ -12,7 +12,7 @@
 #' @param activeDirectory  defines another active directory than the one used in ctmaInitFit
 #' @param allInvModel estimates a model with all parameters invariant (DRIFT, DIFFUSION, T0VAR) if set TRUE (defautl = FALSE)
 #' @param binaries which manifest is a binary. Still experimental
-#' @param catsToCompare when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal
+#' @param catsToCompare when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal. The compared categories are recoded internally so that they become the most extreme values; the fit's \code{moderatorCoding} records that mapping, so \code{ctmaPlot()} and \code{ctmaTables()} still accept the original category values.
 #' @param chains number of chains to sample, during HMC or post-optimization importance sampling.
 #' @param cint default 'auto' (= 0). Are set free if random intercepts model with varying cints is requested (by indVarying='cint')
 #' @param cluster  vector with cluster variables (e.g., countries). Has to be set up carfully. Will be included in \code{\link{ctmaPrep}} in later 'CoTiMA' versions.
@@ -94,7 +94,7 @@
 #' @param scaleTime scale time (interval) - sometimes desirable to improve fitting
 #' @param T0means Default 0 (assuming standardized variables). Can be assigned labels to estimate them freely.
 #' @param T0var (default = 'auto')
-#' @param transfMod more general option to change moderator values. A vector as long as number of moderators analyzed (e.g., c("mean(x)", "x - median(x)"))
+#' @param transfMod more general option to change moderator values. A vector as long as number of moderators analyzed (e.g., c("mean(x)", "x - median(x)")). \code{scaleMod} is switched off when \code{transfMod} is used, so the transformed values enter the model as they are. The fit's \code{moderatorCoding} records the coding on that fitted scale (\code{center = 0}, \code{scale = 1}) and the mapping from the input values, so \code{ctmaPlot()} accepts either scale.
 #' @param useSampleFraction to speed up debugging. Provided as fraction (e.g., 1/10).
 #' @param verbose integer from 0 to 2. Higher values print more information during model fit – for debugging
 #' @param WEC (default = FALSE) Use weighted effect coding for the study indicators. The drift matrix evaluated at zero study contrasts is the WEC-centred baseline drift matrix. With WECnt = FALSE, it uses sample-size weighting. Study contrasts are centred on the raw parameter scale before transformation to the drift scale; the transformed baseline generally differs from the weighted average of the study-specific drift matrices.
@@ -921,6 +921,11 @@ ctmaFit <- function(
         tmp$moderatorGroups <- moderatorGroups # CHD 31. AUG 2023
       }
 
+      # Keep the moderator values as they entered ctmaFit(). The contrast
+      # recoding below and a transfMod both change them, and the plot and table
+      # layers need the mapping from input values to fitted values.
+      moderatorInputValues <- moderatorGroups
+
       # change category values for making specific contrasts
       if (!(is.null(catsToCompare))) { # change category values to make the cats to compare the largest ones
         ### check if comparison of requested categories is possible
@@ -1015,6 +1020,16 @@ ctmaFit <- function(
           spreads <- if (scaleMod) apply(raw_moderators, 2L, stats::sd) else rep(1, ncol(tmp))
           moderatorCoding <- .ctmaModeratorCoding(raw_moderators, as.list(colnames(tmp)),
             groups, mod.names, as.list(centers), as.list(spreads))
+        } else {
+          # transfMod replaces the standardisation (scaleMod is switched off
+          # above), so the predictor enters the model on the transformed scale.
+          # The coding therefore records the transformed values with center 0
+          # and scale 1, and mod.values are expressed on that fitted scale. The
+          # map keeps the input values reachable for plotting and tables.
+          moderatorCoding <- .ctmaModeratorCoding(tmp, as.list(colnames(tmp)),
+            groups, mod.names, as.list(rep(0, ncol(tmp))),
+            as.list(rep(1, ncol(tmp))),
+            categoryMap = .ctmaModeratorCategoryMap(moderatorInputValues, tmp))
         }
         dataTmp <- cbind(dataTmp, tmp); dim(dataTmp)
         dataTmp <- dataTmp[ ,-grep("mod", colnames(dataTmp))]
@@ -1072,14 +1087,17 @@ ctmaFit <- function(
         currentStartNumber <- modTIstartNum; currentStartNumber
         currentEndNumber <- currentStartNumber + ncol(tmpTI)-1; currentEndNumber
         colnames(tmpTI) <- paste0("TI", currentStartNumber:currentEndNumber)
-        if (is.null(catsToCompare) && is.null(transfMod)) {
-          levels <- if (n.moderators == 1L) list(unique.mod) else unique.mod
-          moderator_index <- rep(seq_along(levels), lengths(levels)-1L)
-          predictor_groups <- split(colnames(tmpTI), factor(moderator_index, levels=seq_along(levels)))
-          center_groups <- split(centers, factor(moderator_index, levels=seq_along(levels)))
-          moderatorCoding <- .ctmaModeratorCoding(as.matrix(tmp), predictor_groups,
-            groups, mod.names, center_groups, as.list(rep(1, length(levels))), levels)
-        }
+        # The dummies are built from the values in tmp, which catsToCompare and
+        # transfMod may have changed, so the coding always describes what the
+        # model sees. The category map keeps the input values reachable for
+        # plotting and for ctmaTables(moderatorProfiles = ...).
+        levels <- if (n.moderators == 1L) list(unique.mod) else unique.mod
+        moderator_index <- rep(seq_along(levels), lengths(levels)-1L)
+        predictor_groups <- split(colnames(tmpTI), factor(moderator_index, levels=seq_along(levels)))
+        center_groups <- split(centers, factor(moderator_index, levels=seq_along(levels)))
+        moderatorCoding <- .ctmaModeratorCoding(as.matrix(tmp), predictor_groups,
+          groups, mod.names, center_groups, as.list(rep(1, length(levels))), levels,
+          categoryMap = .ctmaModeratorCategoryMap(moderatorInputValues, tmp))
 
         dataTmp <- cbind(dataTmp, tmpTI); dim(dataTmp)
         dataTmp <- dataTmp[ ,-grep("mod", colnames(dataTmp))]

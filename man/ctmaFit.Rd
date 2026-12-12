@@ -75,7 +75,7 @@ ctmaFit(
 
 \item{binaries}{which manifest is a binary. Still experimental}
 
-\item{catsToCompare}{when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal}
+\item{catsToCompare}{when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal. The compared categories are recoded internally so that they become the most extreme values; the fit's \code{moderatorCoding} records that mapping, so \code{ctmaPlot()} and \code{ctmaTables()} still accept the original category values.}
 
 \item{chains}{number of chains to sample, during HMC or post-optimization importance sampling.}
 
@@ -200,7 +200,7 @@ separate-study warning.}
 
 \item{T0var}{(default = 'auto')}
 
-\item{transfMod}{more general option to change moderator values. A vector as long as number of moderators analyzed (e.g., c("mean(x)", "x - median(x)"))}
+\item{transfMod}{more general option to change moderator values. A vector as long as number of moderators analyzed (e.g., c("mean(x)", "x - median(x)")). \code{scaleMod} is switched off when \code{transfMod} is used, so the transformed values enter the model as they are. The fit's \code{moderatorCoding} records the coding on that fitted scale (\code{center = 0}, \code{scale = 1}) and the mapping from the input values, so \code{ctmaPlot()} accepts either scale.}
 
 \item{useSampleFraction}{to speed up debugging. Provided as fraction (e.g., 1/10).}
 

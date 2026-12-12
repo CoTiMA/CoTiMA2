@@ -1,4 +1,37 @@
-# CoTiMA2 0.17.4
+# CoTiMA2 0.17.5
+
+Moderator coding for contrast and transformation fits (open point 5a of the
+2026-12-12 handover).
+
+- `ctmaFit()` stored `moderatorCoding` only in the plain moderator branches:
+  for a continuous moderator only when `transfMod` was `NULL`, and for a
+  categorical moderator only when both `catsToCompare` and `transfMod` were
+  `NULL`. With either argument the fit carried no coding, so
+  `.ctmaPlotNativeCategoryValues()` and `.ctmaPlotNativeTranslator()` had
+  nothing to read, `ctmaPlot()` fell back to the `mod.values = -2:2` default
+  (extrapolation for a 0/1 dummy), and
+  `ctmaTables(moderatorProfiles = ...)` stopped with "This fit has no stored
+  moderator coding". The coding is now always built from the values the model
+  actually sees, i.e. after the `catsToCompare` recoding and after `transfMod`.
+- The coding gained `categoryMap`: the input-to-fitted pairs, recorded whenever
+  the two differ. `catsToCompare` makes the compared categories the most
+  extreme values (`c -> c - (max(abs) + min(abs))`), which can also reorder
+  them, so the original values cannot be recovered from the fitted ones. With a
+  map, `.ctmaPlotNativeCategoryValues()` returns the original category values
+  for the default `mod.values`, and `.ctmaPlotNativeTranslator()` accepts both
+  the original and the fitted values. An unchanged moderator keeps its
+  established coding without a map.
+- For a continuous `transfMod` the coding is recorded on the fitted scale
+  (`center = 0`, `scale = 1`), because `scaleMod` is switched off in that case
+  and the transformed values enter the model unchanged. `mod.values` are
+  therefore expressed on that scale; the map still accepts the input values.
+- New `tests/testthat/test-moderator-coding-contrasts.R` (5 tests, 29
+  assertions, no engine): the contrast coding and its centring, the translator
+  for original and fitted values, the plotting default values, the transformed
+  continuous coding, and an unchanged plain categorical fit. It fails on 0.17.4
+  (16 failures, 2 errors) and passes now.
+- `?ctmaFit` documents the coding for `catsToCompare` and `transfMod`.
+
 
 Common R plotting parameters for `ctmaPlot()`, requested by Christian on
 2026-12-12.

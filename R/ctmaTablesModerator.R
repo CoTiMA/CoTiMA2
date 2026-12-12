@@ -1,6 +1,6 @@
 # Record the original moderator values alongside the actual TI coding.
 .ctmaModeratorCoding <- function(values, predictors, groups, names, centers, scales,
-    categories = NULL) {
+    categories = NULL, categoryMap = NULL) {
   lapply(seq_len(ncol(values)), function(i) {
     raw <- values[, i]
     by_study <- split(raw, as.vector(groups))
@@ -9,10 +9,34 @@
     if (length(name) != 1L || is.na(name) || !nzchar(name)) name <- paste("Moderator", i)
     list(name = name, predictors = predictors[[i]], center = centers[[i]],
       scale = scales[[i]], categories = if (is.null(categories)) NULL else categories[[i]],
+      categoryMap = if (is.null(categoryMap)) NULL else categoryMap[[i]],
       reference = if (study_level) raw[!duplicated(groups)] else raw,
       study_level = study_level)
   })
 }
+
+# Map the moderator values as they entered ctmaFit() onto the values the fitted
+# model actually sees. `catsToCompare` shifts category values (the compared
+# categories become the most extreme ones, which can reorder them) and
+# `transfMod` transforms them, so the plot and table layers cannot recover that
+# pair on their own. Returns one list(from, to) per moderator column, or NULL
+# per column when the values are unchanged.
+.ctmaModeratorCategoryMap <- function(input, fitted) {
+  input <- as.matrix(input)
+  fitted <- as.matrix(fitted)
+  if (!ncol(input) || ncol(input) != ncol(fitted) || nrow(input) != nrow(fitted))
+    return(NULL)
+  lapply(seq_len(ncol(input)), function(i) {
+    pairs <- unique(data.frame(from = input[, i], to = fitted[, i]))
+    pairs <- pairs[stats::complete.cases(pairs), , drop = FALSE]
+    if (!nrow(pairs)) return(NULL)
+    pairs <- pairs[order(pairs[["from"]]), , drop = FALSE]
+    # An unchanged moderator keeps the established coding without a map.
+    if (isTRUE(all.equal(pairs[["from"]], pairs[["to"]]))) return(NULL)
+    list(from = as.numeric(pairs[["from"]]), to = as.numeric(pairs[["to"]]))
+  })
+}
+
 
 .ctmaModeratorProfiles <- function(fit, predictors, moderator, values, profiles, at) {
   if (!is.null(at) && (!is.numeric(at) || any(!is.finite(at)) ||

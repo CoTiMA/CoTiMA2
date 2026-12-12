@@ -85,12 +85,23 @@
 # Original category values of a fitted categorical moderator. Native fits carry
 # no `summary$mod.effects`, so ctmaPlot() cannot read the categories from the
 # Stan-style moderator table; the stored moderator coding has them.
+#
+# `categories` holds the fitted values, i.e. what the engine saw. When
+# catsToCompare or transfMod changed the values, the coding also stores a
+# category map and the original values are returned here, so the default
+# mod.values are the values a user knows.
 .ctmaPlotNativeCategoryValues <- function(fit, mod.number) {
   coding <- fit[["moderatorCoding"]]
   if (!length(coding) || !is.numeric(mod.number) || length(mod.number) != 1L ||
       !is.finite(mod.number) || mod.number != floor(mod.number) ||
       mod.number < 1L || mod.number > length(coding)) return(numeric())
-  categories <- coding[[mod.number]][["categories"]]
+  entry <- coding[[mod.number]]
+  map <- entry[["categoryMap"]]
+  if (length(map) && length(map[["from"]])) {
+    values <- suppressWarnings(as.numeric(map[["from"]]))
+    return(sort(values[is.finite(values)]))
+  }
+  categories <- entry[["categories"]]
   if (is.null(categories)) return(numeric())
   values <- suppressWarnings(as.numeric(categories))
   values[is.finite(values)]
@@ -114,14 +125,32 @@
   if (length(categories) < 2L || any(!is.finite(categories)) ||
       !is.numeric(center) || length(center) != 1L || !is.finite(center))
     return(NULL)
+  # catsToCompare and transfMod change the values the engine sees, so the coding
+  # may carry the input-to-fitted pairs. Both scales are accepted below.
+  map <- entry[["categoryMap"]]
+  from <- if (length(map) && length(map[["from"]]))
+    suppressWarnings(as.numeric(map[["from"]])) else numeric()
+  to <- if (length(map) && length(map[["to"]]))
+    suppressWarnings(as.numeric(map[["to"]])) else numeric()
+  if (length(from) != length(to)) {
+    from <- numeric()
+    to <- numeric()
+  }
   function(value) {
-    if (is.na(match(value, categories))) stop(
+    fitted <- value
+    if (length(from)) {
+      hit <- match(value, from)
+      if (!is.na(hit)) fitted <- to[hit]
+    }
+    if (is.na(match(fitted, categories))) stop(
       "mod.values must name fitted categories of the moderator (",
-      paste(categories, collapse = ", "),
-      "), not arbitrary predictor values.", call. = FALSE)
+      paste(categories, collapse = ", "), ")",
+      if (length(from)) paste0(" or the original values (",
+        paste(from, collapse = ", "), ")") else "",
+      ", not arbitrary predictor values.", call. = FALSE)
     # The reference category has all dummies at zero; every other category sets
     # its own dummy to one. ctmaFit() centres the dummies, so the engine expects
     # the centred coding rather than the raw dummy.
-    as.numeric(value == categories[-1L]) - center
+    as.numeric(fitted == categories[-1L]) - center
   }
 }

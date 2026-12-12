@@ -32,3 +32,7 @@ Rplots.pdf
 # testthat writes copies of failing snapshot tests here. The directory is a
 # build artifact and must not be shipped either.
 tests/testthat/_problems/
+
+# testthat also drops a summary of the last failing run here. It appears
+# whenever a deliberate before/after run is made, so it is an artifact too.
+tests/testthat/testthat-problems.rds
