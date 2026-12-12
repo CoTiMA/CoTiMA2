@@ -1,3 +1,32 @@
+# CoTiMA2 0.17.3
+
+Moderator plots in both styles, requested by Christian on 2026-12-12.
+
+- Native moderated curves (`style = "CoTiMA"`) now use the same point estimate
+  as `summary()`, `ctmaTables(moderatorProfiles = ...)` and the unmoderated
+  curves. `.ctmaPlotNativeConditional()` used to average `pop_DRIFT` over
+  `estimate$rawposterior`, i.e. the posterior mean, although ML/MAP fits report
+  the mode (night review, point 3; on a real fit DRIFT[1,1] was -1.0848 in the
+  plot against -1.0718 in the tables). It now follows the fit's `pointEstimate`:
+  for ML/MAP fits with a retained optimum the DRIFT at `estimate$raw`, otherwise
+  or with `pointEstimate = "mean"` the mean over the draws;
+  `pointEstimate = "mode"` without an optimum is an error. Moderator value 0
+  therefore reproduces the unmoderated curve exactly. The console message names
+  the estimator. Stan moderated curves are unchanged.
+- `style = "ctsem"` draws moderated fits instead of refusing them: the simple
+  slopes of ctsem book Section 9.3, one figure per effect (file
+  `<prefix> Simple Slopes <effect>.png`), interval grid from 0, one line per
+  `mod.values` entry told apart by line type and a grey-to-black ramp, legend
+  "Moderator = value" ("reference" for the Stan sentinel -999). `plotEffects`
+  selects the figures. A moderated fit is plotted on its own; combining it with
+  other fits in `ctmaFitList()` is refused by name. No uncertainty band yet.
+- New `tests/testthat/test-plot-moderator.R` (7 tests, engine mocked): mode vs.
+  mean, Bayesian fallback, refused mode, CoTiMA-style curve values, ctsem-style
+  simple-slope values per effect and moderator value, `plotEffects`, and the
+  refusal in `ctmaFitList()`. It fails on 0.17.2 and passes now.
+- `?ctmaPlot` and the User Guide describe the moderated ctsem style and the
+  point estimate of moderated curves.
+
 # CoTiMA2 0.17.2
 
 Two defects found in the night review of 2026-12-11/12, after 0.17.1.

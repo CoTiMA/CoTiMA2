@@ -25,7 +25,16 @@
 # moderator coding; it is needed because a categorical moderator is supplied as
 # original category values but has to reach the engine as the coded TI
 # predictor it was fitted with.
-.ctmaPlotNativeConditional <- function(native, pars, relevant, coding = NULL) {
+#
+# `pointEstimate` and `method` follow the moderator tables
+# (ctmaTables(moderatorProfiles = ...)) and summary(): for ML/MAP fits with a
+# retained optimum the curve is the model-implied DRIFT at the optimized raw
+# vector (the mode, as for unmoderated curves, which use
+# population_matrices$DRIFT); otherwise, or with pointEstimate = "mean", it is
+# the mean of the DRIFT matrices over the stored raw draws. Before 0.17.3 the
+# draws were always averaged, so moderated curves did not match the tables.
+.ctmaPlotNativeConditional <- function(native, pars, relevant, coding = NULL,
+    pointEstimate = "auto", method = NULL) {
   moderators <- .ctmaPlotNativeModerators(native, pars, relevant)
   # A single moderator defines a curve; two or more would need a grid.
   if (length(moderators) != 1L) return(NULL)
@@ -34,8 +43,20 @@
   if (!is.matrix(raw) || !nrow(raw)) raw <- matrix(native$estimate$raw, nrow = 1L)
   if (!length(raw) || !is.numeric(raw) || any(!is.finite(raw))) return(NULL)
   translate <- .ctmaPlotNativeTranslator(coding, moderators)
+  pointEstimate <- .ctmaPointChoice(if (is.null(pointEstimate)) "auto" else pointEstimate)
+  if (is.null(method)) method <- tryCatch(.ctmaPointMethod(native),
+    error = function(e) "unknown")
+  raw_point <- native$estimate$raw
+  point_available <- method %in% c("ML", "MAP", "optimized") &&
+    is.numeric(raw_point) && length(raw_point) == ncol(raw) &&
+    all(is.finite(raw_point))
+  if (identical(pointEstimate, "mode") && !point_available) stop(
+    "Optimized raw values are unavailable for these moderator curves. ",
+    "Use pointEstimate = 'mean'.", call. = FALSE)
+  use_mode <- point_available && !identical(pointEstimate, "mean")
+  samples <- if (use_mode) matrix(as.numeric(raw_point), nrow = 1L) else raw
 
-  function(values) {
+  evaluate <- function(values) {
     values <- as.numeric(values)
     if (!length(values) || any(!is.finite(values))) stop(
       "mod.values must be finite numbers for native conditional drift plots.",
@@ -50,13 +71,15 @@
         dimnames = list(NULL, predictors))
       profile[1L, moderators] <- coded
       drift <- getFromNamespace(".ctBackendPopArrays", "ctsem")(native,
-        samples = raw, tipreds = profile)$pop_DRIFT
+        samples = samples, tipreds = profile)$pop_DRIFT
       if (length(dim(drift)) != 3L || any(!is.finite(drift))) stop(
         "The native engine did not return a finite conditional DRIFT matrix.",
         call. = FALSE)
       matrix(apply(drift, c(2L, 3L), mean), nrow = dim(drift)[2L])
     })
   }
+  attr(evaluate, "pointEstimate") <- if (use_mode) "mode" else "mean"
+  evaluate
 }
 
 # Original category values of a fitted categorical moderator. Native fits carry

@@ -30,26 +30,30 @@
 .ctmaPlotCtsemDrift <- function(driftForPlot, discreteDrift, n.latent, n.fitted.obj,
     driftNames, usedTimeRange, timeUnit, activeDirectory, saveFilePrefix,
     yLimitsForEffects, plotAutoEffects, plotCrossEffects, autoCols, crossCols,
-    moderated = rep(FALSE, n.fitted.obj)) {
+    moderated = rep(FALSE, n.fitted.obj), modValues = NULL) {
   auto <- if (isTRUE(plotAutoEffects)) autoCols else integer(0)
   cross <- if (isTRUE(plotCrossEffects)) crossCols else integer(0)
   cols <- c(auto, cross)
   if (!length(cols)) return(invisible(NULL))
-
-  # Section 9.3 of the ctsem book draws moderator simple slopes, which is the
-  # agreed second step. Refuse instead of averaging across moderator values,
-  # which would carry no meaning.
-  if (any(moderated)) {
-    stop("style = \"ctsem\" does not yet draw moderated fits; the simple slopes ",
-      "of ctsem book Section 9.3 are the next step. Use style = \"CoTiMA\".",
-      call. = FALSE)
-  }
 
   # The book evaluates a fine interval grid starting at 0, where the
   # discrete-time effect is 0 by construction. usedTimeRange starts at the
   # smallest observed step, so extend it downwards and refine it.
   xMax <- max(usedTimeRange, na.rm = TRUE)
   grid <- seq(0, xMax, length.out = 301L)
+
+  # Section 9.3 of the ctsem book draws moderator simple slopes: one figure per
+  # effect, one line per moderator value. Averaging across moderator values
+  # would carry no meaning, and moderator lines of several fits in one figure
+  # could not be told apart, so a moderated fit is plotted on its own.
+  if (any(moderated)) {
+    if (n.fitted.obj > 1L) stop(
+      "style = \"ctsem\" draws the simple slopes of one moderated fit at a ",
+      "time; plot the moderated fit without ctmaFitList().", call. = FALSE)
+    return(.ctmaPlotCtsemSimpleSlopes(driftForPlot[[1L]], discreteDrift,
+      n.latent[[1L]], driftNames[[1L]], grid, cols, timeUnit, activeDirectory,
+      saveFilePrefix, yLimitsForEffects, unlist(modValues[[1L]])))
+  }
 
   # One colour per effect, cycling so that two-latent models get the book's
   # red/blue pair and the reverse effect of the same pair is dashed.
@@ -151,4 +155,68 @@
   .ctmaPlotSave(file.path(activeDirectory,
     paste0(saveFilePrefix, " Discrete-time ", kind, " Effects.png")))
   invisible(NULL)
+}
+
+## Moderator simple slopes in the ctsem style (ctsem book Section 9.3,
+## ChapterTIpred.tex line 554): for every requested effect one figure, the
+## interval on the x-axis from 0, one line per moderator value told apart by
+## line type and a grey-to-black ramp (the book's print-friendly choice), and a
+## legend naming the moderator values. `drift` holds one row-wise DRIFT vector
+## per moderator value, as ctmaPlot() prepares it for the CoTiMA style.
+## No uncertainty band is drawn: native fits plot point curves (see
+## .ctmaPlotNativeConditional()).
+.ctmaPlotCtsemSimpleSlopes <- function(drift, discreteDrift, n, labels, grid,
+    cols, timeUnit, activeDirectory, saveFilePrefix, yLimitsForEffects,
+    modValues) {
+  k <- length(drift)
+  if (!k) stop("The moderated fit carries no conditional DRIFT matrices.",
+    call. = FALSE)
+  if (length(modValues) != k) modValues <- seq_len(k)
+  valueLabel <- ifelse(modValues == -999, "reference",
+    format(modValues, trim = TRUE))
+  lineCols <- if (k == 1L) "black" else
+    grDevices::grey(seq(.65, 0, length.out = k))
+  lineLty <- rep(seq_len(6L), length.out = k)
+  label <- function(j) {
+    nm <- if (length(labels) >= j) labels[j] else NA_character_
+    if (is.na(nm) || !nzchar(nm)) {
+      row <- ceiling(j / n); col <- j - (row - 1L) * n
+      nm <- paste0("V", col, "toV", row)
+    }
+    nm
+  }
+  files <- character(0)
+  for (j in cols) {
+    curves <- vapply(seq_len(k), function(h) vapply(grid, function(t)
+      discreteDrift(.ctmaPlotDriftAt(drift, h, n), t, j), numeric(1)),
+      numeric(length(grid)))
+    curves <- matrix(curves, nrow = length(grid))
+    auto <- (j - 1L) %% (n + 1L) == 0L
+    if (length(yLimitsForEffects) >= 2L) {
+      ylim <- yLimitsForEffects[1:2]
+    } else {
+      span <- range(curves[is.finite(curves)])
+      pad <- max(.1 * diff(span), 1e-6)
+      ylim <- c(span[1] - pad, span[2] + pad)
+    }
+    name <- label(j)
+    shown <- if (grepl("to", name, fixed = TRUE)) sub("to", " -> ", name, fixed = TRUE) else name
+    graphics::plot(NA, xlim = range(grid), ylim = ylim,
+      xlab = paste0("Time Interval in ", timeUnit),
+      ylab = paste0("Discrete-time ", if (auto) "Autoregressive" else
+        "Cross-lagged", " Effect"),
+      main = paste0("Moderated Discrete-time Effect ", shown),
+      xaxt = "n", bty = "n")
+    ticks <- pretty(range(grid), n = 6)
+    graphics::axis(side = 1, at = ticks, labels = format(ticks, trim = TRUE))
+    graphics::matlines(grid, curves, col = lineCols, lty = lineLty, lwd = 2.5)
+    graphics::legend("topright", legend = paste0("Moderator = ", valueLabel),
+      col = lineCols, lty = lineLty, lwd = 2.5, bty = "n", cex = .85,
+      seg.len = 4)
+    graphics::mtext("simple slopes: one line per moderator value",
+      side = 3, line = .1, cex = .75)
+    files <- c(files, .ctmaPlotSave(file.path(activeDirectory,
+      paste0(saveFilePrefix, " Simple Slopes ", name, ".png"))))
+  }
+  invisible(files)
 }

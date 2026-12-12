@@ -2,7 +2,7 @@
 #'
 #' @description Forest plot, funnel plots, plots of discrete time cross-lagged and autoregressive effect, and plots of required sample sizes
 #'
-#' @details Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. A predictor-varying DRIFT with a single fitted moderator is drawn as one conditional curve per moderator value; the curves are evaluated by the ctsem engine (R/ctmaPlotNativeConditional.R) for the requested predictor profile and averaged over the posterior draws, while study contrasts stay at their reference profile. Two or more active moderators and random DRIFT are rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified. Fits combined with \code{ctmaFitList()} are overlaid effect by effect; every fit lists its DRIFT effects row by row (V1toV1, V2toV1, V1toV2, V2toV2), native pooled fits included, so a curve always shows the effect named in its title or legend. Overlaid fits whose DRIFT labels come in a different order are rejected.
+#' @details Native pooled ctsemjulia fits support common fixed DRIFT point curves, including covariance-only study contrasts. A predictor-varying DRIFT with a single fitted moderator is drawn as one conditional curve per moderator value; the curves are evaluated by the ctsem engine (R/ctmaPlotNativeConditional.R) for the requested predictor profile at the same point estimate as \code{summary()} and \code{ctmaTables()}: for ML/MAP fits with a retained optimum the model-implied DRIFT at the optimized raw estimate (mode), otherwise, or with \code{pointEstimate = "mean"} in \code{ctmaFit()}, the mean over the stored raw draws, while study contrasts stay at their reference profile. Two or more active moderators and random DRIFT are rejected rather than replaced by a reference curve. These native plots do not display uncertainty bands. The retained engine fit is not modified. Fits combined with \code{ctmaFitList()} are overlaid effect by effect; every fit lists its DRIFT effects row by row (V1toV1, V2toV1, V1toV2, V2toV2), native pooled fits included, so a curve always shows the effect named in its title or legend. Overlaid fits whose DRIFT labels come in a different order are rejected.
 #'
 #' @param ctmaFitObject 'CoTiMA' Fit object
 #' @param activeDirectory  defines another active directory than the one used in ctmaInitFit
@@ -17,7 +17,7 @@
 #' @param aggregateLabel label to indicate aggregated discrete time effects
 #' @param xLabels Optional finite numeric tick positions on the time axis; labels show these actual time values.
 #' @param undoTimeScaling if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )
-#' @param style Plot layout. \code{"CoTiMA"} (default) keeps the established output: one figure per effect with the fitted study interval marked by a point. \code{"ctsem"} follows Section 4.7 of the ctsem book: all requested effects in a single figure, the discrete-time effect on the y-axis, the time interval on the x-axis, a fine interval grid starting at 0, and distinct colours and line types with a legend. Currently implemented for \code{plot.type = "drift"} only; moderated fits and uncertainty bands are not yet drawn in that style.
+#' @param style Plot layout. \code{"CoTiMA"} (default) keeps the established output: one figure per effect with the fitted study interval marked by a point. \code{"ctsem"} follows Section 4.7 of the ctsem book: all requested effects in a single figure, the discrete-time effect on the y-axis, the time interval on the x-axis, a fine interval grid starting at 0, and distinct colours and line types with a legend. Currently implemented for \code{plot.type = "drift"} only. A moderated fit is drawn as simple slopes following Section 9.3 of the ctsem book: one figure per effect with one line per value in \code{mod.values}, told apart by line type and grey level; a moderated fit has to be plotted on its own, not in \code{ctmaFitList()}. Uncertainty bands are not drawn.
 #' @param ... arguments passed through to plot()
 #'
 #' @importFrom crayon red
@@ -864,7 +864,8 @@ ctmaPlot <- function(
           plotAutoEffects = plotAutoEffects, plotCrossEffects = plotCrossEffects,
           autoCols = autoCols, crossCols = crossCols,
           moderated = vapply(ctmaFitObject, function(x)
-            !is.null(x$modelResults$MOD), logical(1)))
+            !is.null(x$modelResults$MOD), logical(1)),
+          modValues = mod.values)
       } else {
 
       ## PLOT (auto effects)
@@ -1414,8 +1415,10 @@ ctmaPlot <- function(
   varying_fit <- isTRUE(varying) || any(pars$indvarying[relevant] %in% TRUE)
   conditional <- x$modelResults$MODconditional
   if (varying_fit && !is.function(conditional)) {
+    method <- tryCatch(.ctmaPointMethod(x), error = function(e) NULL)
     conditional <- .ctmaPlotNativeConditional(native, pars, relevant,
-      coding = x$moderatorCoding)
+      coding = x$moderatorCoding, pointEstimate = x$argumentList$pointEstimate,
+      method = method)
   }
   if (varying_fit && !is.function(conditional)) stop(
     "Native pooled drift plots need explicit conditional curves. Study/predictor or random DRIFT effects are supported only with a single fitted moderator; a reference curve is not substituted.",
@@ -1452,8 +1455,13 @@ ctmaPlot <- function(
     allSampleSizes=as.numeric(unlist(lapply(x$studyList,function(z) z$sampleSize))))
   x$summary$scaledTime <- scale
   if (is.null(x$activeDirectory)) x$activeDirectory <- x$argumentList$activeDirectory
-  .ctma_print_message(if (is.function(conditional))
-    "Native pooled plot draws one conditional DRIFT curve per moderator value, evaluated by the ctsem engine; it does not display uncertainty bands."
+  .ctma_print_message(if (is.function(conditional)) paste0(
+    "Native pooled plot draws one conditional DRIFT curve per moderator value, evaluated by the ctsem engine ",
+    switch(paste0("", attr(conditional, "pointEstimate")),
+      mean = "as the mean over the stored raw draws",
+      mode = "at the optimized raw estimate (the point estimate of summary() and ctmaTables())",
+      ""),
+    "; it does not display uncertainty bands.")
   else
     "Native pooled plot uses the common transformed DRIFT point estimate; it does not display uncertainty bands or study-specific drift effects.")
   x
