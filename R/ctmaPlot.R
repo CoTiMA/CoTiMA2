@@ -18,7 +18,12 @@
 #' @param xLabels Optional finite numeric tick positions on the time axis; labels show these actual time values.
 #' @param undoTimeScaling if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )
 #' @param style Plot layout. \code{"CoTiMA"} (default) keeps the established output: one figure per effect with the fitted study interval marked by a point. \code{"ctsem"} follows Section 4.7 of the ctsem book: all requested effects in a single figure, the discrete-time effect on the y-axis, the time interval on the x-axis, a fine interval grid starting at 0, and distinct colours and line types with a legend. Currently implemented for \code{plot.type = "drift"} only. A moderated fit is drawn as simple slopes following Section 9.3 of the ctsem book: one figure per effect with one line per value in \code{mod.values}, told apart by line type and grey level; a moderated fit has to be plotted on its own, not in \code{ctmaFitList()}. Uncertainty bands are not drawn.
-#' @param ... arguments passed through to plot()
+#' @param col Line colour(s) of the discrete-time curves, as in \code{plot()}. One value applies to every fitted object; with several fitted objects (\code{ctmaFitList()}) one value per object, e.g. \code{c("black", "red")}. A single moderated fit also accepts one value per entry of \code{mod.values}. Overrides the list element \code{fit\$col}. In \code{style = "ctsem"} a supplied \code{col} identifies the fits, and the effects are then told apart by line type (or by point symbols when \code{lty} is given as well).
+#' @param lty Line type(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lty}.
+#' @param lwd Line width(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lwd}.
+#' @param type Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid.
+#' @param pch Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}.
+#' @param ... further arguments; currently not used for the plots (use the named plotting arguments above)
 #'
 #' @importFrom crayon red
 #' @importFrom graphics plot plot.new polygon abline par rect axis title text legend
@@ -65,6 +70,11 @@ ctmaPlot <- function(
     xLabels=NULL,
     undoTimeScaling=TRUE,
     style=c("CoTiMA", "ctsem"),
+    col=NULL,
+    lty=NULL,
+    lwd=NULL,
+    type=NULL,
+    pch=NULL,
     ...
 )
 {  # begin function definition (until end of file)
@@ -247,6 +257,22 @@ ctmaPlot <- function(
         if (length(mod.values[[i]]) <= 1) mod.values[[i]] <- mod.values.backup; mod.values
       } else {
         mod.values[[i]] <- mod.values.backup; mod.values
+      }
+    }
+
+    # Common R plotting parameters, recycled over the fitted objects. They
+    # override the fitAddSpecs list elements of the same name (fit$col, ...).
+    # pch is the point symbol of the curves (type "p", "b", "o"); the study
+    # markers keep their own dot.pch setting.
+    single.moderated <- n.fitted.obj == 1L &&
+      !is.null(ctmaFitObject[[1]]$modelResults$MOD)
+    styleArgs <- .ctmaPlotStyleArgs(list(col = col, lty = lty, lwd = lwd,
+      type = type, pch = pch), n.fitted.obj,
+      n.mod.values = if (single.moderated) length(unlist(mod.values[[1]])) else NULL)
+    for (key in names(styleArgs)) {
+      if (is.null(styleArgs[[key]])) next
+      for (g in seq_len(n.fitted.obj)) {
+        ctmaFitObject[[g]][[key]] <- styleArgs[[key]][[g]]
       }
     }
 
@@ -865,7 +891,7 @@ ctmaPlot <- function(
           autoCols = autoCols, crossCols = crossCols,
           moderated = vapply(ctmaFitObject, function(x)
             !is.null(x$modelResults$MOD), logical(1)),
-          modValues = mod.values)
+          modValues = mod.values, styleArgs = styleArgs)
       } else {
 
       ## PLOT (auto effects)
@@ -890,6 +916,7 @@ ctmaPlot <- function(
             # collapsedScales element (an empty data frame) and the pooled
             # trajectory was drawn invisibly; only the study marker remained.
             if (is.null(ctmaFitObject[[g]][["type"]])) plot..type <- "l" else plot..type <- ctmaFitObject[[g]][["type"]]; plot..type
+            if (is.null(ctmaFitObject[[g]][["pch"]])) plot.pch <- graphics::par("pch") else plot.pch <- ctmaFitObject[[g]][["pch"]]
             if (is.null(ctmaFitObject[[g]][["col"]])) {
               plot.col <- "grey"
               if (toPlot == 1) plot.col <- "black"
@@ -926,7 +953,9 @@ ctmaPlot <- function(
             for (h in 1:toPlot) {
               #h <- 2
               currentPlotPair <- cbind(plotPairs[[g]][h, , 1], plotPairs[[g]][h, , 1+j])
-              plot(currentPlotPair, type=plot..type, col=plot.col, lwd=plot.lwd, lty=plot.lty,
+              plot(currentPlotPair, type=.ctmaPlotPick(plot..type, h),
+                   col=.ctmaPlotPick(plot.col, h), lwd=.ctmaPlotPick(plot.lwd, h),
+                   lty=.ctmaPlotPick(plot.lty, h), pch=.ctmaPlotPick(plot.pch, h),
                    xlim = c(plot.xMin, plot.xMax),
                    ylim = c(plot.yMin, plot.yMax),
                    xaxt='n', yaxt='n', ann=FALSE)
@@ -1017,6 +1046,7 @@ ctmaPlot <- function(
             if (is.null(ctmaFitObject[[g]]$modelResults$MOD)) toPlot <- n.studies[[g]] else toPlot <- length(mod.values[[g]])
             #
             if (is.null(ctmaFitObject[[g]][["type"]])) plot..type <- "l" else plot..type <- ctmaFitObject[[g]][["type"]]; plot..type
+            if (is.null(ctmaFitObject[[g]][["pch"]])) plot.pch <- graphics::par("pch") else plot.pch <- ctmaFitObject[[g]][["pch"]]
             if (is.null(ctmaFitObject[[g]][["col"]])) {
               plot.col <- "grey"
               if (n.studies[[g]] == 1) plot.col <- "black"
@@ -1053,7 +1083,9 @@ ctmaPlot <- function(
             for (h in 1:toPlot) {
               currentPlotPair <- cbind(plotPairs[[g]][h, ,1], plotPairs[[g]][h, , 1+j])
               #currentPlotPair
-              plot(currentPlotPair, type=plot..type, col=plot.col, lwd=plot.lwd, lty=plot.lty,
+              plot(currentPlotPair, type=.ctmaPlotPick(plot..type, h),
+                   col=.ctmaPlotPick(plot.col, h), lwd=.ctmaPlotPick(plot.lwd, h),
+                   lty=.ctmaPlotPick(plot.lty, h), pch=.ctmaPlotPick(plot.pch, h),
                    xlim = c(plot.xMin, plot.xMax),
                    ylim = c(plot.yMin, plot.yMax),
                    xaxt='n', yaxt='n', ann=FALSE)

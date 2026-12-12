@@ -20,6 +20,11 @@ ctmaPlot(
   xLabels = NULL,
   undoTimeScaling = TRUE,
   style = c("CoTiMA", "ctsem"),
+  col = NULL,
+  lty = NULL,
+  lwd = NULL,
+  type = NULL,
+  pch = NULL,
   ...
 )
 }
@@ -53,7 +58,17 @@ ctmaPlot(
 \item{undoTimeScaling}{if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )}
 \item{style}{Plot layout. \code{"CoTiMA"} (default) keeps the established output: one figure per effect with the fitted study interval marked by a point. \code{"ctsem"} follows Section 4.7 of the ctsem book: all requested effects in a single figure, the discrete-time effect on the y-axis, the time interval on the x-axis, a fine interval grid starting at 0, and distinct colours and line types with a legend. Currently implemented for \code{plot.type = "drift"} only. A moderated fit is drawn as simple slopes following Section 9.3 of the ctsem book: one figure per effect with one line per value in \code{mod.values}, told apart by line type and grey level; a moderated fit has to be plotted on its own, not in \code{ctmaFitList()}. Uncertainty bands are not drawn.}
 
-\item{...}{arguments passed through to plot()}
+\item{col}{Line colour(s) of the discrete-time curves, as in \code{plot()}. One value applies to every fitted object; with several fitted objects (\code{ctmaFitList()}) one value per object, e.g. \code{c("black", "red")}. A single moderated fit also accepts one value per entry of \code{mod.values}. Overrides the list element \code{fit\$col}. In \code{style = "ctsem"} a supplied \code{col} identifies the fits, and the effects are then told apart by line type (or by point symbols when \code{lty} is given as well).}
+
+\item{lty}{Line type(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lty}.}
+
+\item{lwd}{Line width(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lwd}.}
+
+\item{type}{Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid.}
+
+\item{pch}{Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}.}
+
+\item{...}{further arguments; currently not used for the plots (use the named plotting arguments above)}
 }
 \value{
 depending on the CoTiMA fit object supplied, generates funnel plots, forest plots, discrete time plots of

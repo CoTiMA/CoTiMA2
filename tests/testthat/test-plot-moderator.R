@@ -111,7 +111,9 @@ test_that("CoTiMA-style moderated curves match the tables' point estimate", {
     figures[[basename(path)]] <<- pending; pending <<- NULL; invisible(path)
   }, .package = "CoTiMA2")
   local_mocked_bindings(matlines = function(x, y, ...) {
-    pending <<- list(x = x, y = as.matrix(y)); orig_matlines(x, y, ...)
+    # one matlines() call per moderator value: collect them column by column
+    pending <<- list(x = x, y = cbind(pending$y, as.matrix(y)))
+    orig_matlines(x, y, ...)
   }, legend = function(x, y = NULL, legend = NULL, ...) {
     legends[[length(legends) + 1L]] <<- legend
     orig_legend(x, y, legend = legend, ...)

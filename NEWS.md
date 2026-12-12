@@ -1,3 +1,30 @@
+# CoTiMA2 0.17.4
+
+Common R plotting parameters for `ctmaPlot()`, requested by Christian on
+2026-12-12.
+
+- `ctmaPlot()` (and `plot()` on a CoTiMA fit) accepts `col`, `lty`, `lwd`,
+  `type` and `pch`. A single value applies to every fitted object; with
+  `ctmaFitList()` one value per object, e.g. `col = c("black", "red")`. A single
+  moderated fit also accepts one value per `mod.values` entry. Other lengths,
+  invalid types, non-positive widths and `NA` are refused before plotting.
+  Before, such arguments fell into `...` and were silently ignored; the only
+  route was the list elements (`fit$col <- "red"`), which the arguments now
+  override.
+- `style = "CoTiMA"`: the values apply to the trajectories of each fit (every
+  primary study of an init fit, every moderator value); `pch` is the point
+  symbol of the trajectory for `type = "b"`, `"o"` or `"p"`, the study markers
+  keep `dot.pch`.
+- `style = "ctsem"`: without `col` the layout is unchanged (colour = effect,
+  line type = fit). With `col`, colour identifies the fit and the effects are
+  told apart by line type; with `col` and `lty` per fit, by point symbols. Point
+  symbols are set at 13 positions of the fine grid. The simple slopes of a
+  moderated fit take one value for all or one per moderator value.
+- New internal `.ctmaPlotStyleArgs()` and `.ctmaPlotPick()`
+  (`R/ctmaPlotStyleArgs.R`); new `tests/testthat/test-plot-style-args.R`
+  (10 tests). `?ctmaPlot` documents the arguments; `...` is documented as not
+  used for the plots.
+
 # CoTiMA2 0.17.3
 
 Moderator plots in both styles, requested by Christian on 2026-12-12.
