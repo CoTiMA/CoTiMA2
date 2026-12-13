@@ -18,11 +18,11 @@
 #' @param xLabels Optional finite numeric tick positions on the time axis; labels show these actual time values.
 #' @param undoTimeScaling if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )
 #' @param style Plot layout. \code{"CoTiMA"} (default) keeps the established output: one figure per effect with the fitted study interval marked by a point. \code{"ctsem"} follows Section 4.7 of the ctsem book: all requested effects in a single figure, the discrete-time effect on the y-axis, the time interval on the x-axis, a fine interval grid starting at 0, and distinct colours and line types with a legend. Currently implemented for \code{plot.type = "drift"} only. A moderated fit is drawn as simple slopes following Section 9.3 of the ctsem book: one figure per effect with one line per value in \code{mod.values}, told apart by line type and grey level; a moderated fit has to be plotted on its own, not in \code{ctmaFitList()}. Uncertainty bands are not drawn.
-#' @param col Line colour(s) of the discrete-time curves, as in \code{plot()}. One value applies to every fitted object; with several fitted objects (\code{ctmaFitList()}) one value per object, e.g. \code{c("black", "red")}. A single moderated fit also accepts one value per entry of \code{mod.values}. Overrides the list element \code{fit\$col}. In \code{style = "ctsem"} a supplied \code{col} identifies the fits, and the effects are then told apart by line type (or by point symbols when \code{lty} is given as well).
-#' @param lty Line type(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lty}.
-#' @param lwd Line width(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lwd}.
-#' @param type Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid.
-#' @param pch Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}.
+#' @param col Line colour(s) of the discrete-time curves, as in \code{plot()}. One value applies to every fitted object; with several fitted objects (\code{ctmaFitList()}) one value per object, e.g. \code{c("black", "red")}. A single moderated fit also accepts one value per entry of \code{mod.values}. Overrides the list element \code{fit\$col}. In \code{style = "ctsem"} a supplied \code{col} identifies the fits, and the effects are then told apart by line type (or by point symbols when \code{lty} is given as well). Funnel plots colour their study points, forest plots the study rectangles and intervals, and power plots the curves, where fit$pow.col still wins.
+#' @param lty Line type(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lty}. Also styles the confidence polygon of a funnel plot and the intervals of a forest plot.
+#' @param lwd Line width(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lwd}. Also styles the funnel polygon and the forest intervals.
+#' @param type Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid. Funnel plots draw with it directly; power plots use it when the fit carries no pow.type. A forest plot keeps a type = "n" canvas because it draws rectangles and intervals.
+#' @param pch Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}. Funnel plots use it for the study points.
 #' @param ... further arguments; currently not used for the plots (use the named plotting arguments above)
 #'
 #' @importFrom crayon red
@@ -425,12 +425,23 @@ ctmaPlot <- function(
         xMin2 <- 0 - max(abs(lowLeft), abs(lowRight), abs(DRIFTCoeff[[k]][,i])); xMin2
         xMax2 <- 0 + max(abs(lowLeft), abs(lowRight), abs(DRIFTCoeff[[k]][,i])); xMax2
 
+        # Plot parameters (col/lty/lwd/type/pch) reach the fit as $col etc.
+        # through .ctmaPlotStyleArgs(); NULL keeps the historical appearance.
+        fstyle <- function(key, default) {
+          value <- ctmaFitObject[[k]][[key]]
+          if (is.null(value)) default else value
+        }
         # Do not call plot.new() here: the plot() below opens a page itself,
         # so an explicit new page would stay blank and waste one page per effect.
         plot(pairs, #xlab=colnames(DRIFTCoeff[[k]])[i],
              ylab="Standard Error", xlab="Continous Time Drift Coefficient",
-             xlim = c(xMin2, xMax2), ylim = c(yMax2, 0))
-        graphics::polygon(c(lowLeft, avgX, lowRight), c(yMax2, 0, yMax2), lty=3)
+             xlim = c(xMin2, xMax2), ylim = c(yMax2, 0),
+             col = fstyle("col", graphics::par("col")),
+             pch = fstyle("pch", graphics::par("pch")),
+             type = fstyle("type", "p"),
+             lwd = fstyle("lwd", graphics::par("lwd")))
+        graphics::polygon(c(lowLeft, avgX, lowRight), c(yMax2, 0, yMax2),
+             lty = fstyle("lty", 3), lwd = fstyle("lwd", graphics::par("lwd")))
         graphics::abline(v=avgX, col="black", lwd=1.5, lty=1)
 
         figureContent <- colnames(DRIFTCoeff[[k]])[i]
@@ -475,6 +486,16 @@ ctmaPlot <- function(
       yMax <- 300; xMax <- 300; height <- yMax / (ns + 1L)
       y <- yMax - (seq_len(ns) - .5) * height
       pooled_y <- yMax - (ns + .5) * height
+      # Plot parameters reach the fit as $col etc.; the canvas stays type = "n"
+      # (a forest plot draws rectangles and segments, no points or curves).
+      fstyle <- function(key, default) {
+        value <- ctmaFitObject[[k]][[key]]
+        if (is.null(value)) default else value
+      }
+      studyCol <- fstyle("col", "grey")
+      segmentCol <- if (identical(studyCol, "grey")) "black" else studyCol
+      segmentLty <- fstyle("lty", 1)
+      segmentLwd <- fstyle("lwd", 1)
       for (i in seq_len(nl^2)) {
         r <- ranges[[if (i %in% auto) 1L else 2L]]
         scale <- function(value) (value - r[1]) / diff(r) * xMax
@@ -486,8 +507,9 @@ ctmaPlot <- function(
           xaxt = "n", yaxt = "n", ann = FALSE)
         size <- precision / (1.1 * max(precision)) * height
         graphics::rect(scale(estimates[, i]) - size/2, y - size/2,
-          scale(estimates[, i]) + size/2, y + size/2, col = "grey")
-        graphics::segments(scale(lower[, i]), y, scale(upper[, i]), y)
+          scale(estimates[, i]) + size/2, y + size/2, col = studyCol)
+        graphics::segments(scale(lower[, i]), y, scale(upper[, i]), y,
+          col = segmentCol, lty = segmentLty, lwd = segmentLwd)
         graphics::polygon(x = scale(c(low[i], avg[i], up[i], avg[i], low[i])),
           y = c(pooled_y, pooled_y + height/3, pooled_y, pooled_y - height/3, pooled_y), col = "black")
         graphics::abline(v = scale(avg[i]), lty = 2)
@@ -1184,14 +1206,26 @@ ctmaPlot <- function(
     # page itself, so an explicit new page would stay blank and waste one page.
     g <- 1 # only a single power plot
     statisticalPower <- ctmaFitObject[[g]]$summary$estimates$`Requested Statistical Power`
-    if (is.null(ctmaFitObject[[g]]$pow.type)) pow.plot.type <- "b" else pow.plot.type <- ctmaFitObject[[g]]$pow.type
+    # The plot parameters (col/lty/lwd/type) reach the fit as $col etc. and are
+    # used when the power-specific pow.* settings are absent.
+    pstyle <- function(key, default) {
+      value <- ctmaFitObject[[g]][[key]]
+      if (is.null(value)) default else value
+    }
+    if (is.null(ctmaFitObject[[g]]$pow.type)) {
+      pow.plot.type <- pstyle("type", "l")
+    } else pow.plot.type <- ctmaFitObject[[g]]$pow.type
     if (is.null(ctmaFitObject[[g]]$pow.col)) {
-      pow.plot.col <- rep(c("black", "grey"), length(statisticalPower))
+      baseCol <- pstyle("col", NULL)
+      pow.plot.col <- if (is.null(baseCol)) rep(c("black", "grey"),
+        length(statisticalPower)) else rep_len(baseCol, length(statisticalPower))
     } else {
       pow.plot.col <- ctmaFitObject[[g]]$pow.col
     }
-    if (is.null(ctmaFitObject[[g]]$pow.lwd)) pow.plot.lwd <- .5 else pow.plot.lwd <- ctmaFitObject[[g]]$pow.lwd
-    if (is.null(ctmaFitObject[[g]]$pow.lty)) pow.plot.lty <- 3 else pow.plot.lty <- ctmaFitObject[[g]]$pow.lty
+    if (is.null(ctmaFitObject[[g]]$pow.lwd)) pow.plot.lwd <- pstyle("lwd", .5) else pow.plot.lwd <- ctmaFitObject[[g]]$pow.lwd
+    # The historical pow.plot.lty default (3) was dead code: the plot call used
+    # type = "l" without lty. The default stays 1 so the appearance is unchanged.
+    if (is.null(ctmaFitObject[[g]]$pow.lty)) pow.plot.lty <- pstyle("lty", 1) else pow.plot.lty <- ctmaFitObject[[g]]$pow.lty
     if (is.null(ctmaFitObject[[g]]$pow.yMin)) pow.plot.yMin <- 0 else pow.plot.yMin <- ctmaFitObject[[g]]$pow.yMin
     if (is.null(ctmaFitObject[[g]]$pow.yMax)) pow.plot.yMax <- 2000 else pow.plot.yMax <- ctmaFitObject[[g]]$pow.yMax
 
@@ -1206,7 +1240,9 @@ ctmaPlot <- function(
     xMin <- min(usedTimeRange); xMax <- max(usedTimeRange)
     if (xMin == xMax) { xMin <- xMin - .5; xMax <- xMax + .5 }
 
-    currentLWD <- if (is.null(ctmaFitObject[[g]]$pow.lwd)) rev(seq_along(statisticalPower)) else rep_len(pow.plot.lwd, length(statisticalPower))
+    currentLWD <- if (is.null(ctmaFitObject[[g]]$pow.lwd) &&
+        is.null(pstyle("lwd", NULL))) rev(seq_along(statisticalPower)) else
+      rep_len(pow.plot.lwd, length(statisticalPower))
 
     coeffSeq <- seq(1, nlatent^2, 1)[!(seq(1, nlatent^2, 1) %in% seq(1, nlatent^2, (nlatent+1)))]; coeffSeq
     currentDriftNames <- driftNames[[1]][coeffSeq]; currentDriftNames
@@ -1217,7 +1253,8 @@ ctmaPlot <- function(
         forPlotting <- cbind(as.numeric(rownames(currentRequiredSamleSizes)),
                              currentRequiredSamleSizes[, h+offset]); forPlotting
         plot(forPlotting,
-             type="l", col=pow.plot.col[h], lwd=currentLWD[h],
+             type=pow.plot.type, col=pow.plot.col[h], lwd=currentLWD[h],
+             lty=pow.plot.lty,
              main=paste0("Required Sample Size For the Effect of ", currentDriftNames[j]),
              xlab=paste0("Time Interval in ", timeUnit),
              ylab="Required Sample Size",
@@ -1236,7 +1273,7 @@ ctmaPlot <- function(
       graphics::axis(side=1, at = posForXLabel, labels=xLabels, las=2)
 
       # legend
-      graphics::legend('bottomright', legend=statisticalPower, lty=1, col=pow.plot.col, lwd=currentLWD, bty='n', cex=.75)
+      graphics::legend('bottomright', legend=statisticalPower, lty=pow.plot.lty, col=pow.plot.col, lwd=currentLWD, bty='n', cex=.75)
 
       tmp <- paste0(activeDirectory, saveFilePrefix," RequiredSampleSizesFor ", currentDriftNames[j], ".png"); tmp
       .ctmaPlotSave(tmp)
