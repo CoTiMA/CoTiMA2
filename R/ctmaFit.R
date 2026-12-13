@@ -89,7 +89,7 @@
 #' separate-study warning.
 #' @param sameInitialTimes Only important for raw data. If TRUE (default=FALSE), T0MEANS occurs for every subject at the same time, rather than just at the earliest observation.
 #' @param scaleClus scale vector of cluster indicators - TRUE (default) yields avg. drift estimates, FALSE yields drift estimates of last cluster
-#' @param scaleMod scale moderator variables - TRUE (default) recommended for continuous and categorical moderators, to separate withing and betwen efeccts
+#' @param scaleMod scale moderator variables - TRUE (default) recommended for continuous and categorical moderators, to separate withing and betwen efeccts. Continuous moderators are standardised over the person rows of the wide data, so a study with more persons contributes proportionally more to the centre and the spread: the standardisation is case-weighted (person-weighted), not study-weighted. The recorded \code{moderatorCoding} reports the centre and the spread actually used.
 #' @param scaleTI scale TI predictors (default = FALSE). Does not change aggregated results anyway, just interpretation of effects for dummies representing primary studies.
 #' @param scaleTime scale time (interval) - sometimes desirable to improve fitting
 #' @param T0means Default 0 (assuming standardized variables). Can be assigned labels to estimate them freely.
@@ -2108,8 +2108,10 @@ ctmaFit <- function(
         tmpDriftMatrix <- driftMatrix * scaleTime
       }
       # One numerical core for both backends: the native path calls the same
-      # helper (R/ctmaNativeOTL.R), so the two rules cannot drift apart.
-      point <- .ctmaOptimalTimeLag(tmpDriftMatrix, usedTimeRange, n.latent, digits)
+      # helper (R/ctmaNativeOTL.R), so the two rules cannot drift apart. The
+      # latent names label the cells of the returned matrices.
+      point <- .ctmaOptimalTimeLag(tmpDriftMatrix, usedTimeRange, n.latent, digits,
+                                   latentNames = latentNames)
       optimalCrossLag <- point$optimalCrossLag
       maxCrossEffect <- point$maxCrossEffect
     } else {
