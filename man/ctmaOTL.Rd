@@ -35,7 +35,9 @@ three-dimensional array in draw-by-row-by-column order. Supply this or
 }
 \value{
 A list with the grid, mean drift matrix, maximum absolute
-cross-effects, and OTLs. With \code{CI = TRUE}, it also contains
+cross-effects, and OTLs. The OTL matrices carry the latent variable names as
+\code{dimnames}, taken from the supplied drift matrix or draw array and
+otherwise set to \code{V1}, \code{V2}, ... With \code{CI = TRUE}, it also contains
 \code{optimalCrossLagCI}, \code{maxCrossEffectCI}, \code{confidence},
 \code{nDriftDraws}, and \code{uncertaintySource}.
 }

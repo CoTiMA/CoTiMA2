@@ -33,7 +33,9 @@
 #' @export ctmaOTL
 #'
 #' @return A list with the grid, mean drift matrix, maximum absolute
-#' cross-effects, and OTLs. With \code{CI = TRUE}, it also contains
+#' cross-effects, and OTLs. The OTL matrices carry the latent variable names as
+#' \code{dimnames}, taken from the supplied drift matrix or draw array and
+#' otherwise set to \code{V1}, \code{V2}, ... With \code{CI = TRUE}, it also contains
 #' \code{optimalCrossLagCI}, \code{maxCrossEffectCI}, \code{confidence},
 #' \code{nDriftDraws}, and \code{uncertaintySource}.
 ctmaOTL <- function(ctmaFitFit = NULL, timeRange = NULL, driftMat = NULL,
@@ -48,6 +50,16 @@ ctmaOTL <- function(ctmaFitFit = NULL, timeRange = NULL, driftMat = NULL,
   if (!is.numeric(confidence) || length(confidence) != 1L ||
       is.na(confidence) || confidence <= 0 || confidence >= 1) {
     stop("'confidence' must be strictly between zero and one.", call. = FALSE)
+  }
+
+  # Latent names travel with the supplied drift matrix or draw array, so the
+  # returned OTL matrices say which effect each cell describes. Unlabelled input
+  # falls back to the CoTiMA convention V1, V2, ...
+  supplied_names <- NULL
+  if (is.matrix(driftMat)) {
+    supplied_names <- dimnames(driftMat)
+  } else if (is.array(driftMat) && length(dim(driftMat)) == 3L) {
+    supplied_names <- dimnames(driftMat)[2:3]
   }
 
   as_drift_array <- function(x) {
@@ -130,6 +142,18 @@ ctmaOTL <- function(ctmaFitFit = NULL, timeRange = NULL, driftMat = NULL,
   }
   timeRange <- sort(unique(timeRange))
 
+  # One consistent label set for the point matrices and the interval arrays.
+  latentNames <- if (is.list(supplied_names) &&
+                     length(supplied_names) == 2L &&
+                     identical(supplied_names[[1L]], supplied_names[[2L]]) &&
+                     length(supplied_names[[1L]]) == n.latent &&
+                     !anyNA(supplied_names[[1L]]) &&
+                     !anyDuplicated(supplied_names[[1L]])) {
+    as.character(supplied_names[[1L]])
+  } else {
+    paste0("V", seq_len(n.latent))
+  }
+
   calculate_otl <- function(drift) {
     lag <- effect <- matrix(NA_real_, n.latent, n.latent)
     for (row in seq_len(n.latent)) for (column in seq_len(n.latent)) {
@@ -142,6 +166,7 @@ ctmaOTL <- function(ctmaFitFit = NULL, timeRange = NULL, driftMat = NULL,
         effect[row, column] <- abs(values[index])
       }
     }
+    dimnames(lag) <- dimnames(effect) <- list(latentNames, latentNames)
     list(lag = lag, effect = effect)
   }
 
@@ -171,8 +196,8 @@ ctmaOTL <- function(ctmaFitFit = NULL, timeRange = NULL, driftMat = NULL,
       aperm(out, c(2, 3, 1))
     }
     lag_ci <- interval(lag_draws); effect_ci <- interval(effect_draws)
-    dimnames(lag_ci)[[3L]] <- dimnames(effect_ci)[[3L]] <-
-      c("lower", "median", "upper")
+    dimnames(lag_ci) <- dimnames(effect_ci) <-
+      list(latentNames, latentNames, c("lower", "median", "upper"))
     result$optimalCrossLagCI <- round(lag_ci, digits)
     result$maxCrossEffectCI <- round(effect_ci, digits)
     result$confidence <- confidence

@@ -4861,6 +4861,210 @@ identification check. Legacy zeroes without recorded assessment provenance are
 also displayed as unknown. A finite Hessian or zero weak-direction count alone
 does not certify optimizer convergence or trustworthy uncertainty.
 
+\subsection{Improving a native \code{ctsemjulia} fit: \code{gambling = TRUE} versus \code{gambling = FALSE}}
+\label{sec:optimize-native}
+Users who fitted a pooled model with \code{backend = "ctsemjulia"} often ask
+whether \code{ctmaOptimizeFit()} can still find a better fit, and which of its
+two modes to use. The short answer is: for a native fit, use
+\code{gambling = FALSE}. This subsection explains what each mode does, why the
+legacy mode does not apply to native fits, and how to set up a thorough
+systematic search.
+
+\paragraph{What \code{gambling = TRUE} (the default) does.}
+The legacy search refits the complete model \code{reFits} times with
+\code{ctmaFit()} (\code{reFits} has no default in this mode and must be
+given) and returns the successful refit with the smallest $-2LL$ as
+\code{bestFit}, together with \code{all\_minus2ll} (one value per attempt,
+\code{NA} for failed attempts). Variation between attempts comes from
+\begin{itemize}[nosep]
+\item \code{randomScaleTime = c(lower, upper)}: \code{scaleTime} is drawn
+  uniformly from this range for every attempt and rounded to two decimals. The
+  default \code{c(1, 1)} means \code{scaleTime = 1} in every attempt,
+  \emph{whatever} time scale the supplied fit used, and an explicit
+  \code{scaleTime} argument is overwritten by the draw;
+\item \code{shuffleStudyList = TRUE}: a new random study order, which changes
+  the reference study of the dummy coding;
+\item \code{randomScaleTI = TRUE}: \code{scaleTI} is drawn as \code{TRUE} or
+  \code{FALSE};
+\item \code{customPar} and \code{randomPar = TRUE}: a different
+  parametrization of the drift diagonal.
+\end{itemize}
+These options keep the model itself unchanged, so the $-2LL$ values of the
+attempts remain comparable. \code{randomIV = TRUE} and \code{randomRI = TRUE}
+are different: they alternate between \code{"MANIFEST"} and \code{"CINT"}
+random intercepts, i.e., they change the model, so the $-2LL$ values are no
+longer comparable and these options are not a way to find a better fit of the
+same model. In this mode, the supplied fit is not itself a candidate for
+\code{bestFit}, the argument \code{seed} is rejected (call \code{set.seed()}
+beforehand for a reproducible sequence), and only \code{backend = "stan"} (the
+default) and the bundled \code{backend = "julia"} are accepted.
+\code{backend = "ctsemjulia"} is rejected with an error that names
+\code{ctmaOptimizeFit()}. A \code{ctsemjulia} fit supplied without a
+\code{backend} argument is therefore refitted with Stan, not with the native
+engine. The only exception is the opt-in
+\code{randomDeterminedDiffusions = TRUE} search for stationary models
+(described in the next section), which accepts \code{ctsemjulia}.
+
+\paragraph{Why the legacy search is not extended to \code{ctsemjulia}.}
+The legacy search relies on chance: each attempt starts from different random
+values and may end in a different local optimum. The native engine does not
+work this way. It starts from a prior warm-up (the line
+\code{prior warm-up done} in the console output of \code{ctmaFit()}) and then
+optimizes from there, so repeating an unchanged native fit explores very little.
+What can be varied meaningfully is the start itself and the reference study,
+and this is exactly what the systematic mode does in a controlled and
+reproducible way. Varying \code{scaleTime} or \code{scaleTI} would also not help
+there: both are reparametrizations of the same model, and the systematic mode
+deliberately keeps them fixed.
+
+\paragraph{What \code{gambling = FALSE} does.}
+The systematic mode is the route for native fits. It requires a pooled
+\code{ctmaFit()} maximum-likelihood fit (\code{optimize = TRUE},
+\code{priors = FALSE}) with dummy study coding and without hierarchical study
+random effects, and it keeps the backend, the data, the time scale and the model
+of that fit. Do not pass \code{backend}, \code{scaleTime}, \code{scaleTI} or
+\code{CoTiMAStanctArgs}: a different backend is rejected, a changed
+\code{scaleTime} or \code{scaleTI} is rejected (fit a new baseline instead), and
+controls go into \code{backendArgs}. The supplied fit is the baseline and is
+itself a candidate for \code{bestFit}, so the result can never be worse than
+what you already have.
+\begin{itemize}[nosep]
+\item Every case (by default only the full data with the current reference
+  study) is fitted \code{reFits} times (default 1). Attempt 1 starts exactly at
+  the baseline estimate, transformed to the reference study of the case.
+  Attempts 2 and later add Gaussian noise with standard deviation
+  \code{quickControl\$jitter} to these start values on the raw parameter scale.
+  The default \code{jitter = 0.01} is a very small perturbation; values between
+  about 0.05 and 0.3 explore a wider neighbourhood.
+\item \code{quickCheck} defaults to \code{TRUE} in this mode: every attempt is
+  then a bounded pilot (\code{quickControl\$maxiter}, default 100 iterations,
+  and \code{quickControl\$maxSeconds}, default 60~s), i.e., a screening
+  calculation, not a final estimate. Only pilots promoted through
+  \code{quickControl\$maxFullChecks} (default 0, i.e., none) are continued as
+  full fits, at most one per case, starting from that case's best pilot. Set
+  \code{quickCheck = FALSE} to run every attempt as a full fit (up to
+  \code{iter} iterations, default 5000).
+\item Time limits: \code{quickControl\$fullMaxSeconds} caps every full fit at
+  600~s by default, \emph{including} the start-up of R and Julia in the worker
+  process, and \code{timeBudget} caps the complete call at 3600~s by default.
+  A model whose single \code{ctmaFit()} call took several minutes therefore
+  needs both limits raised, otherwise every full attempt times out and the
+  result is inconclusive.
+\item \code{referenceCandidates = "auto"} (or explicit original study IDs)
+  adds cases with another reference study on the full data. These refits are
+  the same model and are therefore likelihood-comparable with the baseline.
+\item \code{candidateStudies}, \code{exclusion} and \code{studyBlocks} add
+  sensitivity cases on subsets of studies. Their likelihoods are not comparable
+  with the full-data likelihood, and they never replace \code{bestFit}.
+\item \code{planOnly = TRUE} shows the plan without fitting;
+  \code{resume = TRUE} with the same \code{checkpointDirectory} continues an
+  interrupted run.
+\item Every case runs in an isolated R subprocess. This needs the optional
+  packages \code{callr} and \code{ps} and an \emph{installed} CoTiMA2
+  (sessions loaded with \code{pkgload::load\_all()} are not supported).
+\end{itemize}
+
+\paragraph{A thorough search for a native fit.}
+In the following example, \code{fullFitRI} is a pooled native fit with
+individually varying manifest means, created with
+\code{ctmaFit(ctmaInitFit = initFit, indVarying = "MANIFEST", backend = "ctsemjulia", ...)},
+whose single fit took about nine minutes.
+% GUIDE_AUDIT_KIND: user-template; requires a matching fitted object
+\begin{lstlisting}[language=R]
+# Systematic search for a better optimum of the same native ctsemjulia model.
+# - gambling = FALSE keeps backend, data, time scale and model of fullFitRI;
+#   do not pass backend, scaleTime or scaleTI.
+# - fullFitRI itself is a candidate for bestFit, so the result is never worse.
+# - Attempt 1 of every case starts at the baseline estimate; attempts 2-10
+#   add Gaussian jitter (sd = 0.1 on the raw scale) to these start values.
+# - quickCheck = FALSE: every attempt is a full fit, not a short pilot.
+# - fullMaxSeconds: each full fit may take 30 min (default 600 s, which
+#   includes the Julia start-up and is too short for this model).
+# - referenceCandidates = "auto": up to three further reference studies on the
+#   full data (same model, so the -2LL values stay comparable).
+# - timeBudget: 6 h for the whole call; cases are run in planned order,
+#   starting with the current reference, until the budget is spent.
+# - resume = TRUE with the same checkpointDirectory continues a stopped run.
+optFit <- ctmaOptimizeFit(
+  ctmaFitFit = fullFitRI,
+  ctmaInitFit = initFit,
+  gambling = FALSE,
+  quickCheck = FALSE,
+  reFits = 10,
+  quickControl = list(fullMaxSeconds = 1800, jitter = 0.1),
+  referenceCandidates = "auto",
+  timeBudget = 6 * 3600,
+  seed = 1234,
+  coresToUse = coresToUse,
+  checkpointDirectory = file.path(activeDirectory, "optimize_fullFitRI")
+)
+\end{lstlisting}
+A cheaper variant screens many jittered starts with short pilots first and
+continues only the best pilot of each case as a full fit:
+% GUIDE_AUDIT_KIND: user-template; requires a matching fitted object
+\begin{lstlisting}[language=R]
+# 20 pilots per case (at most 200 iterations or 120 s each), then the best
+# pilot of up to three cases is continued as a full fit (at most 1800 s).
+# maxFullChecks counts cases, not attempts: without referenceCandidates
+# there is only one case and therefore only one full fit.
+optPilot <- ctmaOptimizeFit(
+  ctmaFitFit = fullFitRI,
+  ctmaInitFit = initFit,
+  gambling = FALSE,
+  quickCheck = TRUE,
+  reFits = 20,
+  quickControl = list(maxSeconds = 120, maxiter = 200, maxFullChecks = 3,
+                      fullMaxSeconds = 1800, jitter = 0.1),
+  referenceCandidates = "auto",
+  timeBudget = 4 * 3600,
+  seed = 1234,
+  coresToUse = coresToUse,
+  checkpointDirectory = file.path(activeDirectory, "optimize_fullFitRI_pilot")
+)
+\end{lstlisting}
+Compare the result with the baseline as follows:
+% GUIDE_AUDIT_KIND: user-template; requires a matching fitted object
+\begin{lstlisting}[language=R]
+summary(optFit)                      # one row per case, stage and attempt
+fullFitRI$summary$minus2ll           # baseline
+optFit$bestFit$summary$minus2ll      # best full-data fit (baseline included)
+optFit$all_minus2ll                  # -2LL of all full-data full fits
+identical(optFit$bestFit, fullFitRI) # TRUE: no attempt beat the baseline
+optFit$bestConvergedFit              # best fit that also passed convergence
+optFit$warnings; optFit$errors       # time-outs and failures per case
+\end{lstlisting}
+Differences in $-2LL$ below about 0.1 indicate the same optimum reached again.
+If \code{bestFit} is still the baseline after several jittered starts and
+other reference studies, this supports the baseline estimate; it does not prove
+that the global optimum was found.
+
+\paragraph{Identification warnings cannot be removed by restarts.}
+A warning such as
+\begin{lstlisting}[language={}]
+The data do not identify 1 direction of this model ...
+Not estimable as the model stands: rawtipredeffect_diff_eta2_eta1_TI40.
+\end{lstlisting}
+refers to a study effect: with dummy coding, \code{TI40} is the indicator of
+one primary study (the 40th dummy, not necessarily the study with ID 40;
+see \code{\$studyList} for the order), and \code{diff\_eta2\_eta1} is the
+covariance between \code{eta2} and \code{eta1} in the DIFFUSION matrix. The
+parameter is that study's deviation in this diffusion covariance, which the data
+of that study do not determine. Because this is a property of the model and the
+data rather than of the optimizer, no number of restarts or jittered starts can
+make it estimable. Inspect \code{fit\$identifiability} and consider
+\begin{itemize}[nosep]
+\item a sensitivity analysis that excludes the study, e.g.,
+  \code{candidateStudies = <original ID>, exclusion = "single"} with
+  \code{gambling = FALSE} (reported as a sensitivity analysis, not as a reason
+  to delete the study);
+\item refitting without study-specific diffusion, i.e.,
+  \code{ctmaFit(..., studyVarying = c("CINT", "T0VAR"))} instead of the default
+  \code{c("CINT", "DIFFUSION", "T0VAR")};
+\item for one or two processes, the experimental
+  \code{stationary = TRUE, determinedDiffusions = TRUE} specification described
+  in the next section.
+\end{itemize}
+
 
 \section{Stationary initialization and determined diffusion}
 The optional arguments \texttt{stationary=FALSE} and

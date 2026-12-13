@@ -67,8 +67,40 @@ absolute paths.
    (`~/SynologyDrive/R/CoTiMA2-Benchmark/<assistant>-<date>/`) and a tmux
    session whose name starts with your assistant name. Never touch other
    processes or tmux sessions.
+   Build the tarball for a check with `git archive --format=tar HEAD | tar -x`
+   in a temporary directory, never straight out of the worktree: in a linked
+   worktree `.git` is a file, `R CMD build` does not treat it as a VCS
+   directory, and the check reports
+   `NOTE  Found the following hidden files and directories: .git`.
 9. Talk to Christian in German; code comments, NEWS and commit messages in
    English; always give absolute paths.
+
+## 2a. Pre-commit hook (since 2026-12-13)
+
+Rule 3 is enforced by a Git hook. `.git/hooks/pre-commit` (a copy of the
+tracked `tools/git-hooks/pre-commit`) lives in the shared Git directory and
+therefore runs in every worktree. On branches named `deepseek/*`, `chatgpt/*`
+or `claude/*` it refuses a commit that changes
+
+- the `Version:` or `Date:` field of `DESCRIPTION`,
+- `NEWS.md` (write `docs/development/pending-news/<branch>.md` instead),
+- a package version constant in `R/zzz.R`.
+
+Other `DESCRIPTION` fields stay allowed on work branches, because a change can
+legitimately need a dependency (example: `Rcpp` in `Suggests` and a C++ note in
+`SystemRequirements` on `chatgpt/work`). Name such a field change in the
+pending-news file, so the integrator sees it. `main` and all other branches are
+not affected.
+
+The hook is local: a fresh clone (e.g. on ryzen1) does not have it. To install
+or update it in this repository:
+
+```sh
+cp tools/git-hooks/pre-commit .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
+
+Never bypass it with `git commit --no-verify` on a work branch.
 
 ## 3. Split the work by files
 
