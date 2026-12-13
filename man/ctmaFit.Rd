@@ -190,7 +190,7 @@ separate-study warning.}
 
 \item{scaleClus}{scale vector of cluster indicators - TRUE (default) yields avg. drift estimates, FALSE yields drift estimates of last cluster}
 
-\item{scaleMod}{scale moderator variables - TRUE (default) recommended for continuous and categorical moderators, to separate withing and betwen efeccts}
+\item{scaleMod}{scale moderator variables - TRUE (default) recommended for continuous and categorical moderators, to separate withing and betwen efeccts. Continuous moderators are standardised over the person rows of the wide data, so a study with more persons contributes proportionally more to the centre and the spread: the standardisation is case-weighted (person-weighted), not study-weighted. The recorded \code{moderatorCoding} reports the centre and the spread actually used.}
 
 \item{scaleTI}{scale TI predictors (default = FALSE). Does not change aggregated results anyway, just interpretation of effects for dummies representing primary studies.}
 
