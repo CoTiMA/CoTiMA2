@@ -1,3 +1,64 @@
+# CoTiMA2 0.17.9
+
+Opt-in joint raw-data synthesis for `ctmaPRaw()`, plus two raw-data defects that
+affected the legacy route as well.
+
+- New `method = "joint"` for `ctmaPRaw()`, with the additional arguments
+  `categorical`, `constraints` and `synthesisControl` appended to the existing
+  signature, so every positional call keeps working. Joint calibration starts
+  from the primary raw data and preserves all rows, the complete multiset of
+  missingness patterns, the pairwise N of every variable pair, the marginals of
+  every variable, and the declared within-wave tuples of `preserveJoint`. The
+  objective is a weighted pairwise-correlation distance; nominal and binary
+  variables enter through their own moves. Use of Rcpp and a C++ compiler is
+  optional and lazy: the engine is compiled on first need, cached for the
+  session, and a failure to compile stops the synthesis with an explicit error
+  instead of returning uncalibrated raw values.
+- Joint synthesis is not a disclosure-control method and makes no privacy
+  guarantee; it reproduces the observed joint distribution closely by design.
+  The limitations, the diagnostics and the optional dependencies are documented
+  in `docs/development/ctmaPRaw-joint-synthesis.md`.
+- `calibration` now distinguishes the requested budget from the executed work:
+  `proposals` and `accepted` count executed swaps, so a run with nothing to
+  calibrate (one wave, one variable) reported `proposals = 0` while
+  `calibration$control$proposals` said otherwise. `calibration$requested` and
+  `calibration$calibrated` make that state explicit.
+- Fixed: raw preparation dropped persons without time-varying observations.
+  Empty missingness patterns are retained now, while the legacy `minGroupN`
+  rules still apply to nonempty patterns. A call whose nonempty patterns all
+  fail still raises `ctma_synthesis_error`; empty patterns alone do not count as
+  a successful synthesis. All-NA columns that text readers infer as logical are
+  accepted.
+- Fixed: wide exports shifted later waves into earlier columns. Time columns now
+  describe the fixed scheduled grid. Long exports explicitly reject persons
+  without any observed occasion instead of silently dropping them.
+- Fixed: `tests/testthat/test-ctsem-version-contract.R` failed under
+  `R CMD check` because the `DESCRIPTION` lookup used the source-tree path only,
+  which does not exist for an installed package. It now falls back to
+  `system.file("DESCRIPTION", package = "CoTiMA2")`.
+- New tests: `test-ctma-praw-joint.R`, `test-ctma-praw-joint-review.R` (pins the
+  reviewed invariants: exact pairwise N and marginal multisets, one valid
+  `preserveJoint` check per wave, rejection of groups mixing time-varying and
+  TI variables, the `maxFeatures`/`maxTargets` errors) and
+  `test-ctma-praw-joint-fallback.R` (no compiler loaded when there is nothing to
+  calibrate, hard stop on a failing engine, engine cached per session). The C++
+  `legacy_variance` switch is documented as unused by the R wrapper.
+
+## Documentation
+
+- The User Guide has a new subsection "Improving a native ctsemjulia fit:
+  gambling = TRUE versus gambling = FALSE" in the section on systematic
+  optimization. It explains what the legacy randomized search varies, why
+  `backend = "ctsemjulia"` is rejected there (and that a native fit supplied
+  without `backend` is refitted with Stan, with `scaleTime` drawn from
+  `randomScaleTime`, i.e. 1 by default), and how to run a thorough systematic
+  search for a native fit with `gambling = FALSE`: jittered starts from the
+  baseline estimate, `quickCheck = FALSE` or promoted pilots, raised
+  `quickControl$fullMaxSeconds` and `timeBudget`, `referenceCandidates`, and how
+  to compare the result with the baseline. It also explains identification
+  warnings for study effects such as `rawtipredeffect_diff_eta2_eta1_TI40` and
+  why restarts cannot remove them. Documentation only; no code changed.
+
 # CoTiMA2 0.17.8
 
 Optimal time lag matrices are labelled, and the documentation of the moderator
