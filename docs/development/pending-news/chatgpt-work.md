@@ -13,6 +13,9 @@
   without any observed occasion instead of silently dropping them.
 - Document compatibility, constraints, diagnostics, optional dependencies and
   limitations in `docs/development/ctmaPRaw-joint-synthesis.md`.
+- Fix the ctsem contract test under `R CMD check`: the DESCRIPTION lookup used
+  the source-tree path only, so `checking tests` failed for an installed
+  package. It now falls back to `system.file("DESCRIPTION", package="CoTiMA2")`.
 - Review of the joint engine (masks, marginals, `preserveJoint` tuples, RNG
   restoration, resource limits) found no correctness defect. New
   `tests/testthat/test-ctma-praw-joint-review.R` pins the reviewed invariants:
