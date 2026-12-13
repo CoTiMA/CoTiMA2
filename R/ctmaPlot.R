@@ -1324,8 +1324,33 @@ ctmaPlot <- function(
   })
 }
 
+# A pooled native fit is recognised by class, by a retained single engine fit
+# of class ctJuliaFit, or by the backend recorded in argumentList. The class
+# alone is not reliable: a fit can lose its class attribute when a caller
+# rebuilds it or when it is stored and reloaded, and then it would be handed to
+# the legacy recovery, which cannot read the native estimate table.
+# A per-study list (ctmaInit()) is never pooled and keeps the legacy path.
+# An object that already carries usable `modelResults$DRIFT` needs no recovery,
+# and the backend it inherits says nothing about the plot branch: ctmaPower()
+# results record `backend = "ctsemjulia"` while plotting power curves.
+.ctmaPlotIsNativePooled <- function(x) {
+  if (inherits(x, "CoTiMAPooledJuliaFit")) return(TRUE)
+  if (!is.null(x$modelResults$DRIFT)) return(FALSE)
+  if (.ctmaStudyFitIsPerStudy(x)) return(FALSE)
+  fits <- x$studyFitList
+  if (.ctmaIsStudyFitObject(fits) && inherits(fits, "ctJuliaFit")) return(TRUE)
+  backend <- x$argumentList$backend
+  if (length(backend) == 1L && !is.na(backend) &&
+      identical(as.character(backend), "ctsemjulia")) return(TRUE)
+  FALSE
+}
+
 .ctmaPlotCompatible <- function(x) {
-  if (inherits(x, "CoTiMAPooledJuliaFit")) x <- .ctmaPlotNativePooled(x)
+  # Native pooled fits are recognised by shape, not only by class: a fit that
+  # lost its class attribute (rebuilt by a caller, stored and reloaded, or
+  # returned by a wrapper) must not fall into the legacy DRIFT recovery, which
+  # cannot read the native estimate table.
+  if (.ctmaPlotIsNativePooled(x)) x <- .ctmaPlotNativePooled(x)
   n <- as.integer(x$n.studies)[1]; nl <- as.integer(x$n.latent)[1]
   if (!is.finite(n) || n < 1 || !is.finite(nl) || nl < 1) stop(
     "The fitted object must supply positive n.studies and n.latent.", call. = FALSE)
@@ -1346,12 +1371,24 @@ ctmaPlot <- function(
   if (is.null(x$modelResults$DRIFT)) {
     table <- x$summary$estimates
     if (!is.data.frame(table) || n != 1L || !all(c("row", "col", "Mean") %in% names(table))) stop(
-      "This legacy fit does not contain recoverable DRIFT estimates.", call. = FALSE)
-    rows <- grep("^DRIFT(?:[ _]|$)", rownames(table), perl = TRUE)
+      paste0("This legacy fit does not contain recoverable DRIFT estimates (class ",
+        paste(class(x), collapse = "/"), ", branch legacy)."), call. = FALSE)
+    # Stan tables name the matrix in their rownames ("DRIFT V1toV1"); the native
+    # estimate table numbers its rows 1..n and carries the matrix name in a
+    # `matrix` column. Select by whichever is available.
+    if ("matrix" %in% names(table)) {
+      rows <- which(as.character(table$matrix) == "DRIFT")
+      cellLabels <- paste0("V", table$col[rows], "toV", table$row[rows])
+    } else {
+      rows <- grep("^DRIFT(?:[ _]|$)", rownames(table), perl = TRUE)
+      cellLabels <- sub("^DRIFT[ _]*", "", rownames(table)[rows])
+    }
     # Row-wise cell index, the order of every stored CoTiMA DRIFT vector.
     cells <- (table$row[rows] - 1L) * nl + table$col[rows]
     if (length(rows) != nl^2 || anyDuplicated(cells) || !setequal(cells, seq_len(nl^2))) stop(
-      "Legacy summary does not uniquely identify every DRIFT matrix cell.", call. = FALSE)
+      paste0("Legacy summary does not uniquely identify every DRIFT matrix cell (class ",
+        paste(class(x), collapse = "/"), ", branch legacy, ", length(rows),
+        " DRIFT rows for ", nl^2, " cells)."), call. = FALSE)
     recover <- function(tab) {
       v <- rep(NA_real_, nl^2); v[cells] <- as.numeric(tab$Mean[rows]); v
     }
@@ -1361,7 +1398,7 @@ ctmaPlot <- function(
       x$modelResults$DRIFToriginal_time_scale <- recover(original)
     }
     labels <- rep(NA_character_, nl^2)
-    labels[cells] <- sub("^DRIFT[ _]*", "", rownames(table)[rows])
+    labels[cells] <- cellLabels
     x$parameterNames$DRIFT <- labels
     message("Using population/reference DRIFT point estimates recovered from the legacy summary; these are not study-specific curves.")
   }
