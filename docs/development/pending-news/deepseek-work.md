@@ -31,3 +31,9 @@ Move these bullets into `NEWS.md` at integration (new version, English).
   per-study list, usable `modelResults`), the `matrix`-column recovery with an
   asymmetric drift that catches a column-wise mapping, the reported MANIFEST
   shape, and the enriched error message.
+- Validated with a real engine fit on ryzen1 (CoTiMA2 0.17.9, ctsem 4.0.0,
+  `CoTiMAstudyList_3`, `n.latent = 2`, `indVarying = "MANIFEST"`, 4 cores;
+  `ctmaInit()` 8 s, `ctmaFit()` 7.1 s): the fit as returned draws 4 pages, and
+  the same fit with the `CoTiMAPooledJuliaFit` class removed also draws 4 pages.
+  The pre-fix code (3c9d0a0) reproduces the reported error on the same fit:
+  "Legacy summary does not uniquely identify every DRIFT matrix cell."
