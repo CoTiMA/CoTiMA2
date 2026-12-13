@@ -67,6 +67,11 @@ absolute paths.
    (`~/SynologyDrive/R/CoTiMA2-Benchmark/<assistant>-<date>/`) and a tmux
    session whose name starts with your assistant name. Never touch other
    processes or tmux sessions.
+   Build the tarball for a check with `git archive --format=tar HEAD | tar -x`
+   in a temporary directory, never straight out of the worktree: in a linked
+   worktree `.git` is a file, `R CMD build` does not treat it as a VCS
+   directory, and the check reports
+   `NOTE  Found the following hidden files and directories: .git`.
 9. Talk to Christian in German; code comments, NEWS and commit messages in
    English; always give absolute paths.
 

@@ -5,10 +5,24 @@
 # installs cleanly against ctsem 3.x and fails only when a fit or a moderator
 # plot is attempted. These tests are engine-free and cost milliseconds.
 
-declared_ctsem_minimum <- function() {
-  description <- read.dcf(
-    testthat::test_path("..", "..", "DESCRIPTION")
+description_file <- function() {
+  # Under R CMD check the tests run against the installed package, where the
+  # source tree layout ("tests/testthat/../..") does not exist. `system.file()`
+  # resolves to the source directory under pkgload::load_all() and to the
+  # installed package under R CMD check, so both routes are tried.
+  candidates <- c(
+    testthat::test_path("..", "..", "DESCRIPTION"),
+    system.file("DESCRIPTION", package = "CoTiMA2")
   )
+  candidates <- candidates[nzchar(candidates) & file.exists(candidates)]
+  if (!length(candidates)) return(NULL)
+  candidates[[1L]]
+}
+
+declared_ctsem_minimum <- function() {
+  path <- description_file()
+  if (is.null(path)) return(NULL)
+  description <- read.dcf(path)
   depends <- description[1L, "Depends"]
   match <- regmatches(
     depends, regexpr("ctsem \\(>= [0-9.]+\\)", depends)
