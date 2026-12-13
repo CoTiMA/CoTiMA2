@@ -46,11 +46,11 @@
   }
   if(any(target_from_groups != empNMat))
     stop('Pattern totals do not reproduce the original N matrix.')
-  blocks<-list(); audit<-list()
+  blocks<-list(); audit<-list(); informative<-0L
   for(i in seq_along(summaries)) {
     g<-summaries[[i]]; ix<-g$columns; n<-g$N
     reason<-NULL; block<-NULL; errs<-c(NA_real_,NA_real_); cor_error<-NA_real_
-    if(!length(ix)) reason<-'no observed analysis variables'
+    if(!length(ix)) {block<-matrix(NA_real_,n,p);errs<-c(0,0)}
     else if(n<minGroupN) reason<-'below minGroupN'
     else {
       block<-tryCatch({
@@ -99,17 +99,27 @@
         full<-matrix(NA_real_,n,p); full[,ix]<-B; full
       },error=function(e) {reason<<-paste('synthesis failure:',conditionMessage(e));NULL})
     }
-    if(!is.null(block)) blocks[[length(blocks)+1L]]<-block
+    if(!is.null(block)) {
+      blocks[[length(blocks)+1L]]<-block
+      # empty patterns carry no information; they alone do not count as a synthesis
+      if(length(ix)) informative<-informative+1L
+    }
     audit[[i]]<-data.frame(group=i,N_original=n,N_synthetic=if(is.null(block)) 0 else n,
       observed_columns=paste(column_names[ix],collapse=';'),
       status=if(is.null(reason)) 'retained' else reason,
       max_mean_error=errs[1],max_covariance_error=errs[2],
       max_correlation_error=cor_error)
   }
-  if(!length(blocks)) stop(structure(
+  # Fail when nothing but empty patterns would remain although persons with
+  # observations exist; an input without any observation keeps its empty rows.
+  has_observed<-any(vapply(summaries,function(g) length(g$columns)>0L && g$N>0,logical(1)))
+  if(!length(blocks) || (!informative && has_observed)) {
+    failed_audit<-do.call(rbind, audit); failed_audit$N_synthetic<-0
+    stop(structure(
     list(message='No groups could be synthesized; see the error audit field.',
-         call=NULL, status='no_groups', audit=do.call(rbind, audit)),
+         call=NULL, status='no_groups', audit=failed_audit),
     class=c('ctma_synthesis_error', 'error', 'condition')))
+  }
   Y<-do.call(rbind,blocks);Y<-Y[sample.int(nrow(Y)),,drop=FALSE];colnames(Y)<-column_names
   N<-crossprod(1L*(!is.na(Y)));lost<-empNMat-N
   if(any(lost<0)) stop('INTERNAL ERROR: synthesized pairwise N exceeds original.')

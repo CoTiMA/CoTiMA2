@@ -34,12 +34,12 @@ Imports: Matrix (>= 1.7.3), MBESS (>= 5.0.1), crayon (>= 1.3.4), psych
         abind (>= 1.4-5), openxlsx (>= 4.2.2), zcurve (>= 1.0.7),
         scholar (>= 0.2.0), stringi (>= 1.0.7), MASS, parallelly,
         methods
-Suggests: lpSolve, officer, flextable, expm, xml2, testthat (>= 3.0.0),
+Suggests: Rcpp, lpSolve, officer, flextable, expm, xml2, testthat (>= 3.0.0),
         rstan (>= 2.32.0), JuliaCall, JuliaConnectoR, posterior, knitr,
         withr, callr, ps
 VignetteBuilder: knitr
 SystemRequirements: Julia (>= 1.10) for the optional Julia estimation
-        backend
+        backend; a C++ compiler for optional joint raw-data synthesis
 Config/testthat/edition: 3
 Config/roxygen2/version: 8.1.0
 NeedsCompilation: no

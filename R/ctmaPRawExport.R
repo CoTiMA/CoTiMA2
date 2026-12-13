@@ -203,11 +203,11 @@
 
 # Reads the primary raw data (CoTiMA wide format: <variable>_T<k>, optional
 # dT<k>, optional id and time-independent predictors) and computes all moments
-# needed for missingness-pattern synthesis. The original values never leave
-# this function; only aggregate moments are returned.
+# needed for legacy missingness-pattern synthesis. The joint path instead
+# returns cleaned analysis values to the private empirical-calibration engine.
 .ctmaPRawPrepareRawData <- function(primaryRawData, activeDirectory, missingIn,
                                     includeTIPreds, binaries, delta_t,
-                                    keepIntegerTime=TRUE) {
+                                    keepIntegerTime=TRUE, joint=FALSE) {
   d <- .ctmaPRawReadFile(paste0(activeDirectory, primaryRawData))
   nm <- colnames(d)
 
@@ -280,6 +280,9 @@
 
   columnNames <- c(tvNames, tiNames)
   X <- d[, columnNames, drop=FALSE]
+  # Text readers infer logical type for a column containing only NA.
+  for (v in columnNames) if (is.logical(X[[v]]) && all(is.na(X[[v]])))
+    X[[v]] <- as.numeric(X[[v]])
   nonNumeric <- columnNames[!vapply(X, is.numeric, logical(1))]
   if (length(nonNumeric))
     stop("Synthesized columns must be numeric; recode: ",
@@ -287,13 +290,12 @@
   X <- as.matrix(X)
   X[X %in% missingIn] <- NA
   X[!is.finite(X)] <- NA
+  if (joint) rawObservedBeforeTime <- sum(!is.na(X))
   # time point k is missing for cases whose interval dT<k> is 0.001 ...
   if (!is.null(dTmissing)) for (k in seq_len(Tpoints - 1L))
     X[which(dTmissing[, k]), paste0(vars, "_T", k)] <- NA
   # ... and for all cases if delta_t[k] is 0.001
   for (k in .ctmaPRawMissingWaves(delta_t)) X[, paste0(vars, "_T", k - 1L)] <- NA
-  keep <- rowSums(!is.na(X[, tvNames, drop=FALSE])) > 0
-  X <- X[keep, , drop=FALSE]
   if (!nrow(X)) stop("primaryRawData contains no observed time-varying values.",
                      call.=FALSE)
 
@@ -308,13 +310,18 @@
   }, logical(1))
   fam <- c(rep(binaries, length.out=length(tvNames)), as.numeric(tiBinary))
 
+  if (joint) return(list(data=X, binaries=fam, columnNames=columnNames,
+    integerTime=integerTime, timeMaskedCells=rawObservedBeforeTime-sum(!is.na(X)),
+    layout=list(tvNames=tvNames, vars=vars, n.var=n.var, Tpoints=Tpoints,
+      tiNames=tiNames, delta_t=delta_t, columnOrder=seq_along(columnNames))))
+
   observed <- !is.na(X)
   key <- apply(observed, 1L, function(r) paste(as.integer(r), collapse=""))
   groups <- split(seq_len(nrow(X)), factor(key, levels=unique(key)))
   summaries <- lapply(groups, function(rows) {
     cols <- which(observed[rows[1L], ])
     Y <- X[rows, cols, drop=FALSE]
-    S <- if (length(rows) > 1L) stats::cov(Y) else matrix(0, length(cols), length(cols))
+    S <- if (length(rows) > 1L && length(cols)) stats::cov(Y) else matrix(0, length(cols), length(cols))
     list(N=length(rows), columns=cols, mean=unname(colMeans(Y)), covariance=unname(S))
   })
   names(summaries) <- NULL
@@ -399,9 +406,8 @@
 }
 
 # Builds the export data set. Wide: time-varying variables, TI predictors,
-# then T0..Tk and dT1..dTk (last). When time columns are requested, waves
-# missing entirely for a case are skipped, as in ctmaInit, so that the time
-# columns describe the observed occasions. Long: id, time, [dT], variables,
+# then T0..Tk and dT1..dTk (last), on a fixed wave grid. Missing waves
+# are never shifted into earlier columns. Long: id, time, [dT], variables,
 # TI predictors (one row per observed occasion), as required by ctsem.
 .ctmaPRawExportData <- function(data, layout, exportFormat, includeTimePoints,
                                 includeTimeIntervals) {
@@ -413,8 +419,6 @@
   # time points announced as missing by an interval of 0.001 are exported as missing
   for (k in .ctmaPRawMissingWaves(layout$delta_t))
     X[, tvNames[((k - 1L) * layout$n.var + 1L):(k * layout$n.var)]] <- NA
-  keep <- rowSums(!is.na(X[, tvNames, drop=FALSE])) > 0
-  X <- X[keep, , drop=FALSE]
   n <- nrow(X)
   ids <- seq_len(n)
 
@@ -422,7 +426,7 @@
   if (exportFormat == "wide" && !addTime) return(as.data.frame(X))
 
   Tpoints <- layout$Tpoints; n.var <- layout$n.var
-  if (is.null(layout$delta_t))
+  if (is.null(layout$delta_t) && Tpoints>1L)
     stop("Time intervals are unknown. Supply delta_t or dT columns in primaryRawData.",
          call.=FALSE)
   times <- c(0, cumsum(layout$delta_t))
@@ -433,24 +437,17 @@
   if (n == 1L) observedWave <- matrix(observedWave, nrow=1L)
 
   if (exportFormat == "wide") {
-    tv <- matrix(NA_real_, n, length(tvNames), dimnames=list(NULL, tvNames))
-    Tm <- matrix(NA_real_, n, Tpoints, dimnames=list(NULL, paste0("T", seq_len(Tpoints) - 1L)))
-    for (i in seq_len(n)) {
-      w <- which(observedWave[i, ])
-      for (s in seq_along(w)) {
-        tv[i, waveCols[[s]]] <- X[i, waveCols[[w[s]]]]
-        Tm[i, s] <- times[w[s]]
-      }
-    }
-    out <- cbind(tv, X[, tiNames, drop=FALSE])
-    if (isTRUE(includeTimePoints)) out <- cbind(out, Tm)
-    if (isTRUE(includeTimeIntervals)) {
-      dTm <- Tm[, -1L, drop=FALSE] - Tm[, -Tpoints, drop=FALSE]
-      colnames(dTm) <- paste0("dT", seq_len(Tpoints - 1L))
-      out <- cbind(out, dTm)
-    }
-    return(as.data.frame(out))
+    # Fixed wave grid: missing T0/T1 must never relabel T2 as an earlier wave.
+    # Times describe the common schedule; dT contains adjacent scheduled gaps.
+    out <- as.data.frame(X)
+    if (isTRUE(includeTimePoints)) for (k in seq_len(Tpoints))
+      out[[paste0("T", k-1L)]] <- rep(times[k], n)
+    if (isTRUE(includeTimeIntervals) && Tpoints>1L) for (k in seq_len(Tpoints-1L))
+      out[[paste0("dT", k)]] <- rep(layout$delta_t[k], n)
+    return(out)
   }
+  if (any(rowSums(observedWave)==0L))
+    stop("Long export cannot represent persons with no observed time-varying values. Use wide export or include an observed presence indicator; no persons were removed from the synthesized data.", call.=FALSE)
 
   rows <- which(observedWave, arr.ind=TRUE)
   rows <- rows[order(rows[, 1L], rows[, 2L]), , drop=FALSE]

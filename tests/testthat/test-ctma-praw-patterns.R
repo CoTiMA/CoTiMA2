@@ -52,7 +52,9 @@ test_that('pattern synthesis handles singleton, constant and unobserved columns'
   expect_true(all(na.omit(a$data$V1) %in% 0:1))
   expect_true(all(na.omit(a$data$V2)==3))
   expect_true(all(is.na(a$data$V3)))
-  expect_equal(a$audit$N_synthetic,c(30,20,0))
+  # since the 2026-12-13 row fix, an empty pattern is retained as all-NA rows
+  expect_equal(a$audit$N_synthetic,c(30,20,2))
+  expect_identical(nrow(a$data), 52L)
   err <- tryCatch(ctmaPRaw(r,empNMat=n,binaries=c(1,0,0),matrixType='correlation',
                            patternSummaries=g,minGroupN=100),error=identity)
   expect_s3_class(err,'ctma_synthesis_error')

@@ -32,7 +32,12 @@ ctmaPRaw(
   includeTimeIntervals = FALSE,
   keepIntegerVariables = TRUE,
   keepIntegerTime = TRUE,
-  keepRangeOfVariables = TRUE
+  keepRangeOfVariables = TRUE,
+  ...,
+  method = "legacy",
+  categorical = NULL,
+  constraints = NULL,
+  synthesisControl = list()
 )
 }
 \arguments{
@@ -122,6 +127,25 @@ dT column instead of its mean when all intervals are integers (default TRUE).}
 \item{includeTimeIntervals}{Add time intervals dT1, dT2, ... to a wide export
 (and a dT column to a long export). Both require export; otherwise a warning
 is issued and they are ignored.}
+\item{...}{Reserved argument separator. Extra arguments are rejected. Existing
+argument abbreviations retain their matching; new arguments require full names.}
+
+\item{method}{"legacy" (default) uses established moment synthesis; "joint"
+explicitly selects constrained joint synthesis from primaryRawData.}
+
+\item{categorical}{For joint synthesis, a named list of numeric category levels
+(NULL infers levels), or character vector of base variable/TI predictor names.
+Do not also declare the same time-varying variable binary.}
+
+\item{constraints}{For joint synthesis, a list with preserveJoint: a list of
+disjoint groups of variable names. Observed tuples are preserved per wave.
+All-TI groups are supported; mixed TI/time-varying groups are not.}
+
+\item{synthesisControl}{Named joint controls: missingness="preserve",
+calibration="pairwise", proposals=100000L, diagnostics="full" or "summary",
+minCategoryCount=10L, nominalWindow=1L, nominalWeight=0.15,
+maxFeatures=2000L, maxTargets=100000L. proposals=0 initializes only,
+without compiling the optional engine. Unknown controls are errors.}
 }
 \value{
 A list containing data, problems, lostN, overallLostN and relativeLostN.
@@ -173,13 +197,28 @@ This is an explicit synthesis API; ctmaInit's automatic covariance-input route
 retains its historical Gaussian behavior. For mixed analyses, synthesize first
 and supply the resulting data through the raw-data workflow.
 
-No original rows or identifiers are copied; analysis variables are synthesized
+In the legacy moment routes, no original rows or identifiers are copied; analysis variables are synthesized
 from aggregate moments. Binary and constant values necessarily coincide with
 original values, and moment synthesis is no formal privacy guarantee. Time points and intervals are
 study-level values (one interval per pair of occasions), because individual
 intervals cannot be synthesized from moments. If time columns are requested in
-wide format, occasions missing entirely for a case are skipped, as in ctmaInit,
-so that T and dT describe the observed occasions.
+wide format, columns remain on a fixed wave grid: T gives common scheduled
+times and dT adjacent scheduled intervals. Long output uses observed-occasion
+gaps and rejects persons without observed occasions rather than dropping them.
+}
+
+\section{Joint raw-data synthesis}{
+The opt-in joint method retains every input row and the complete missingness
+pattern multiset after missing-code/0.001-interval processing, with exact pairwise N.
+Legacy minGroupN and mixed-solver controls do not apply. Empirical marginal values
+are reassigned, preserving supports and ranges even if their flags are FALSE.
+A regularized Gaussian rank initialization is followed by constrained swaps.
+Nominal codes are represented by dummy indicators: primary correlation matrices
+have NA in nominal rows/columns; full dummy diagnostics are in calibration$targets.
+Rcpp and a C++ compiler are optional dependencies used only for positive-budget
+joint calibration. Identifiers and a source row mapping are not returned, but
+individual values, within-wave tuples and rare missingness patterns are reused.
+This is not formal anonymization or a guarantee of equivalent fitted models.
 }
 \examples{
 set.seed(12)
