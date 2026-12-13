@@ -194,6 +194,15 @@ syn$constraintChecks
 syn$calibration$targets
 ```
 
+`calibration$proposals` and `calibration$accepted` count what the engine
+actually executed, so both are zero when the run had nothing to calibrate
+(for example a single wave with a single variable) even though a positive
+budget was requested. `calibration$requested` repeats the requested budget and
+`calibration$calibrated` states whether the engine ran at all; `initial_loss`
+and `final_loss` are `NA` in that case. The C++ routine carries an internal
+`legacy_variance` switch for the older variance floor, which the R wrapper
+never sets: it is always `FALSE` and has no user-facing effect.
+
 The binary vector follows variable order at T0 and is repeated over waves. It is
 not a selector for every second column regardless of the supplied layout.
 

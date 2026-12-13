@@ -253,7 +253,12 @@
   audit<-do.call(rbind,lapply(seq_along(groups),function(i){rr<-groups[[i]];data.frame(group=i,N_original=length(rr),N_synthetic=length(rr),observed_columns=paste(colnames(X)[!is.na(X[rr[1L],])],collapse=";"),status="retained",max_mean_error=NA_real_,max_covariance_error=NA_real_,max_correlation_error=NA_real_)}))
   calibration<-list(control=control,initial_loss=if(is.null(ans))NA_real_ else ans$initial_loss,
     final_loss=if(is.null(ans))NA_real_ else ans$final_loss,
-    proposals=if(is.null(ans))0L else ans$proposals,accepted=if(is.null(ans))0L else ans$accepted)
+    # `proposals` and `accepted` count what the engine actually executed; a run
+    # with nothing to calibrate (or proposals=0) executes none. `requested` keeps
+    # the budget from the control block and `calibrated` says whether the engine
+    # ran, so the report cannot look like a zero-budget request.
+    proposals=if(is.null(ans))0L else ans$proposals,accepted=if(is.null(ans))0L else ans$accepted,
+    requested=control$proposals,calibrated=!is.null(ans))
   if(control$diagnostics=="full") {
     # Independently recompute from final data, including initialization-only runs.
     feature<-function(m,k){z<-m[,f$column[k]];if(is.finite(f$level[k]))z<-ifelse(is.na(z),NA,as.numeric(z==f$level[k]));z}

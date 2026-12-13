@@ -16,6 +16,15 @@
 - Fix the ctsem contract test under `R CMD check`: the DESCRIPTION lookup used
   the source-tree path only, so `checking tests` failed for an installed
   package. It now falls back to `system.file("DESCRIPTION", package="CoTiMA2")`.
+- Report the requested calibration budget: `calibration$proposals` and
+  `accepted` count executed swaps, so a run with nothing to calibrate (one wave,
+  one variable) reported `proposals = 0` while `calibration$control$proposals`
+  said otherwise. `calibration$requested` and `calibration$calibrated` now make
+  that state explicit. New `tests/testthat/test-ctma-praw-joint-fallback.R` also
+  pins that such a run loads no compiler, that a failing engine stops the
+  synthesis instead of returning raw values, and that the compiled engine is
+  cached per session. The C++ `legacy_variance` switch is documented as unused
+  by the R wrapper (always `FALSE`).
 - Review of the joint engine (masks, marginals, `preserveJoint` tuples, RNG
   restoration, resource limits) found no correctness defect. New
   `tests/testthat/test-ctma-praw-joint-review.R` pins the reviewed invariants:
