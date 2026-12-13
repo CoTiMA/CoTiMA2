@@ -1,4 +1,31 @@
-# CoTiMA2 0.17.6
+# CoTiMA2 0.17.7
+
+The ctsem version contract. No behaviour change for a supported ctsem.
+
+- `DESCRIPTION` declared `ctsem (>= 3.11.1)`, although 0.17.x is written against
+  ctsem 4.x: the native Julia backend (`backend=`, `intoverpop`,
+  `optimcontrol`, `sampleControl`) and the internals `.ctBackendPopArrays`,
+  `.ctBackendConstrained` and `.ctBackendSummary` do not exist in ctsem 3.x.
+  With ctsem 3.11.1 the package therefore installed cleanly and failed only
+  when a fit or a moderator plot was attempted. The requirement is now
+  `ctsem (>= 4.0.0)`.
+- New `tests/testthat/test-ctsem-version-contract.R` (9 assertions, no engine)
+  pins the contract: the `DESCRIPTION` minimum is at least 4.0.0, the installed
+  ctsem satisfies it, the three internals plus `getparnames` still exist,
+  `ctFit()` still accepts every argument CoTiMA2 passes (`datalong`, `model`,
+  `backend`, `optimcontrol`, `sampleControl`, `intoverpop`, `stationary`,
+  `priors`, `verbose`, `cores`), and the twelve ctsem functions CoTiMA2 calls
+  are still exported. Before the `DESCRIPTION` fix the file reported 8 passes
+  and 1 failure.
+- Context for the next upgrade: ctsem `master` carried unreleased commits up to
+  2026-12-13 while still declaring `Version: 4.0.0, Date: 2026-10-14`, i.e. ctsem
+  develops without version bumps. Those commits rename `manifestMixture$share`
+  to `proportion`, remove WIENER's `delayed`/`maxdelay` columns, and replace
+  `manifestMixture` by `TDrandom`. CoTiMA2 is validated against the released
+  4.0.0; do not install ctsem from `master` and then attribute failures to
+  CoTiMA2. The tests above are what turns such a mismatch into a clear message
+  instead of a cryptic one at fit time.
+
 
 Documentation and tests for the native sampler and optimizer controls. No
 behaviour change.
