@@ -15,3 +15,4 @@
 ^tests/testthat/Rplots[.]pdf$
 ^tests/testthat/testthat-problems[.]rds$
 ^tests/user_guide_examples$
+^\.worktrees$

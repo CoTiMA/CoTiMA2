@@ -1,0 +1,103 @@
+# Parallel work on CoTiMA2 with several AI assistants (from 2026-12-13)
+
+Christian works on CoTiMA2 with DeepSeek, ChatGPT and Claude at the same time.
+This file sets the rules, so that the assistants do not overwrite each other's
+work. It complements `docs/development/HANDOVER-20261212.md` (state of the code,
+conventions, open items) and the local, untracked
+`/Users/cdormann/SynologyDrive/Synology Drive/CHRISTIAN/TEXTE/METHODEN/R/GitHub CoTiMA2/AGENTS.md`.
+
+## 1. Folders and branches
+
+Every assistant has its own folder (a `git worktree`) and its own branch. All
+three share the same Git repository, so commits are visible to everyone at
+once, but no assistant changes another assistant's working files.
+
+| Assistant | Folder | Branch |
+|---|---|---|
+| Integration (Claude, or whoever Christian names) | `/Users/cdormann/SynologyDrive/Synology Drive/CHRISTIAN/TEXTE/METHODEN/R/GitHub CoTiMA2` | `main` |
+| DeepSeek | `/Users/cdormann/SynologyDrive/Synology Drive/CHRISTIAN/TEXTE/METHODEN/R/GitHub CoTiMA2/.worktrees/deepseek` | `deepseek/work` |
+| ChatGPT | `/Users/cdormann/SynologyDrive/Synology Drive/CHRISTIAN/TEXTE/METHODEN/R/GitHub CoTiMA2/.worktrees/chatgpt` | `chatgpt/work` |
+
+`.worktrees/` is listed in `.Rbuildignore` and in the local `.git/info/exclude`,
+so it never appears in `git status` of `main` and never ends up in a tarball.
+Never delete a `.worktrees` folder by hand; only `git worktree remove` does that
+cleanly, and only with Christian's approval.
+
+`AGENTS.md` and `docs/development/HANDOVER-20261211.md` are **not** tracked by
+Git and therefore exist only in the main folder. Read them there, using the
+absolute paths.
+
+## 2. Rules for every assistant
+
+1. Work only in your own folder and commit only on your own branch. Never
+   `git checkout`, `git switch`, `git reset`, `git stash`, `git clean` or
+   `git rebase` in another assistant's folder or on another branch.
+2. Before every commit: `git status --short`, then `git add` only the files you
+   changed yourself (no `git add -A`, no `git commit -a`).
+3. **Do not touch** `DESCRIPTION` (Version/Date) and the top of `NEWS.md` on a
+   work branch. Both are edited by every release and would conflict at every
+   merge. Write your change log entry instead into your own file
+   `docs/development/pending-news/<branch name with - instead of />.md`
+   (e.g. `deepseek-work.md`), in the NEWS style (English, bullet points).
+   Version numbers are assigned only on `main` during integration.
+4. Do not push without Christian's explicit approval. Push only your own branch
+   (`git push -u origin deepseek/work`), never `main`. Before asking, show
+   `git log --oneline origin/<branch>..<branch>` (or the full branch log for a
+   first push), so Christian sees exactly what goes out.
+5. Do not install the package (`R CMD INSTALL`, `devtools::install()`,
+   `remotes::install_*`): all folders share one R library, so an install from
+   one branch replaces the package for everyone. Load with
+   `pkgload::load_all("<your folder>")`.
+6. Never run `roxygen2::roxygenise()`/`devtools::document()`. The Mac roxygen
+   drops two S3 methods from `NAMESPACE`; edit `man/*.Rd` by hand.
+7. Every change gets a test that fails before the change and passes after it.
+   Run the full suite in your folder before you report a result:
+
+   ```r
+   pkgload::load_all("<your folder>", quiet = TRUE)
+   testthat::set_max_fails(Inf)
+   r <- as.data.frame(testthat::test_dir("<your folder>/tests/testthat",
+     reporter = "silent", stop_on_failure = FALSE))
+   c(files = length(unique(r$file)), assertions = sum(r$nb),
+     failed = sum(r$failed), errors = sum(r$error))
+   ```
+8. ryzen1: ask Christian before every compute-heavy run, check free cores first
+   (`ssh -o BatchMode=yes ryzen1 'nproc; uptime'`), use at most the approved
+   number of threads, a build directory of your own
+   (`~/SynologyDrive/R/CoTiMA2-Benchmark/<assistant>-<date>/`) and a tmux
+   session whose name starts with your assistant name. Never touch other
+   processes or tmux sessions.
+9. Talk to Christian in German; code comments, NEWS and commit messages in
+   English; always give absolute paths.
+
+## 3. Split the work by files
+
+Two branches that change the same lines conflict at the merge. Christian gives
+each assistant a task in a different area. Example split from the open items in
+`HANDOVER-20261212.md`, section 5:
+
+- Plotting (`R/ctmaPlot*.R`, plot tests): uncertainty band (item 1), funnel,
+  forest and power plots with `col`/`lty`/`lwd`/`type`/`pch` (item 8).
+- Fitting/equality (`R/ctmaEqual.R`, `R/ctmaFit.R`): `ctmaEqual()` multi-start
+  and the legacy Julia message (item 3), `ctmaBiG()` per-study fits (item 6).
+
+If a task needs a shared file anyway (`R/ctmaPlot.R`, `R/ctmaFit.R`, the User
+Guide, `man/ctmaPlot.Rd`), say so to Christian before you start.
+
+## 4. Integration into `main`
+
+Only the integrating assistant merges, and only on Christian's request:
+
+1. `git merge --no-ff deepseek/work` (then `chatgpt/work`) in the main folder.
+2. Resolve conflicts, move the `pending-news` entries into `NEWS.md` under a new
+   version, bump `DESCRIPTION` (Version, Date), delete the merged
+   `pending-news` files.
+3. Run the full suite, then `R CMD check --no-manual` on ryzen1 (with approval),
+   copy the tarball to the main folder, push `main` (with approval).
+4. The work branches then continue from the new `main`:
+   `git merge main` in their own folder (no rebase on an already pushed branch).
+
+## 5. State when this was set up
+
+`main` at `a5929a0` (0.17.7, ctsem >= 4.0.0, DeepSeek) plus this file and the
+`.Rbuildignore` entry. Both work branches start from that commit.
