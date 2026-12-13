@@ -1,0 +1,40 @@
+#!/bin/sh
+# CoTiMA2 parallel-work guard (see docs/development/PARALLEL-WORK-20261213.md).
+# On the work branches of the assistants (deepseek/*, chatgpt/*, claude/*) a
+# commit must not change the release metadata, which is assigned only on main
+# during integration:
+#   - the Version: or Date: field of DESCRIPTION (dependency fields are allowed),
+#   - NEWS.md (use docs/development/pending-news/<branch>.md instead),
+#   - a package version constant in R/zzz.R.
+# Installed from tools/git-hooks/pre-commit into the shared .git/hooks, so it
+# applies to every worktree.
+
+branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || exit 0
+case "$branch" in
+  deepseek/*|chatgpt/*|claude/*) ;;
+  *) exit 0 ;;
+esac
+
+problems=""
+if git diff --cached -U0 -- DESCRIPTION | grep -Eq '^[-+](Version|Date):'; then
+  problems="$problems
+  - DESCRIPTION: the Version: or Date: field was changed"
+fi
+if ! git diff --cached --quiet -- NEWS.md; then
+  problems="$problems
+  - NEWS.md was changed (write docs/development/pending-news/$(echo "$branch" | tr '/' '-').md instead)"
+fi
+if git diff --cached -U0 -- R/zzz.R | grep -Eq '^[-+].*(ctma_package_version|[Vv]ersion[^ ]* *(<-|=) *"[0-9])'; then
+  problems="$problems
+  - R/zzz.R: a package version constant was changed"
+fi
+
+[ -z "$problems" ] && exit 0
+cat >&2 <<MSG
+Commit refused on work branch '$branch':$problems
+
+Version numbers and NEWS.md are assigned only on main during integration.
+See docs/development/PARALLEL-WORK-20261213.md, sections 2 and 4.
+Unstage the file(s) with: git restore --staged <file>
+MSG
+exit 1

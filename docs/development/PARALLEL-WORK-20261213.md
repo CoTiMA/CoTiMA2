@@ -70,6 +70,33 @@ absolute paths.
 9. Talk to Christian in German; code comments, NEWS and commit messages in
    English; always give absolute paths.
 
+## 2a. Pre-commit hook (since 2026-12-13)
+
+Rule 3 is enforced by a Git hook. `.git/hooks/pre-commit` (a copy of the
+tracked `tools/git-hooks/pre-commit`) lives in the shared Git directory and
+therefore runs in every worktree. On branches named `deepseek/*`, `chatgpt/*`
+or `claude/*` it refuses a commit that changes
+
+- the `Version:` or `Date:` field of `DESCRIPTION`,
+- `NEWS.md` (write `docs/development/pending-news/<branch>.md` instead),
+- a package version constant in `R/zzz.R`.
+
+Other `DESCRIPTION` fields stay allowed on work branches, because a change can
+legitimately need a dependency (example: `Rcpp` in `Suggests` and a C++ note in
+`SystemRequirements` on `chatgpt/work`). Name such a field change in the
+pending-news file, so the integrator sees it. `main` and all other branches are
+not affected.
+
+The hook is local: a fresh clone (e.g. on ryzen1) does not have it. To install
+or update it in this repository:
+
+```sh
+cp tools/git-hooks/pre-commit .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+```
+
+Never bypass it with `git commit --no-verify` on a work branch.
+
 ## 3. Split the work by files
 
 Two branches that change the same lines conflict at the merge. Christian gives
