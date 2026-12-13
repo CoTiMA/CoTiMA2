@@ -25,7 +25,7 @@ test_that("ctmaPRaw synthesizes from primary raw data and exports wide data", {
                                  "T0", "T1", "dT1"))
   expect_true(all(out$sex %in% c(0, 1)))
   expect_true(all(out$V2_T0 %in% c(0, 1, NA)))
-  expect_false(any(out$V1_T0 %in% d$V1_T0))
+  expect_false(any(out$V1_T0[!is.na(out$V1_T0)] %in% d$V1_T0))
   expect_equal(res$exportFile, paste0(dir, "/syn.csv"))
   expect_true(all(out$T0 == 0 | is.na(out$T1)))
   expect_true(all(res$lostN >= 0))
@@ -176,7 +176,10 @@ test_that("an interval of 0.001 marks a missing time point", {
   expect_equal(res$N["V1_T1", "V1_T1"], 90)
   w <- readRDS(file.path(dir, "w.rds"))
   expect_false(any(w[, c("dT1", "dT2")] == 0.001, na.rm = TRUE))
-  expect_true(all(w$dT1 %in% c(2, 5)))      # 2, or 2 + 3 after skipping T1
+  expect_true(all(w$dT1 == 2))             # scheduled grid: T1 is not shifted
+  expect_true(all(w$dT2 == 3))
+  expect_equal(sum(is.na(w$V1_T1)), 30)
+  expect_true(all(!is.na(w$V1_T2)))
   # delta_t = 0.001 for all cases: T2 is exported as missing
   X <- Y; colnames(X) <- names(d)[1:6]
   suppressMessages(ctmaPRaw(empCovMat = cov(X), empN = n, activeDirectory = dir,

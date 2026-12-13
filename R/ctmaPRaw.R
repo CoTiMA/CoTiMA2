@@ -100,13 +100,36 @@
 #' retains its historical Gaussian behavior. For mixed analyses, synthesize first
 #' and supply the resulting data through the raw-data workflow.
 #'
-#' No original rows or identifiers are copied; analysis variables are synthesized
+#' In the legacy moment routes, no original rows or identifiers are copied; analysis variables are synthesized
 #' from aggregate moments. Binary and constant values necessarily coincide with
 #' original values, and moment synthesis is no formal privacy guarantee. Time points and intervals are
 #' study-level values (one interval per pair of occasions), because individual
 #' intervals cannot be synthesized from moments. If time columns are requested in
-#' wide format, occasions missing entirely for a case are skipped, as in ctmaInit,
-#' so that T and dT describe the observed occasions.
+#' wide format, wave columns remain on their fixed grid. T columns contain
+#' scheduled common times and dT columns adjacent scheduled intervals. Missing
+#' waves are not shifted into earlier columns. Long export omits unobserved
+#' occasions and uses gaps between observed occasions; it rejects persons with
+#' no observed occasions rather than silently dropping them.
+#' @param ... Reserved argument separator; additional arguments are rejected.
+#'   This preserves partial matching of existing argument names while requiring
+#'   exact names for the four new arguments.
+#' @param method Synthesis engine. "legacy" (default) retains the established
+#'   Gaussian/mixed moment routes. "joint" explicitly requests constrained
+#'   joint synthesis from primaryRawData; supplied moments alone are insufficient.
+#' @param categorical For method="joint", a named list of numeric category levels
+#'   (NULL infers observed levels), or a character vector of variable names.
+#'   Use base names across waves, e.g. occupation for occupation_T0, occupation_T1.
+#'   TI predictors may also be named. A time-varying variable cannot be declared
+#'   both binary via binaries and nominal via categorical.
+#' @param constraints For method="joint", a list with preserveJoint: a list of
+#'   disjoint variable-name vectors. Each group's observed joint tuples and
+#'   availability patterns are preserved within each wave. All-TI groups are
+#'   supported; groups mixing TI and time-varying variables are rejected.
+#' @param synthesisControl For method="joint", named controls: missingness="preserve",
+#'   calibration="pairwise", proposals=100000L, diagnostics="full" (or "summary"),
+#'   minCategoryCount=10L, nominalWindow=1L, nominalWeight=0.15,
+#'   maxFeatures=2000L, maxTargets=100000L. proposals=0 performs initialization
+#'   only without loading the optional Rcpp engine. Unknown controls are errors.
 #' @return A list containing data, problems, lostN, overallLostN and relativeLostN.
 #' If export is used, exportFile contains the path of the written file.
 #' Mixed listwise results additionally contain diagnostics, binary_patterns and
@@ -114,6 +137,23 @@
 #'  original_correlation, correlation_difference, audit and diagnostics.
 #' For mixed synthesis lostN is the nonnegative original minus synthesized N;
 #' legacy Gaussian calls retain their historical signed convention.
+#'
+#' With method="joint", every input row and the complete multiset of missingness
+#' patterns are retained after missing-code and 0.001-interval processing.
+#' Pairwise N is exactly preserved. minGroupN, maxBinary and the legacy solver
+#' controls do not govern this engine. Marginal empirical values are reassigned,
+#' so integer supports and ranges are preserved even when their flags are FALSE.
+#' A regularized Gaussian rank initialization is followed by constrained swaps
+#' that improve a joint pairwise-correlation objective. Nominal variables enter
+#' through mutually exclusive dummy indicators, not their arbitrary numeric codes.
+#' The primary correlation matrices therefore contain NA for nominal rows/columns;
+#' full diagnostics report the selected dummy targets in calibration$targets.
+#' The optional Rcpp package and a C++ compiler are needed only for positive-budget
+#' joint calibration. No source identifiers or source row permutation are returned.
+#' Single values, within-wave tuples and rare missingness patterns are reused;
+#' this is not formal anonymization or a guarantee of equivalent model estimates.
+#' See docs/development/ctmaPRaw-joint-synthesis.md in the source repository.
+#'
 #' @examples
 #' set.seed(12)
 #' x <- cbind(C = rnorm(40), B = rep(0:1, 20))
@@ -140,8 +180,20 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
                      includeTIPreds=NULL, delta_t=NULL, export=NULL,
                      exportFormat=c("wide", "long"), includeTimePoints=FALSE,
                      includeTimeIntervals=FALSE, keepIntegerVariables=TRUE,
-                     keepIntegerTime=TRUE, keepRangeOfVariables=TRUE)
+                     keepIntegerTime=TRUE, keepRangeOfVariables=TRUE,
+                     ..., method="legacy", categorical=NULL, constraints=NULL,
+                     synthesisControl=list())
 {
+  dots <- match.call(expand.dots=FALSE)$...
+  if (length(dots))
+    stop("Unused argument(s): ", paste(names(dots), collapse=", "),
+         ". Use full names for method, categorical, constraints and synthesisControl.", call.=FALSE)
+  method <- match.arg(method, c("legacy", "joint"))
+  if (method == "legacy" && (!is.null(categorical) || !is.null(constraints) ||
+      !identical(synthesisControl, list())))
+    stop("categorical, constraints and synthesisControl require method='joint'.", call.=FALSE)
+  if (method == "joint" && is.null(primaryRawData))
+    stop("method='joint' requires primaryRawData; moments alone are insufficient.", call.=FALSE)
   exportFormat <- match.arg(exportFormat)
   exporting <- .ctmaPRawCheckExportArgs(export=export, exportFormat=exportFormat,
     includeTimePoints=includeTimePoints, includeTimeIntervals=includeTimeIntervals,
@@ -160,6 +212,20 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
       stop("primaryRawData cannot be combined with ",
            paste(names(supplied)[supplied], collapse=", "),
            "; all moments are computed from the primary raw data.", call.=FALSE)
+    if (method == "joint") {
+      result <- .ctmaPRawJoint(primaryRawData, activeDirectory, missing$missingIn,
+        includeTIPreds, binaries, delta_t, keepIntegerTime, keepIntegerVariables,
+        keepRangeOfVariables, categorical, constraints, synthesisControl, seed)
+      if (exporting) {
+        out <- .ctmaPRawJointExport(result$data, result$layout, exportFormat,
+          includeTimePoints, includeTimeIntervals)
+        result$exportFile <- .ctmaPRawWriteExport(out,
+          file=paste0(activeDirectory, export),
+          protect=paste0(activeDirectory, primaryRawData), missingOut=missing$missingOut)
+        message("Synthesized data exported to ", result$exportFile)
+      }
+      return(invisible(result))
+    }
     prepared <- .ctmaPRawPrepareRawData(primaryRawData=primaryRawData,
       activeDirectory=activeDirectory, missingIn=missing$missingIn,
       includeTIPreds=includeTIPreds, binaries=binaries, delta_t=delta_t,
@@ -229,7 +295,14 @@ ctmaPRaw <- function(empCovMat=NULL, empNMat=matrix(0,0,0), empN=NULL, studyNumb
   }
 
   if (exporting) {
-    exportData <- .ctmaPRawExportData(data=result$data, layout=layout,
+    exportInput <- result$data
+    # The historical Gaussian moment engine adds empty allocation placeholders.
+    # They are not observed persons; retain the old return value but omit these
+    # placeholders from export. Raw-data and explicit-pattern rows are retained.
+    if (is.null(primaryRawData) && is.null(patternSummaries) &&
+        (is.null(binaries) || all(binaries == 0)))
+      exportInput <- exportInput[rowSums(!is.na(exportInput)) > 0L, , drop=FALSE]
+    exportData <- .ctmaPRawExportData(data=exportInput, layout=layout,
       exportFormat=exportFormat, includeTimePoints=includeTimePoints,
       includeTimeIntervals=includeTimeIntervals)
     result$exportFile <- .ctmaPRawWriteExport(exportData,
