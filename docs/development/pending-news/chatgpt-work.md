@@ -13,4 +13,13 @@
   without any observed occasion instead of silently dropping them.
 - Document compatibility, constraints, diagnostics, optional dependencies and
   limitations in `docs/development/ctmaPRaw-joint-synthesis.md`.
+- Review of the joint engine (masks, marginals, `preserveJoint` tuples, RNG
+  restoration, resource limits) found no correctness defect. New
+  `tests/testthat/test-ctma-praw-joint-review.R` pins the reviewed invariants:
+  exact pairwise N and marginal multisets for a nominal/binary/TI-predictor mix,
+  one valid `preserveJoint` check per wave, rejection of groups mixing
+  time-varying and TI variables, identical column retention of `method="joint"`
+  and the legacy route when `includeTIPreds` is unset, and the `maxFeatures` /
+  `maxTargets` errors. `preserveJoint` names base variables, not columns, so a
+  group is always checked wave by wave.
 
