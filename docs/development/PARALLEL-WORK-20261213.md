@@ -72,6 +72,22 @@ absolute paths.
    worktree `.git` is a file, `R CMD build` does not treat it as a VCS
    directory, and the check reports
    `NOTE  Found the following hidden files and directories: .git`.
+   Run the check with
+   `env _R_CHECK_FORCE_SUGGESTS_=false R CMD check --no-manual ...`
+   (ryzen1 has neither `officer` nor `flextable`). Mind the exact name: the
+   variable has a leading **and** a trailing underscore. A script that writes
+   `R_CHECK_FORCE_SUGGESTS_=false` (no leading underscore) is accepted by the
+   shell without any warning, the variable is simply never read, and the check
+   stops at
+   `ERROR  Packages suggested but not available: 'officer', 'flextable'`.
+   This cost a full check cycle on 2026-12-13. Verify once before a long run
+   with `env _R_CHECK_FORCE_SUGGESTS_=false Rscript -e 'cat(Sys.getenv("_R_CHECK_FORCE_SUGGESTS_"))'`,
+   which must print `false`.
+   If `tmux` reports `no server running`, start the check with
+   `nohup env ... R CMD check ... > check.log 2>&1 < /dev/null &` and poll
+   `check.log`; the result is identical, and the log survives a VPN drop.
+   Note that `~/SynologyDrive` is a network mount, so a freshly created log
+   file can take a while to appear.
 9. Talk to Christian in German; code comments, NEWS and commit messages in
    English; always give absolute paths.
 
