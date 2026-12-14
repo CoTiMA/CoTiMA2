@@ -68,7 +68,10 @@ reporting a likelihood-ratio comparison. Its p-value is not the probability that
 test if the two or more invariant drift parameters in the CoTiMAFit object supplied are equal. The supplied CoTiMA fit-object
 (ctmaInvariantFit) has to be a model fitted with \code{\link{ctmaFit}} where at least two parameters were set invariant across primary studies (e.g., 2 cross
 effects). All parameters that are set invariant in the supplied model are then constrained to be equal by ctmaEqual (no user action
-required), the model is fitted, and a log-liklihood ratio test is performed informing about the probability that equality applies.
+required), the model is fitted, and a log-likelihood ratio test is performed informing about the probability that equality applies.
+The likelihood-ratio test requires maximum likelihood fits (\code{optimize = TRUE, priors = FALSE}). A fit estimated by
+Bayesian sampling (\code{optimize = FALSE}) is rejected, because the -2LL difference of Bayesian fits has no chi-square
+reference distribution; a maximum a posteriori fit (\code{priors = TRUE}) produces a warning that the p-value is only approximate.
 }
 \examples{
 # Fit a CoTiMA with a set of parameters set equal that were set

@@ -3,7 +3,10 @@
 #' @description test if the two or more invariant drift parameters in the CoTiMAFit object supplied are equal. The supplied CoTiMA fit-object
 #' (ctmaInvariantFit) has to be a model fitted with \code{\link{ctmaFit}} where at least two parameters were set invariant across primary studies (e.g., 2 cross
 #' effects). All parameters that are set invariant in the supplied model are then constrained to be equal by ctmaEqual (no user action
-#' required), the model is fitted, and a log-liklihood ratio test is performed informing about the probability that equality applies.
+#' required), the model is fitted, and a log-likelihood ratio test is performed informing about the probability that equality applies.
+#' The likelihood-ratio test requires maximum likelihood fits (\code{optimize = TRUE, priors = FALSE}). A fit estimated by
+#' Bayesian sampling (\code{optimize = FALSE}) is rejected, because the -2LL difference of Bayesian fits has no chi-square
+#' reference distribution; a maximum a posteriori fit (\code{priors = TRUE}) produces a warning that the p-value is only approximate.
 #'
 #' @details Native pooled Gaussian ML inputs can be refitted with any supported backend (by default ctsem's native \code{"ctsemjulia"}) without transferring raw starts. Native binary/ordinal, Bayesian, study-random-effect and derived-DRIFT equality refits are not supported. Numerical failure to obtain admissible uncertainty draws remains an error, not validated inference.
 #'
@@ -107,6 +110,27 @@ ctmaEqual <- function(
     ErrorMsg <- "\nA fitted CoTiMA object with more than a single invariant drift effect (fit of ctmaFit) has to be supplied compare the effects. \nGood luck for the next try!"
     stop(ErrorMsg)
   }
+
+  # ctmaEqual exists to deliver a likelihood-ratio (-2LL difference) test. Its
+  # chi-square reference distribution holds for maximum likelihood fits only:
+  # a posterior sample provides no likelihood-ratio statistic, and a MAP
+  # optimum is not the likelihood maximum.
+  input_estimation_mode <- .ctmaFitEstimationMode(ctmaInvariantFit)
+  if (identical(input_estimation_mode, "bayes")) stop(
+    "ctmaEqual: the supplied fit was estimated by Bayesian sampling ",
+    "(optimize = FALSE). The -2LL difference test performed by ctmaEqual is a ",
+    "likelihood-ratio test and has no chi-square reference distribution for ",
+    "Bayesian fits, so its p-value would not be interpretable. Either refit ",
+    "the invariance model by maximum likelihood (optimize = TRUE, ",
+    "priors = FALSE) and use ctmaEqual, or judge equality from the posterior ",
+    "of the difference between the invariant effects in the Bayesian fit.",
+    call. = FALSE)
+  if (identical(input_estimation_mode, "map")) warning(
+    "ctmaEqual: the supplied fit is a maximum a posteriori fit ",
+    "(optimize = TRUE, priors = TRUE). The -2LL difference test assumes ",
+    "maximum likelihood, so its p-value is only approximate. Refit the ",
+    "invariance model with priors = FALSE for a valid likelihood-ratio test.",
+    call. = FALSE)
 
   inherited_stan_args <- ctmaInvariantFit$argumentList$CoTiMAStanctArgs
   inherited_estimation <- ctmaInvariantFit$argumentList$estimation
@@ -508,6 +532,8 @@ ctmaEqual <- function(
                     backendArgs=resolved_backend_args,
                     CoTiMAStanctArgs=if (identical(backend, "stan")) CoTiMAStanctArgs else NULL,
                     estimation=requested_estimation,
+                    optimize=!identical(tolower(requested_estimation), "bayes"),
+                    priors=identical(backend, "stan") && isTRUE(priors),
                     randomIntercepts=randomIntercepts,
                     coresToUse=coresToUse,
                     refitAttempts=refitAttempts,
@@ -532,7 +558,8 @@ ctmaEqual <- function(
   if (is.null(comparison_input$summary$model)) {
     comparison_input$summary$model <- paste(targetNames, collapse = " invariant")
   }
-  compFit <- ctmaCompFit(comparison_input, results)[[1]][-7]
+  # The estimation mode has already been checked and reported above.
+  compFit <- suppressWarnings(ctmaCompFit(comparison_input, results))[[1]][-7]
   results$summary$ll_diff_test <- compFit
 
   invisible(results)
