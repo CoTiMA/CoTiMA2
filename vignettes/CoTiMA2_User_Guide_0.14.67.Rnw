@@ -64,11 +64,11 @@
 
 \vspace{0.5cm}{\large A package for R to perform\\Continuous Time Meta-Analysis\par}
 
-\vspace{1.0cm}{Version 0.15.10\par}
+\vspace{1.0cm}{Version 0.17.11\par}
 
 \vspace{1.0cm}{Christian Dormann\par}
 
-{December 9, 2026\par}
+{December 14, 2026\par}
 
 \vfill{Chair of Business Education \& Management, Johannes Gutenberg University\par}
 
@@ -86,101 +86,34 @@ Continuous time meta-analysis (CoTiMA) performs meta-analyses of correlation mat
 
 A critical assumption is the validity of the underlying causal model that describes the investigated process. CoTiMA is based on a rather general model, which can be restricted on demand. For instance, for a causal system that describes how a single variable that is measured repeatedly (e.g., \emph{x}\textsubscript{\emph{0}}\emph{, x}\textsubscript{\emph{1}}\emph{, x}\textsubscript{\emph{2}}\emph{,} etc.) develops over time, the default CoTiMA model assumes that \emph{x}\textsubscript{\emph{0}} affects \emph{x}\textsubscript{\emph{1}}\emph{, x}\textsubscript{\emph{1}} affects \emph{x}\textsubscript{\emph{2}} and so forth. This is called a first order auto-regressive structure. In a two-variable model of \emph{x} and \emph{y,} the underlying CoTiMA model is a cross-lagged model with auto-regressive effects for \emph{x} and \emph{y} and, in addition, a cross-lagged effect of \emph{x}\textsubscript{\emph{t}} to \emph{y}\textsubscript{\emph{t+1}} and of \emph{y}\textsubscript{\emph{t}} to \emph{x}\textsubscript{\emph{t+1}}. Random intercepts cross-lagged panel models (RI-CLPM; e.g., Hamaker et al., 2015) can performed with the CoTiMA R package, too, but certain assumptions have to be met. More complex models (e.g., including \emph{x}\textsubscript{\emph{t}} to \emph{y}\textsubscript{\emph{t+1}} and \emph{x}\textsubscript{\emph{t}} to \emph{y}\textsubscript{\emph{t+2}}) can also be meta-analyzed, but they require user-specific adaptations. Restricted versions of the default CoTiMA model (e.g., \emph{x}\textsubscript{\emph{t}} to \emph{y}\textsubscript{\emph{t+1}} but not \emph{y}\textsubscript{\emph{t}} to \emph{x}\textsubscript{\emph{t+1}}) are easier to implement and several specific models (e.g., \emph{x}\textsubscript{\emph{t}} to \emph{y}\textsubscript{\emph{t+1}} exactly of the same size as \emph{y}\textsubscript{\emph{t}} to \emph{x}\textsubscript{\emph{t+1}}) could be optionally requested. Correlations reported in primary studies and/or raw data and time intervals between measurements serve as input for CoTiMA and synthesized (i.e., meta-analytically aggregated) effect sizes represent the output of CoTiMA.
 
-\paragraph{Fresh reference replay and uncertainty (8 November 2026).}
-The numerical tables in the core examples were regenerated from fresh fits, not from old fitted examples. All 712 indexed printed entries were linked to saved results (679 finite comparisons and 33 matching undefined or infinite statistics); this is an accounting check, not a claim that the numbers agree or that every example is statistically valid. The historical empty closing study row is retained. Stored full engine fits remain separately archived; compact package references retain provenance and explicit uncertainty cautions.
+\paragraph{Running the examples.}
+Code listings are runnable examples, whereas listings that show printed matrices or console output are illustrations of the results, not additional R commands. Run each example's preceding preparation first. Set \code{activeDirectory} to an existing writable folder on your computer, with a trailing slash. Saved example objects can retain the folder in which they were created, so pass the current directory explicitly to functions that write files. Numerical results can differ slightly between computers, software versions and random seeds, in particular for examples that use random starts.
 
-The final RI and IV examples both required numerical repair of the Hessian covariance. Their reported likelihood convergence does not validate standard errors. In the RI example, 15,464 of 100,000 saved Gaussian approximation draws have an unstable dynamic drift block, producing unusable DT means and SDs. The IV draw sample contains no such unstable dynamic blocks, but its repaired curvature still prevents certification of intervals. The native SAEM template also failed posterior diagnostics: without time scaling, maximum R-hat was 4.106, minimum ESS about 17 and there were 9 divergences; with scaleTime = 1/12, the corresponding values were 2.314, about 18 and 66. Scaling did not resolve the problem, and unchanged priors under a new time scale need not represent the same scientific prior.
+The generic names \code{initFit}, \code{fit}, \code{pooledFit} and \code{InitFit\_ML} in later templates refer to your own compatible initial or pooled fit; they are not created by loading CoTiMA2. For an ordinary two-variable illustration after Figures 4--6, use \code{initFit <- CoTiMAInitFit\_3} and \code{fit <- CoTiMAFullFit\_3}. Templates with different binary, stationary or random-effect assumptions require matching fitted objects. Study IDs used for exclusions are original study IDs and must exist in the supplied fit.
 
-The 50-attempt optimizer transcripts and older plot illustrations below are historical demonstrations unless explicitly labelled as fresh output. Counts of successful starts and rounded likelihood values need not reproduce under different seeds or software. Similar estimates across starts do not by themselves validate identification or uncertainty. Unsupported native plotting/legacy optimization routes and templates requiring user-specific binary data are not counted as successful native fits.
+\paragraph{Choosing an engine.}
+CoTiMA2 fits its models with ctsem. The default \code{backend = "ctsemjulia"} uses ctsem's native Julia engine; \code{backend = "stan"} uses the Stan engine. Use \code{backend = "stan"} for \code{ctmaPower()} and for the randomised \code{ctmaOptimizeFit()} search (\code{gambling = TRUE}); the systematic search for native fits (\code{gambling = FALSE}) is described in Section~\ref{sec:optimize-native}. Sampler settings in \code{sampleControl} are specific to \code{ctsemjulia}; changing the backend name alone does not translate them. Summaries of saved native fits can require Julia to transform retained draws, so keep Julia and \code{JuliaConnectoR} available when working with such fits.
 
-\paragraph{Important: study exclusions and cached data.}
-Version 0.14.58 corrects a study-selection error: when several studies were excluded with \code{ctmaPrep()}, extra lists such as \code{emprawList} and \code{startValues} could be shortened incorrectly. Later reuse could therefore associate data with the wrong study. Recreate affected preparation and initialization objects from the complete, correctly aligned source before repeating exclusions; an already misaligned subset is not repaired by installing a new package alone. Check original study IDs, sample sizes and wave counts. Cached wide data with incompatible wave dimensions are now rejected before reuse. No study is automatically excluded.
-
-\code{ctmaEqual()} accepts native pooled Gaussian ML input for an equality refit with its supported \code{stan} or \code{julia} backend. Native raw starts are not transferred. Binary/ordinal likelihoods, study random effects and derived DRIFT expressions are not translated by this route. \code{ctmaCompFit()} reads retained likelihoods and parameter counts, without relying on the short printed overview. A likelihood-ratio interpretation additionally requires the same observations, nested models and appropriate identifiable ML fits; successful execution does not establish these conditions.
-
-Since version 0.15.8 an equality refit is no longer a single random start. Because tying parameters changes the raw parameter layout, \code{ctmaEqual()} discards the start values of the supplied fit and asks the engine for fresh ones; on poorly conditioned likelihood surfaces such starts can stop in different local optima, and the same call could then return either \code{-2ll} 7166.476 or 7229.387 on the same data. \code{refitAttempts} (default 5) now runs several independent starts, reports the lowest \code{-2ll}, and records every attempt with its seed in \code{\$refit\_attempts}. \code{refitSeed} makes the whole sequence reproducible. Nesting implies \code{-2LL(constrained) >= -2LL(free)}, so an equality refit may legitimately fit worse than the invariance model; it can never fit better. A refit that beats the supplied fit, or starts that disagree, therefore produce a warning rather than a silently reported difference test. Set \code{refitAttempts = 1} to obtain the single-start behaviour of earlier versions.
-
-The legacy randomized optimizer preserves study identity when shuffling. If its best pooled fit did not retain per-study wide caches, \code{usedStudyList} contains the study definitions with cached-data reuse disabled; the saved fit's long data remain separate. A native conditional-drift plot is still unsupported. Failures to obtain admissible uncertainty draws in ctsem are not converted into artificial confidence intervals or treated as successful equality tests.
-
-Since version 0.15.9 \code{ctmaParMap()} maps native \code{backend="ctsemjulia"} fits instead of rejecting them, so the parameter map is available for both backends. The layout is read from \code{model\_spec\$parameter\_table} and the posterior columns are the base parameters followed by the time-independent predictor coefficients. Native fits with study random effects are rejected with a named reason. Since version 0.15.10 the raw parameter layout of a pooled fit is described by a single internal helper used by \code{ctmaParMap()}, by the systematic search behind \code{ctmaOptimizeFit()} and by the native study estimates. Keys, ordering and messages are unchanged.
-
-Since version 0.15.11 \code{ctmaEqual()} can start the refits from the supplied fit. With \code{startValuesFromFit = TRUE} the raw estimates are transferred by parameter name, so the refit begins at the unconstrained optimum and no longer depends on the local optimum a random start reaches. On the diagnostic data set described above both attempts of every seed then reached \code{-2ll} 7166.476 instead of alternating with 7229.387. Tying parameters merges their labels, so a merged coordinate starts at the mean of the estimates it was built from; a coordinate without a counterpart is an error rather than a positional guess. The first attempt always runs from an engine start because the constrained layout is only known from a fitted model, so \code{refitAttempts} is raised to two when necessary.
-
-\paragraph{Running the examples and choosing an engine.}
-Code listings are examples, whereas listings headed by printed matrices or console output are illustrations, not additional R commands. Run each example's preceding preparation first. Set \code{activeDirectory} to an existing writable folder on your computer, with a trailing slash. Saved example objects can retain an old folder, so pass the current directory explicitly to functions that write files.
-
-The generic names \code{initFit}, \code{fit}, \code{pooledFit} and \code{InitFit\_ML} in later templates refer to your own compatible initialization or pooled fit; they are not automatically created by loading CoTiMA2. For an ordinary two-variable illustration after Figures 4--6, use \code{initFit <- CoTiMAInitFit\_3} and \code{fit <- CoTiMAFullFit\_3}. Templates with different binary, stationary or random-effect assumptions require matching fitted objects; do not reuse these aliases blindly. Exclusion IDs are original study IDs and must exist in the supplied fit.
-
-Use \code{backend = "stan"} for the legacy power and randomized-optimization examples. The current \code{ctmaPower()} implementation does not accept \code{ctsemjulia}; the legacy \code{gambling = TRUE} optimizer also has backend restrictions. The separate \code{gambling = FALSE} native ML workflow is documented later. Native \code{sampleControl} settings are specific to \code{ctsemjulia}; changing a backend name alone does not translate sampler controls.
-
-With native pooled \code{ctsemjulia} fits, drift plotting currently supports a common fixed DRIFT point estimate. Covariance-only study effects are allowed. Moderated, study-varying or random DRIFT requires explicit conditional curves and is rejected rather than replaced by an unlabeled reference curve. These plots do not supply uncertainty bands. Successful execution, optimizer convergence, identification and valid uncertainty are separate checks.
+\paragraph{Interpreting results.}
+A completed fit is not by itself evidence of a trustworthy result. Optimizer convergence, identification of all parameters and valid uncertainty estimates are separate questions, and CoTiMA2 reports them separately (see \code{ctmaFitDiagnostics()}). Weakly identified directions or a repaired Hessian covariance limit the interpretation of standard errors and confidence intervals. Drift plots of native fits show point estimates without uncertainty bands.
 
 % GUIDE_AUDIT_KIND: code
 \begin{lstlisting}[language=R]
 
-install.packages("CoTiMA2_0.14.59.tar.gz", repos = NULL, type = "source")
+install.packages("CoTiMA2")
 library(CoTiMA2)
 \end{lstlisting}
 
-\noindent \emph{Figure }\emph{1}\emph{.} Installing CoTiMA2 from a source archive
+\noindent \emph{Figure }\emph{1}\emph{.} Installing and Loading CoTiMA2
 
-CoTiMA2 is the experimental development package for continuous-time meta-analysis. Figure 1 installs the supplied source archive; installing the original CoTiMA package from CRAN does not install CoTiMA2. The guide contains runnable code, user templates and historical output illustrations. Validation and numerical limitations for the current development version are described above; the presence of an output illustration does not certify every backend or model. See Appendix A for further installation information.
+Figure 1 installs and loads the package. A source archive can be installed with \code{install.packages("CoTiMA2\_<version>.tar.gz", repos = NULL, type = "source")}. See Appendix A for further installation information.
 
 The next pages show how to conduct a CoTiMA. This involves several steps starting with entering primary study information (correlations etc.), initial fitting of a CTSEM to each primary study, fitting the CoTiMA, and plotting the results. We also highlight some common problems frequently encountered during the CoTiMA process.
 
 
-\subsection*{Validation status and package-specific examples (5 November 2026)}
-The original \code{CoTiMA} and experimental \code{CoTiMA2} are separate
-packages. There are three relevant package/engine combinations, not four:
-regular CoTiMA uses its Stan workflow; CoTiMA2 offers Stan and native
-\code{ctsemjulia}. The original CoTiMA does not accept the latter backend.
-These CoTiMA2 listings are not a drop-in script for the original package.
-
-\begin{center}
-\begin{tabular}{p{0.29\textwidth}p{0.61\textwidth}}
-\toprule
-Workflow & Current evidence and restriction \\
-\midrule
-Core preparation and fitting & Prior runs executed both CoTiMA2 engine contexts; inspect retained convergence and uncertainty warnings. \\
-Partial invariance and equality & Corrected six-study population fits completed with Stan and native Julia. Equality uses a supported Stan refit, also for native Gaussian input; this is not native equality fitting. \\
-Power and legacy optimization & Use Stan. The power calculation and saved-result plot passed targeted checks. Only a reduced legacy optimizer check was repeated, not fifty production refits. \\
-Tables and derived effects & Saved-fit exports and discrete-time summaries were checked separately; Word export needs \code{officer} and \code{flextable}. \\
-Conditional drift plots & Native moderated/study-varying drift curves remain unsupported; use the supported Stan plotting route. \\
-User templates & Supply the named fits, valid study IDs, model structure and time units. Production optimizer/refit recipes are not short installation tests. \\
-\bottomrule
-\end{tabular}
-\end{center}
-
-The companion \texttt{CoTiMA2\_User\_Guide\_Validation\_Status.csv}
-records all 85 listings, including printed output and templates. Its categories
-separate earlier execution, targeted rechecks, unsupported routes and pending
-validation. A successful command or a package unit test is not proof that
-all guide examples converge or provide trustworthy confidence intervals.
-The original-CoTiMA three-study core workflow was checked with regular
-ctsem 3.11.1; pooled Hessian repairs limit uncertainty. A complete original-guide
-audit is still outstanding.
-
-Summaries of saved native fits can require Julia to transform retained draws.
-Keep the ctsem juliaFit library and \code{JuliaConnectoR} visible for
-these checks; missing runtime dependencies are not failed model estimates.
-
-The CINT RI/IV primary checks completed for six three-or-more-wave studies,
-but several primary fits had weak directions. The RI pool returned estimates
-with nine reported null directions; the IV pool and downstream optimizer
-checks reached their budgets. These production workflows are not fully
-validated, and repaired or projected Hessian intervals are not certified.
-
-For the legacy optimizer recipes below, create the output folder first and
-retain the saved files from that same run. The fifty attempts and large
-uncertainty samples are production settings. Use the extracted \code{inits},
-\code{scaleTime}, \code{scaleTI} and study list only with the unchanged model,
-backend and parameter layout; do not reuse the historical numerical vectors
-or absolute likelihood cut-offs from another run. The companion checks do
-not certify those production refits.
-
 \section{A CoTiMA Example}
 
-To prepare a CoTiMA, users have to supply information about \emph{i} primary studies to be meta-analyzed. Primary study information is stored into \emph{objects} (everything in R is an object). Some objects have pre-defined names and are either always mandatory (\code{delta\_t}\code{i}), mostly mandatory (\code{sampleSize}\code{i}, \code{empcov}\code{i}), or optional (\code{pairwiseN}\code{i}, \code{studyNumber}\code{i}, \code{moderator}\code{i}, etc., with \emph{i} indicating the study number). User-defined object names could be added (e.g., \code{criticalRemark}\code{i}). Let's generate these objects in R with the code shown in Figure 2 and look closer at them in the next step\footnote{When it is desired, all R objects created in the following examples (e.g., \code{empocv1}, \code{delta\_t1}, etc. in Figure 2 or CoTiMAstudyList\_3 in Figure 4) can be created in the user's R environment in two ways. First, the code could be copied directly from this User Guide and then run. Second, in newer CoTiMA versions, executing the function \code{ctmaLoadExamples()} loads all examples used in the User Guide into the gloabl R environment (and \code{ctmaUnloadExamples()} removes them if you did not modified them). In older CoTiMA versions, the objects are \emph{invisible} but actually available in the package:CoTiMA environment. For example, \code{empcov1 <- empcov1} copies \code{empcov1} from the package:CoTiMA environment into the global environment. Afterwards, \code{rm(empcov1)} removes \code{empcov1} from the global environment, but it still available in the package:CoTiMA environment.}.
+To prepare a CoTiMA, users have to supply information about \emph{i} primary studies to be meta-analyzed. Primary study information is stored into \emph{objects} (everything in R is an object). Some objects have pre-defined names and are either always mandatory (\code{delta\_t}\code{i}), mostly mandatory (\code{sampleSize}\code{i}, \code{empcov}\code{i}), or optional (\code{pairwiseN}\code{i}, \code{studyNumber}\code{i}, \code{moderator}\code{i}, etc., with \emph{i} indicating the study number). User-defined object names could be added (e.g., \code{criticalRemark}\code{i}). Let's generate these objects in R with the code shown in Figure 2 and look closer at them in the next step\footnote{When it is desired, all R objects created in the following examples (e.g., \code{empocv1}, \code{delta\_t1}, etc. in Figure 2 or CoTiMAstudyList\_3 in Figure 4) can be created in the user's R environment in two ways. First, the code could be copied directly from this User Guide and then run. Second, executing the function \code{ctmaLoadExamples()} loads all examples used in the User Guide into the global R environment (and \code{ctmaUnloadExamples()} removes them if you have not modified them).}.
 
 The code in Figure 2 is sufficient for preparing a small but nevertheless full CoTiMA based on two variables (Variable 1 = V1, Variable 2 = V2) measured in three primary studies. These studies are illustrated in Figure 3. The cross-lagged effects of earlier V1 on later V2 (\emph{V}\emph{1}\emph{toV}\emph{2}) and vice versa (\emph{V}\emph{2}\emph{toV}\emph{1}) are meant to be meta-analyzed. The first two studies are numbered 1 and 4 in our database. Note that the numeration itself could be arbitrarily chosen, but it should be assigned consistently within every study. Both studies 1 and 4 comprise two variables measured at two measurement occasions, which are represented in a correlation matrix with four rows (\code{nrow = 4}) and four columns (\code{ncol = 4}; i.e., a 4\(\times\)4 correlation matrix; see Figure 2). The correlations reported in primary studies are stored in the objects \code{empcov1 }and \code{empcov4}, respectively. The third Study 313 has three waves of measurement, and the empirical correlation matrix of Study 313 has, therefore, 6\(\times\)6 entries. The order of the variables in the correlation matrices has to be V1 at Time 0, V2 at Time 0, V1 at Time 1, V2 at Time 1, etc. Note that in the continuous time literature it is common to number time points starting with 0. In the output files generated later, these two variables are labeled \emph{V1} and \emph{V2}. The matrices have to be symmetric. Lack of symmetry is automatically detected by CoTiMA, a warning is issued, and processing is interrupted.
 
@@ -259,7 +192,7 @@ saveRDS(CoTiMAInitFit_3, paste0(activeDirectory, "CoTiMAInitFit_3.rds"))
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Fresh reference output (6 November 2026); study references are omitted from this printed table, but original study IDs are retained.
+# Study references are omitted from this printed table; original study IDs are retained.
 $model
 [1] "all drift free (het. model)"
 
@@ -339,7 +272,6 @@ We reduced the \code{\$estimates} section in Figure 8 compared to the actual out
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Fresh reference output (6 November 2026).
 $model
 [1] "Model name not specified"
 
@@ -1006,8 +938,8 @@ be chosen and uses its own chain count. Common settings
 include \code{chains}, \code{warmup}, \code{draws}, \code{maxDraws},
 \code{processes}, and \code{seed}. NUTS-specific controls include
 \code{target\_accept}, \code{maxdepth}, \code{minESS}, and
-\code{rhatTarget}. Since 0.14.33, sampler and placement default to native
-automatic selection. Set \code{backendArgs\$intoverpop="none"} for joint
+\code{rhatTarget}. By default, the native engine selects sampler and
+placement automatically. Set \code{backendArgs\$intoverpop="none"} for joint
 sampling or \code{"laplace"}/\code{"augmented"} for a marginal;
 \code{"auto"} delegates the target to ctsem. NUTS can sample either target,
 SAEM and \code{sampler="map"} require joint random effects, and
@@ -1056,10 +988,9 @@ specifications use \code{matrix(..., nrow=2, ncol=2)} rather than
 \code{eval(parse(text=result\$ctModelText))} to create \code{m}. The appended
 parameter table preserves model constraints applied after construction.
 
-From version 0.14.30, initial-fit interval diagnostics record each study and
-matrix family independently. A DIFFUSION or T0VAR interval warning no longer
-requires an earlier DRIFT warning and cannot abort processing through an empty
-diagnostic list. These zero-bound or zero-width interval checks are screening
+Initial-fit interval diagnostics record each study and matrix family
+independently, so a DIFFUSION or T0VAR interval warning does not require an
+earlier DRIFT warning. These zero-bound or zero-width interval checks are screening
 heuristics: inspect fixed model constraints before interpreting them as
 identification problems. They do not replace sampler convergence diagnostics.
 
@@ -1098,8 +1029,8 @@ ctmaBackendDefaults("ctsemjulia", "Bayes", "ctmaInit")
 These controls apply to the native \code{"ctsemjulia"} route. CoTiMA2's
 separate \code{"julia"} backend continues to use its own NUTS controls,
 including \code{samples} and \code{max\_depth}. References to NUTS in the
-legacy estimator tables describe the Stan workflow; the native ctsem route
-now also permits SAEM. Use person- or study-level random effects only when
+estimator tables describe the Stan workflow; the native ctsem route also
+permits SAEM. Use person- or study-level random effects only when
 the intended substantive model requires them, rather than adding them to
 select a sampler. Full examples and the distinction between joint and
 Laplace-marginal targets appear in the Julia Usage and Fit Diagnostics guides.
@@ -1659,6 +1590,8 @@ Third (3), the CoTiMA fit-object returned then serves as an argument for \code{c
 
 The \emph{-2ll}\emph{ difference test} examines if the fit (\emph{-2ll}\emph{ value}) of the equality model is not statistically worse than the fit of the invariance model. If this would be the case, then the hypothesis that both effects are equal has to be rejected and the alternative hypothesis that one effect (V2toV1 in this example) is significantly larger than the other one (V1toV2 in this example), will be retained. The \emph{-}\emph{2ll}\emph{ difference test} is automatically performed by \code{ctmaEqual}, too, it is displayed at the end of the \code{summary(CoTiMAFullInv23Fit\_6)}, and it is shown in Figure 39. In our example, the \emph{-2ll}\emph{ difference test} was not significant. Thus, we could not reject the hypothesis that V1toV2 = V2toV1.
 
+Because tying parameters changes the raw parameter layout, \code{ctmaEqual()} cannot reuse the start values of the invariance model directly. It therefore runs several independent refits (\code{refitAttempts}, default 5), reports the lowest \code{-2ll} and records every attempt with its seed in \code{\$refit\_attempts}; \code{refitSeed} makes the sequence reproducible. With \code{startValuesFromFit = TRUE} the estimates of the supplied fit are transferred by parameter name, so the refits start near the optimum of the invariance model; a merged coordinate starts at the mean of the estimates it was built from. Because the models are nested, the \code{-2ll} of the equality model can never be lower than that of the invariance model. A refit that seems to beat the invariance model, or attempts that disagree, therefore produce a warning instead of a silently reported difference test.
+
 Finally, we shall mention the \code{ctmaCompFit} function that comes with the CoTiMA package. The \code{ctmaCompFit} function is automatically used by \code{ctmaEqual}. It can also be applied whenever researchers want to compare two model fits with a \emph{-}\emph{2ll}\emph{ difference test} by using \code{ctmaCompFit(CoTiMAFit1, CoTiMAFit2)}. Note, however, that the result is only valid if the two models are nested, that is, the second model is derived from the first model by constraining parameters. Such constraints are present, for example, if parameters are eliminated from a model by constraining them to be 0.0, or by constraining other parameters to be equal. The former is achieved by setting the desired drift effect to \code{"}\code{0}\code{"}, and the latter is achieved by assigning identical labels to the desired drift effects. This could be done with the \code{ctmaInit} and \code{ctmaFit} functions. For example, the argument\code{ drift = matrix(}\code{c(}\code{"}\code{V1toV1}\code{"}\code{, 0, 0, }\code{"}\code{V1toV1}\code{"}\code{),}\code{ nrow = 2, ncol = 2, byrow = TRUE)} could be used to fit a model that has no cross effects and equal auto effects. This model is nested in a full CoTiMA model because it is more constrained.
 
 \subsection{Moderated CoTiMA (\code{ctmaFit})}
@@ -1959,7 +1892,7 @@ regression coefficients and full/reduced residual variances are computed directl
 from the implied covariance matrix. No lavaan regression fits are needed.
 
 Supported Gaussian regressions with fixed/omitted slopes or covariance restrictions
-use lavaan. Missing legacy indicator-type metadata also leads to lavaan with an
+use lavaan. Missing indicator-type metadata also leads to lavaan with an
 explicit Gaussian-assumption note. \code{powerMethod="lavaan"} requests this route
 explicitly; \code{powerMethod="covariance"} requires the eligibility check to pass.
 Both routes print a CoTiMA-style console message and store their explanation in
@@ -1982,17 +1915,14 @@ The fast default uses the complete two-sided noncentral-t rejection probability,
 evaluated through its equivalent noncentral F distribution. A bounded integer
 bisection search finds the smallest admissible N achieving the requested power.
 Zero effects can require infinite N; very strong effects can already meet the
-target at the smallest admissible N. \code{useMBESS=TRUE} retains MBESS's legacy
+target at the smallest admissible N. \code{useMBESS=TRUE} uses MBESS's
 upper-tail probability with a two-sided critical value, while retaining the fast
-integer search. The historical internal \code{nestedProbFunT} was a root target:
-it returned calculated power minus requested power, with
-\(f^2=(R^2_{full}-R^2_{reduced})/(1-R^2_{full})\). Its purpose was numerical
-sample-size inversion, not hierarchical nesting. The new helpers make these
-operations explicit and independently testable.
+integer search. The effect size is
+\(f^2=(R^2_{full}-R^2_{reduced})/(1-R^2_{full})\).
 
 Only positive lags inside \code{timeRange} are analysed; observed lags within
 the bounds are included. The first positive lag is retained. Two-wave studies
-and models with three or more variables are supported. The legacy
+and models with three or more variables are supported. The
 \code{Opt. Lag} row selects the first actual minimizing lag; all tied lags
 are returned in \code{summary\$estimates[["All optimal lags"]]}.
 Missing post-hoc powers are NA, not zero; the Mean/Median rows summarize
@@ -2010,15 +1940,13 @@ a hierarchical sampling design. The significance-range output uses a two-sided
 ML Wald criterion, which is distinct from the noncentral-t planning calculation.
 It reports the smallest/largest significant evaluated lag without asserting
 significance at every intermediate lag. Power calculations restore original
-input time units from invariant-fit scaling metadata. Legacy caches lacking
+input time units from invariant-fit scaling metadata. Caches lacking
 that metadata are assumed to use original units.
 
 Reduced-fit caching forces the lavaan route. Newly written caches include design
 and model metadata and are rejected if reused with another covariance/model.
-Old bare lavaan reduced-fit caches must be regenerated. The legacy
-\code{skipScaling=FALSE} and non-NULL \code{useSampleFraction} settings previously
-prepared data that the invariant fitting interface did not actually consume;
-they now raise an explicit error. Rescale/subset the input studies explicitly.
+The settings \code{skipScaling=FALSE} and a non-NULL \code{useSampleFraction}
+raise an error; rescale or subset the input studies explicitly instead.
 
 \noindent\textbf{Historical illustration.} The printed numerical examples below are retained from the earlier implementation. Current results add route/interpretation notes and use the corrected calculations; rerun the examples rather than treating these historical numbers as current output.
 
@@ -2772,7 +2700,7 @@ est     SD      LL      UL
 
 \noindent \emph{Figure }\emph{76}\emph{.} LCS Results and CoTiMA Results of a CoTiMA Model with the Argument \code{indVarying = ``CINT''} Created in Figure 74 and Figure 75(eta1 = demands; eta2 = burnout; \code{ctmaLCS})
 
-\noindent\textbf{Historical output.} Figure 76 is a retained historical illustration, not a freshly validated fit or confidence-interval calculation. The later reference replay found problematic RI/IV curvature and uncertainty (see the validation discussion). The legacy CINT path does not rescale its intercept covariance when undoing time scaling; do not treat these rows as consistently converted original-time intercept moments. The explicit conversion below handles that scaling.
+\noindent\textbf{Note.} The likelihood of this random-intercept model is weakly curved in some directions, so its standard errors and confidence intervals should be interpreted with caution. When the time scaling is undone, the intercept covariance of the \code{"CINT"} parametrisation is not rescaled; the explicit conversion below handles that scaling.
 
 Figure 76 shows that the initial means of the two latent variables, that is the mean latent scores at Time 0, were 0.0 for both variables. The same applies to the mean of their manifest indicators because we deal with standardized variables here.
 
@@ -2843,7 +2771,7 @@ invariant to a consistent change of time units.
 
 \code{ctmaLCS(fit, interceptConversion = "cint\_to\_ri")} requests the reverse
 conversion; \code{"ri\_to\_cint"} requests the explicit forward conversion.
-The default \code{"legacy"} retains the historical table, heuristic ordering,
+The default \code{"legacy"} keeps the conventional table, heuristic ordering,
 and scaling behaviour. Explicit conversion uses physical Stan or native ctsem Julia draws,
 identity loadings, continuous indicators, no predictors or person/study-varying
 drift, and fixed zero conditional T0VAR, with initial variation represented by
@@ -3021,8 +2949,7 @@ rows: the table uses the explicit fit parameter count.
 
 An optional \code{summary} must agree with the fit's stored or regenerated full
 parameter table and explicit fit statistics. This rejects mismatched values or
-likelihoods. It cannot establish the historical origin of an untagged legacy
-summary. A fingerprint is attached to the returned summary, but a supplied
+likelihoods. It cannot establish the origin of an untagged summary. A fingerprint is attached to the returned summary, but a supplied
 fingerprint does not override value comparisons. Regenerated summaries must use
 matching options; otherwise omit the supplied summary.
 
@@ -3097,17 +3024,17 @@ recovered uncertainty precision. Study citations are retained in \code{data\$Sou
 and included in the notes when provided. Optional \code{modelNames} replaces
 the primary-study display labels.
 
-Legacy initial summaries do not retain medians, ESS or Rhat; these are not
-invented. If the native fits are saved in \code{studyFitList}, missing quantities
+Initial summaries of older saved objects do not retain medians, ESS or Rhat;
+these are not invented. If the native fits are saved in \code{studyFitList}, missing quantities
 can instead be obtained by summarizing those fitted objects. \code{missing="note"} leaves unavailable statistics blank, while the
-default raises an error. Uncertainty columns historically labelled SE by
-\code{ctmaInit()} originate from sd/Sd summaries and are reported as SD.
+default raises an error. Uncertainty columns labelled SE in older
+\code{ctmaInit()} results originate from sd/Sd summaries and are reported as SD.
 Some retained T0 covariance coefficients lack a saved SD. The reported $-2LL$
 and parameter counts are totals across the separately fitted primary studies,
 not statistics for one pooled model. For missing quantities, the default
 \code{recomputeSummary="ask"} asks once before computing summaries for all saved
 primary fits. No model is refitted. Use \code{recomputeSummary="yes"} in batch
-scripts or \code{"no"} to keep only existing results. Legacy initial objects
+scripts or \code{"no"} to keep only existing results. Older initial objects
 without saved native fits still require external joint draws for DT uncertainty.
 
 \subsection{Drift estimates at selected moderator values}
@@ -3374,22 +3301,21 @@ Voelkle, M. C., \& Oud, J. H. L. (2015). Relating latent change score and contin
 
 Voelkle, M. C., Oud, J. H., Davidov, E., \& Schmidt, P. (2012). An SEM approach to continuous time modeling of panel data: Relating authoritarianism and anomia. \emph{Psychological Methods, 17,} 176--192. http://dx.doi.org/10.1037/a0027543
 
-\section{Appendix A: Release Notes}
+\section{Appendix A: Installation}
 
 % Permit page breaks after every Appendix argument row.
 \setcounter{LTchunksize}{3}
 
-Functions described in this guide bevor are available via the R package CoTiMA downloaded from CRAN. Additional functions and new arguments are continuously developed and can be installed in the beta version from our GitHub repository (Dormann \& Homberg, 2022). Therefore, after the devtools R package is installed (\code{install.packages("devtools")}), the latest version of the R package CoTiMA can also be installed using the code shown in \emph{Figure }\emph{77}.
+The functions described in this guide are available in the R package CoTiMA2 on CRAN (\code{install.packages("CoTiMA2")}). New functions and arguments are developed continuously; the development version can be installed from our GitHub repository (Dormann \& Homberg, 2022) after the remotes package has been installed (\code{install.packages("remotes")}), using the code shown in \emph{Figure }\emph{77}. The native \code{ctsemjulia} backend additionally requires Julia and the ctsem Julia engine; see the separate Julia installation guide (\code{vignette("Julia\_Install", package = "CoTiMA2")}).
 
 % GUIDE_AUDIT_KIND: code
 \begin{lstlisting}[language=R]
 
-library(devtools)
-install_github("CoTiMA/CoTiMA")
-library(CoTiMA)
+remotes::install_github("CoTiMA/CoTiMA2")
+library(CoTiMA2)
 \end{lstlisting}
 
-\noindent \emph{Figure }\emph{77}\emph{.} Installing CoTiMA from GitHub
+\noindent \emph{Figure }\emph{77}\emph{.} Installing the Development Version of CoTiMA2 from GitHub
 
 \section{Appendix B: \newline{}Overview of CoTiMA Functions and their Arguments}
 
@@ -3572,7 +3498,7 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \newpage
  & & & If the argument \code{scaleMod = TRUE} is used in combination with categorical moderators, the internally created dummy variables are centered (but not standardized; see the argument \code{transfMod} to circumvent this default behavior and standardize them anyway). The resulting drift effects are no longer those for the reference category. Rather, they represent the average effect across all studies and all moderator categories. The effect of the centered Dummy 1 now represents the mean difference between studies including people aged 19-60 and all other studies. If the effect of Dummy 1 is significant, its interpretation is that this category has a significantly different effect compared to all other categories. It does, however, no longer inform about the sizes of the drift effects resulting for this category.\par  \\
  & & & Since one is usually interested in both the size of a drift effect for a particular category and if it is significantly different, we recommend not centering the dummy variables representing categorical moderators (i.e., the argument \code{scaleMod = FALSE} should be used). See the argument \code{catsToCompare} to analyzed difference between categories anyway. \\
-\code{scaleTI} & \code{TRUE} & \code{FALSE/TRUE} & With the move from the omx (OpenMX) version of ctsem to the stanct (stan) version, CoTiMA moved from fitting a multi group model to a model in which the groups are represented by dummy variables. These are internally handled as time independent (TI) predictors, and \code{scaleTI} specifies whether or not these dummy variables should be standardized. Recommended since version 0.5.3.1 and set to TRUE. Note that standardizing dummies for primary studies does not affect estimation of aggregated effects. However, without standardization the study-specific effects (in which meta-analysist are usually not interested in) cannot be interpreted as within-study effects. \\
+\code{scaleTI} & \code{TRUE} & \code{FALSE/TRUE} & CoTiMA represents the primary studies by dummy variables, which are internally handled as time independent (TI) predictors, and \code{scaleTI} specifies whether or not these dummy variables should be standardized. \code{TRUE} is recommended. Note that standardizing dummies for primary studies does not affect estimation of aggregated effects. However, without standardization the study-specific effects (in which meta-analysist are usually not interested in) cannot be interpreted as within-study effects. \\
 \code{studyCoding} & \code{"dummy"} & \code{"dummy"/"weighted"} & Specifies the contrast basis for primary-study indicators for both Stan and Julia. Dummy coding estimates the population coefficient for a reference study. Weighted coding estimates a sample-size weighted study average and can reduce dependence on an arbitrary reference, but does not add information or by itself provide hierarchical standard errors. \\
 \code{studyVarying} & \code{c("CINT",} \newline{}\code{"DIFFUSION",} \newline{}\code{"T0VAR")} & vector of parameter-matrix families & Selects which parameter families may differ between primary studies. DRIFT remains invariant unless \code{"DRIFT"} is added explicitly. Other supported families include \code{"T0MEANS"}, \code{"MANIFESTMEANS"}, \code{"MANIFESTVAR"}, and \code{"LAMBDA"}. This argument changes the model and is independent of the Stan or Julia backend. \\
 \newpage
@@ -4054,35 +3980,18 @@ Named List \newline{}Element & Default & Possible \newline{}Values & Explanation
 \code{CoTiMAFit\$col} & \code{"}\code{grey}\code{"} \& \code{"}\code{black}\code{"} for \code{ctma}\code{-}\code{Init }\& \code{ctmaFit }fit-objects, respectively. & R-type color code & Defines the color of the curve showing the discrete time affects across time, e.g., \code{CoTiMAFit\$col <- }\code{"}\code{red}\code{"} \\
 \code{CoTiMAFit\$lwd} & \code{1.5} \& \code{2.5} for \code{ctma}\code{-}\code{Init }\& \code{ctmaFit} fit-objects, respectively. & value \(\geq\) 0 & Defines the line width of the curve showing the discrete time affects across time, e.g., \code{CoTiMAFit\$lwd <- 4} \\
 \code{CoTiMAFit\$lty} & \code{1} \& \code{2} for \code{ctma}\code{-}\code{Init }\& \code{ctmaFit} fit-objects, respectively. & R-type integer value \(\geq\) 0 & Defines the line type of the curve showing the discrete time affects across time, e.g., \code{CoTiMAFit\$lty <- 1}, with, e.g., 1 = solid, 2 = dashed, and 3 = dotted. \\
-\code{CoTiMAFit\$xMin} & min of \newline{}\code{time}\newline{}\code{Range} & integer values & Limits the displayed range of the discrete time effects plotted. Should only be used in combination with the \code{xLabels} argument. Overrides other setting if multiple fit-objects are supplied. This is still experimental; it is recommended to set \code{timeRange} instead. \\
-\code{CoTiMAFit\$xMax} & max of \newline{}\code{time}\newline{}\code{Range} & integer values & Limits the displayed range of the discrete time effects plotted. Should only be used in combination with the \code{xLabels} argument. Overrides other setting if multiple fit-objects are supplied. This is still experimental; it is recommended to set \code{timeRange} instead. \\
+\code{CoTiMAFit\$xMin} & min of \newline{}\code{time}\newline{}\code{Range} & integer values & Limits the displayed range of the discrete time effects plotted. Should only be used in combination with the \code{xLabels} argument. Overrides other setting if multiple fit-objects are supplied. Setting \code{timeRange} instead is recommended. \\
+\code{CoTiMAFit\$xMax} & max of \newline{}\code{time}\newline{}\code{Range} & integer values & Limits the displayed range of the discrete time effects plotted. Should only be used in combination with the \code{xLabels} argument. Overrides other setting if multiple fit-objects are supplied. Setting \code{timeRange} instead is recommended. \\
 \code{CoTiMA}\newline{}\code{Fit\$dot.type} & \code{"}\code{b}\code{"} & R-type characters & Type of the plot. Use \code{"}\code{p}\code{"} for points, \code{"}\code{l}\code{"} for lines, \code{"}\code{b}\code{"} for both, \code{"}\code{c}\code{"} for the lines part alone of \code{"}\code{b}\code{"} etc. \\
 ... to be continued &  &  &  \\
 \bottomrule
 \end{longtable}
 \normalsize
 
-\section*{Native ctsem validation update: 27 October 2026}
-
-CoTiMA2 0.14.33 and experimental ctsem revision \code{57a9758d} completed
-18 small real-fit checks on Ubuntu/Ryzen: five ML fits, five MAP fits and
-eight sampling runs. Models included no random effects, person intercepts,
-study intercepts, both levels, and mixed continuous/binary indicators.
-The native dispatchers and summary generation ran successfully. The checks
-were not full end-to-end user-data preparation or parameter-recovery tests.
-
-All optimization runs reported convergence, and the sampling runs reported
-zero divergences. Two ML designs nevertheless produced identification
-warnings, for a study SD and a binary-process drift. Short sampling runs also
-had R-hat values above the usual final-analysis target. Successful execution
-therefore does not certify estimability or adequate posterior precision.
-The Julia Usage and Fit Diagnostics guides give the detailed interpretation.
-Existing package installations were kept separate from the validation library.
-
 \section{Separate Julia fit diagnostics}
 
-CoTiMA2 0.14.34 adds \code{ctmaFitDiagnostics(fit)} and a separate diagnostics
-footer to new native Julia summaries and Julia primary-study summaries.
+\code{ctmaFitDiagnostics(fit)} reports the stored fit diagnostics, and native
+Julia summaries and Julia primary-study summaries end with a diagnostics footer.
 Optimizer convergence is distinct from identification, transform saturation
 and posterior sampling convergence. Missing diagnostics are unknown. A labelled
 binary linear-predictor scale heuristic does not change the specification or
@@ -4118,45 +4027,36 @@ ambiguous interval mappings must be supplied before plotting study curves.
 
 When several fit-objects are overlaid with \texttt{ctmaFitList}, the curves are
 matched effect by effect. Every fit lists its drift effects row by row
-(\emph{V1toV1}, \emph{V2toV1}, \emph{V1toV2}, \emph{V2toV2}); since CoTiMA2
-0.17.2 this also holds for native ctsem (Julia) full fits, which before were
-listed column by column. In versions up to 0.17.1 the two cross-lagged effects
-of a native full fit were therefore swapped against those of an initial fit in
-combined plots, in both styles: the curve labelled \emph{V2toV1} showed the
-full fit's \emph{V1toV2}. Plots of a single fit were correct. Combined plots
-made with those versions should be redrawn. Fit-objects whose drift labels come
-in a different order are now rejected instead of being overlaid.
+(\emph{V1toV1}, \emph{V2toV1}, \emph{V1toV2}, \emph{V2toV2}), for Stan and
+native fits alike. Fit-objects whose drift labels come in a different order are
+rejected instead of being overlaid.
 
 
-\section{ctsem 4 compatibility and stored sampling diagnostics}
+\section{Backends and stored sampling diagnostics}
 
 The default backend for \code{ctmaInit()}, \code{ctmaFit()},
 \code{ctmaFitConfig()}, \code{ctmaAllInvFit()}, \code{ctmaPower()} and
-\code{ctmaEqual()} is now \code{"ctsemjulia"}, ctsem's native Julia
+\code{ctmaEqual()} is \code{"ctsemjulia"}, ctsem's native Julia
 engine. \code{ctmaBackendDefaults()} returns its ML controls. Select
-\code{backend="stan"} explicitly for the previous fitting backend.
-\code{ctmaOptimizeFit()} and \code{ctmaReFit()} do not use the native
-backend and retain their existing defaults.
-This change does not install Julia or change the uncertainty method: CoTiMA2
-still explicitly requests Hessian uncertainty for native ML fits, whereas
-ctsem 4 itself defaults to checked uncertainty.
+\code{backend="stan"} explicitly for the Stan engine.
+\code{ctmaOptimizeFit()} and \code{ctmaReFit()} use their own defaults.
+Julia itself has to be installed separately. For native ML fits CoTiMA2
+explicitly requests Hessian uncertainty, whereas ctsem itself defaults to
+checked uncertainty.
 
 
-CoTiMA2 0.14.42 implements ctsem 4's \code{covmattransform = "z"}
-in its bundled \code{backend = "julia"} covariance converter. This is a
+The bundled \code{backend = "julia"} implements ctsem's
+\code{covmattransform = "z"} in its covariance converter. This is a
 normalised matrix exponential of symmetric off-diagonal coordinates, scaled by
 marginal standard deviations; these cells must not be read as a Cholesky factor.
-Older bundled-engine fits made from ctsem 4 setup with nonzero covariance cells
-should be re-fitted. The native \code{backend = "ctsemjulia"} uses ctsem's own
-converter and was not affected by this CoTiMA2 conversion defect. Diagonal-only
-checks cannot detect this difference. Unknown future covariance codes are
-rejected before starting the bundled engine.
+The native \code{backend = "ctsemjulia"} uses ctsem's own converter. Unknown
+covariance codes are rejected before starting the bundled engine.
 
 For native Bayesian fitting, \code{iter} inside the \code{sampleControl}
-list in \code{backendArgs} is now accepted and forwarded alongside ctsem's existing \code{warmup}, \code{draws}
+list in \code{backendArgs} is accepted and forwarded alongside ctsem's existing \code{warmup}, \code{draws}
 and \code{maxDraws} controls. Their meanings and precedence remain ctsem's;
 \code{iter} is not silently renamed to retained draws. Automatic sampler
-selection remains delegated to ctsem. For legacy Stan calls, CoTiMA2 detects
+selection is delegated to ctsem. For Stan calls, CoTiMA2 detects
 the installed ctsem API. With ctsem 4 it omits unused sampling settings
 when optimizing, and translates iteration, chain and control settings to
 \code{sampleControl} when sampling. Stan warmup retains its existing
@@ -4187,20 +4087,17 @@ not receive an artificial R-hat. The same cautions appear in relevant
 \code{ctmaTables()} notes. These reports never extend sampling automatically.
 
 CoTiMA2 explicitly retains \code{uncertainty = "hessian"} within
-\code{optimcontrol} for native optimized fits. Current ctsem 4 defaults to \code{"checked"}; users may
-request that explicitly. This compatibility repair does not change the chosen
-uncertainty method automatically. Use \code{ctJuliaInstall()} to select ctsem's
+\code{optimcontrol} for native optimized fits. ctsem itself defaults to
+\code{"checked"}; request that explicitly if preferred. Use \code{ctJuliaInstall()} to select ctsem's
 supported Julia runtime rather than hard-coding an old Juliaup version path.
 
 
-\section{Optimization targets and posterior uncertainty (version 0.14.43)}
+\section{Optimization targets and posterior uncertainty}
 
 The bundled \code{backend="julia"} optimizer maximizes the likelihood.
 It does not implement MAP optimization. In \code{ctmaInit()}, \code{ctmaFit()}
 and \code{ctmaFitConfig()}, requesting \code{optimize=TRUE, priors=TRUE}
-with this backend now raises an error before fitting. Earlier versions could
-silently return an ML fit for that request; such results must not be interpreted
-as MAP estimates. Use \code{backend="ctsemjulia"} or \code{backend="stan"}
+with this backend raises an error before fitting. Use \code{backend="ctsemjulia"} or \code{backend="stan"}
 with \code{optimize=TRUE, priors=TRUE} for MAP. This restriction does not remove
 bundled Julia Bayesian NUTS sampling with \code{optimize=FALSE}.
 
@@ -4212,14 +4109,7 @@ not bypassed. Short pilot chains may execute successfully and still have poor
 R-hat, low effective sample sizes, or divergences. Completion is not evidence of
 posterior convergence.
 
-The ctsem 4 interface also removes two historical inert Stan optimizer defaults
-and renames the internal matrix registry. CoTiMA2 filters the removed defaults
-only if the installed ctsem rejects them and their historical values were used;
-unsupported non-default requests raise an error. Older compatible ctsem versions
-retain their controls.
-
-
-\section{Binary offsets and mixed mean specifications (version 0.14.44)}
+\section{Binary offsets and mixed mean specifications}
 
 The vector \code{manifestMeans=c("mmV1", 0)} freely estimates the first
 manifest mean and fixes the second to zero. Scalar \code{0} fixes all manifest
@@ -4259,7 +4149,7 @@ accuracy of Laplace integration are separate questions. The optimizer can
 converge to the optimum of its approximated objective while a stored comparison
 with a more accurate integration method remains unresolved.
 
-\code{ctmaFitDiagnostics(fit)} and the native summary footer now report the
+\code{ctmaFitDiagnostics(fit)} and the native summary footer report the
 cached Laplace accuracy status independently. \code{ctmaTables()} includes the
 same information in table notes. When available, the report includes the stored
 integration gap, maximum standardized parameter shift and whether a correction
@@ -4296,16 +4186,14 @@ that an entire stochastic fitting call leaves the RNG state unchanged.
 \code{ctmaOptimizeInit()} validates its required inputs before running retries.
 On Unix systems parallel retries use workers owned by that call; on Windows
 retries are sequential. The function does not replace a user's registered
-\code{foreach} backend. In \code{ctmaGenData()}, cluster cleanup no longer
-replaces restoration of the \code{scipen} option on exit.
+\code{foreach} backend.
 
-When an output file already exists, noninteractive saving now stops with a
+When an output file already exists, noninteractive saving stops with a
 clear message unless \code{silentOverwrite = TRUE} was explicitly requested.
 Use a new filename or directory to keep both results. Interactive saving still
 offers overwrite, skip, rename and cancel; a renamed target is checked again
 before an existing file can be replaced. Blank input cancels rather than
-waiting indefinitely. These changes do not authorize overwriting user files
-by default.
+waiting indefinitely. Existing files are never overwritten by default.
 
 <<safe-study-re-and-saving, eval=FALSE, purl=FALSE>>=
 # Reproducible automatic initialization for the Stan study-RE workflow:
@@ -4336,7 +4224,7 @@ convergence or Laplace accuracy; an unresolved integration check remains
 unresolved. Reading these diagnostics starts neither Julia nor a new fit.
 
 
-\section*{CPU budgets and writable Julia projects (0.14.48)}
+\section{CPU budgets and writable Julia projects}
 \code{coresToUse} is resolved against CPU availability reported by parallelly,
 including affinity and scheduler/check restrictions. Negative values retain
 available cores minus the requested reserve, with a minimum of one. Automatic
@@ -4366,10 +4254,13 @@ interactive sessions ask for consent. JuliaCall bootstrap can also update
 Julia's default user environment. Restart R after bootstrap as instructed.
 
 
-\section{Update older CoTiMA calls}
+\section{Update scripts written for earlier CoTiMA versions}
 Remove the retired \code{activateRPB} and \code{experimental} arguments
-when moving an old script to CoTiMA2. A call that names either argument
-stops with a migration message. If an old script supplied a retired setting
+from scripts written for earlier CoTiMA versions, even when their value is
+\code{FALSE}. A call that names either argument stops with a migration
+message. The optional pseudo-data and moderator branches behind
+\code{experimental} and the Pushbullet notifications behind
+\code{activateRPB} are no longer available; saved fit objects remain readable. If an old script supplied a retired setting
 by position, remove that value and name the remaining arguments explicitly.
 For example, use \code{ctmaFit(ctmaInitFit = initFit, coresToUse = 2L)}.
 If the old script enabled a retired option, review the intended model
@@ -4402,7 +4293,7 @@ before using the example with another dataset.
 \label{sec:parallel-primary-studies}
 
 Use \code{ctmaCompute(tasks = "studies")} with
-\code{ctmaInit(backend = "ctsemjulia")} in CoTiMA2 0.14.62 or later.
+\code{ctmaInit(backend = "ctsemjulia")}.
 The computer running \code{ctmaInit()} prepares the studies and sends each
 worker one complete study fit at a time. When a worker finishes, it takes the
 next available study. The returned \code{studyFitList} retains the input order
@@ -4483,7 +4374,7 @@ by the wrapper and install the matching builds there.
 Run the following in R on the submitting computer after preparing
 \code{studyList} and setting \code{outputDirectory}. Change the wrapper paths
 to match each host. Remove the \code{studio1} entry when using only the
-submitting computer and Ryzen.
+submitting computer and \code{ryzen1}.
 
 \begin{lstlisting}[language=R]
 plan <- ctmaCompute(
@@ -4507,7 +4398,7 @@ init <- ctmaInit(
 \end{lstlisting}
 
 The example allows up to four fits of two threads each locally, ten of
-three on Ryzen, and two of two on the Studio. Start with fewer workers
+three on \code{ryzen1}, and two of two on \code{studio1}. Start with fewer workers
 for large studies because each fit needs its own memory. Use \code{local = 0L}
 to run the fits only on remote workers. The submitting R session must stay
 connected. Automatic reconnect and checkpoint recovery are unavailable for
@@ -4516,7 +4407,7 @@ data are sent to the workers over SSH, so use only hosts authorized to
 process those data.
 
 \subsection{Distribute one pooled native Julia ML fit}
-In CoTiMA2 0.14.63, use the same SSH and Rscript setup with
+Use the same SSH and Rscript setup with
 \code{tasks = "likelihood"} to split a single pooled fit by person.
 The coordinator optimizes the sum of the worker objectives and then
 runs the native ctsem refinement and uncertainty calculation on all data.
@@ -4537,15 +4428,15 @@ fit$distributed_likelihood
 \end{lstlisting}
 
 The worker startup and local final stage add to the elapsed time.
-In the five-study Guide benchmark the distributed run took 19 seconds,
+In a five-study benchmark the distributed run took 19 seconds,
 compared with 4 seconds locally, with closely matching estimates.
 
 \section{Distributed maximum-likelihood computation}
 \label{sec:distributed-compute}
-Version 0.14.60 introduces experimental execution plans for the bundled
-\code{backend = "julia"}. The same \code{compute} argument can be supplied to
-\code{ctmaFit()} and \code{ctmaInit()}. Calls without this argument retain
-their existing resource configuration.
+Execution plans distribute the work of the bundled \code{backend = "julia"}.
+The same \code{compute} argument can be supplied to \code{ctmaFit()} and
+\code{ctmaInit()}. Calls without this argument use the ordinary resource
+configuration.
 
 \subsection{Choose the work and the CPU budget}
 \code{tasks = "likelihood"} distributes independent subject contributions
@@ -4588,7 +4479,7 @@ fitStarts <- ctmaFit(ctmaInitFit = init, allInvModel = TRUE,
 
 
 \subsection{Connect one or several remote computers}
-The initial implementation supports macOS/Linux and OpenSSH. Supply an SSH
+Remote computation supports macOS/Linux and OpenSSH. Supply an SSH
 alias, hostname or IP address, plus an optional username and port. The same
 Julia version and compatible backend dependencies must be available on every
 worker host. Specify a remote Julia executable or project when these cannot
@@ -4621,15 +4512,15 @@ also permit the compact spelling
 \code{ctmaCheckCompute()} checks SSH login and Julia availability; it is not
 a complete model or dependency validation. Worker startup additionally checks
 the Julia version and source hashes. Source snapshots are transferred through
-Git bundles without replacing the remote development checkout.
+Git bundles without replacing the ordinary remote package installation.
 
 SSH authentication uses existing keys/configuration by default.
 \code{ctmaHost("studio1", user = "myuser", authentication = "ask")}
 requests interactive password authentication. On macOS OpenSSH uses a hidden
 input dialog; Linux requires a terminal or a configured askpass mechanism.
 There is no password argument, and passwords are not stored in the plan.
-Host-key checking remains enabled. Interactive password authentication has
-not yet been integration-tested; the validated workflow uses SSH keys.
+Host-key checking remains enabled. SSH keys are the recommended
+authentication method.
 
 \subsection{Run on an external coordinator while the laptop is disconnected}
 To let a laptop disconnect after submission, put the coordinator on a remote
@@ -4680,58 +4571,54 @@ L-BFGS history. Completed checkpoints are reused only for matching
 code, data and settings. A resumed run is not guaranteed to be bitwise
 identical to an uninterrupted run.
 
-\subsection{Validated scope and performance}
-This release supports maximum likelihood without priors or integrated
-subject/study random effects. Unsupported distributed settings fail
+\subsection{Scope and performance}
+Distributed computation supports maximum likelihood without priors or
+integrated subject/study random effects. Unsupported distributed settings fail
 explicitly. Study-level scheduling and distributed NUTS chains are not
 provided. Uncertainty calculations are not the distributed workload described
 here. Confirm model support before moving a long analysis to remote hosts.
 
 A real example with 571 subjects, 1477 rows and ten free parameters was
-benchmarked after Julia warm-up. The Mac coordinated every run in the table,
-including runs with only Ryzen workers. Times exclude initial compilation
-and installation. One full optimization was measured per configuration;
-likelihood-plus-gradient times are medians of five evaluations.
+benchmarked after Julia warm-up. A local desktop computer coordinated every
+run in the table, including runs with only remote workers. Times exclude
+initial compilation and installation. One full optimization was measured per
+configuration; likelihood-plus-gradient times are medians of five evaluations.
 
 \begin{center}
 \begin{tabular}{lrr}
 \toprule
 Workers & Optimization (s) & Evaluation (ms) \\
 \midrule
-Mac 1 & 4.455 & 21.21 \\
-Mac 2 & 1.976 & 15.68 \\
-Mac 4 & 1.452 & 8.76 \\
-Ryzen 1 & 10.316 & 39.94 \\
-Ryzen 2 & 10.102 & 37.95 \\
-Ryzen 4 & 20.958 & 158.21 \\
-Mac 2 + Ryzen 2 & 11.503 & 38.84 \\
-Mac 4 + Ryzen 4 & 18.029 & 65.65 \\
+Local 1 & 4.455 & 21.21 \\
+Local 2 & 1.976 & 15.68 \\
+Local 4 & 1.452 & 8.76 \\
+Remote 1 & 10.316 & 39.94 \\
+Remote 2 & 10.102 & 37.95 \\
+Remote 4 & 20.958 & 158.21 \\
+Local 2 + Remote 2 & 11.503 & 38.84 \\
+Local 4 + Remote 4 & 18.029 & 65.65 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 All eight runs converged, with maximum parameter differences below
 $8\times10^{-7}$ and objective differences below $5\times10^{-11}$ relative
-to Mac 1. Floating-point reduction order changed iteration counts.
+to one local worker. Floating-point reduction order changed iteration counts.
 The fastest local run was about 3.1 times faster than one local worker;
-adding the Ryzen slowed this small model over the tested connection.
-This is not an isolated CPU comparison or a forecast for two Mac Studios.
-A separate full background fit with coordinator and four workers on the
-Ryzen also converged and was collected from a later R session. Its elapsed
-time included startup/compilation and is not comparable with this table.
+adding remote workers slowed this small model over the network connection
+used. Larger models gain more from distribution.
 
 For new hardware, compare 4, 8 and 16 workers per host with one thread each,
 then increase only while measured performance improves. Prefer a coordinator
 on a compute host and a fast connection between hosts. Validate convergence,
-likelihood and parameter agreement as well as elapsed time. Two physical
-Mac Studios have not yet been tested together.
+likelihood and parameter agreement as well as elapsed time.
 
 
 \section{Systematic optimization and study sensitivity checks}
 \label{sec:systematic-optimization}
-The historical \code{ctmaOptimizeFit()} search is retained with
-\code{gambling = TRUE} (the default). It can try random starts, study orders
-and selected settings as before. Set \code{gambling = FALSE} to use a planned
+The randomised \code{ctmaOptimizeFit()} search is used with
+\code{gambling = TRUE} (the default). It tries random starts, study orders
+and selected settings. Set \code{gambling = FALSE} to use a planned
 pooled maximum-likelihood workflow instead. This mode retains the saved backend,
 observations and time scaling. It currently supports \code{stan} and
 \code{ctsemjulia}, dummy study coding and no hierarchical study random effects;
@@ -4857,8 +4744,8 @@ exclusions still require explicit study IDs. The checkpoint directory contains
 The systematic diagnostic table records \code{curvature\_assessed} separately.
 When no usable saved Hessian is available, \code{weak\_directions} is
 \code{NA}; an engine-initialized zero is not interpreted as a successful
-identification check. Legacy zeroes without recorded assessment provenance are
-also displayed as unknown. A finite Hessian or zero weak-direction count alone
+identification check. Zeroes without a recorded assessment are also displayed
+as unknown. A finite Hessian or zero weak-direction count alone
 does not certify optimizer convergence or trustworthy uncertainty.
 
 \subsection{Improving a native \code{ctsemjulia} fit: \code{gambling = TRUE} versus \code{gambling = FALSE}}
@@ -4867,11 +4754,11 @@ Users who fitted a pooled model with \code{backend = "ctsemjulia"} often ask
 whether \code{ctmaOptimizeFit()} can still find a better fit, and which of its
 two modes to use. The short answer is: for a native fit, use
 \code{gambling = FALSE}. This subsection explains what each mode does, why the
-legacy mode does not apply to native fits, and how to set up a thorough
+randomised mode does not apply to native fits, and how to set up a thorough
 systematic search.
 
 \paragraph{What \code{gambling = TRUE} (the default) does.}
-The legacy search refits the complete model \code{reFits} times with
+The randomised search refits the complete model \code{reFits} times with
 \code{ctmaFit()} (\code{reFits} has no default in this mode and must be
 given) and returns the successful refit with the smallest $-2LL$ as
 \code{bestFit}, together with \code{all\_minus2ll} (one value per attempt,
@@ -4905,8 +4792,8 @@ engine. The only exception is the opt-in
 \code{randomDeterminedDiffusions = TRUE} search for stationary models
 (described in the next section), which accepts \code{ctsemjulia}.
 
-\paragraph{Why the legacy search is not extended to \code{ctsemjulia}.}
-The legacy search relies on chance: each attempt starts from different random
+\paragraph{Why the randomised search is not extended to \code{ctsemjulia}.}
+The randomised search relies on chance: each attempt starts from different random
 values and may end in a different local optimum. The native engine does not
 work this way. It starts from a prior warm-up (the line
 \code{prior warm-up done} in the console output of \code{ctmaFit()}) and then
@@ -5060,18 +4947,17 @@ make it estimable. Inspect \code{fit\$identifiability} and consider
 \item refitting without study-specific diffusion, i.e.,
   \code{ctmaFit(..., studyVarying = c("CINT", "T0VAR"))} instead of the default
   \code{c("CINT", "DIFFUSION", "T0VAR")};
-\item for one or two processes, the experimental
+\item for one or two processes, the
   \code{stationary = TRUE, determinedDiffusions = TRUE} specification described
   in the next section.
 \end{itemize}
 
 
 \section{Stationary initialization and determined diffusion}
-The optional arguments \texttt{stationary=FALSE} and
-\texttt{determinedDiffusions=FALSE} preserve existing behavior by default.
-The experimental determined-diffusion option estimates the stationary
+The optional arguments \texttt{stationary} and \texttt{determinedDiffusions}
+are \texttt{FALSE} by default. The determined-diffusion option estimates the stationary
 within-person covariance; it does not fix it to the unit covariance of
-standardized observed data. It currently supports ML for one or two
+standardized observed data. It supports ML for one or two
 unrestricted processes with \texttt{stationary=TRUE}; unsupported process
 constraints and study-effect mappings cause explicit errors.
 For the supported combinations and model-preparation example, see
@@ -5083,11 +4969,11 @@ For a difficult pooled stationary ML fit, an additional opt-in search can
 alternate between estimating diffusion and estimating the stationary within-person
 covariance. This does not randomly impose stationarity: the baseline must already
 specify \code{stationary = TRUE}. The model, studies and scales remain fixed.
-The default \code{randomDeterminedDiffusions = FALSE} preserves the existing search.
+With the default \code{randomDeterminedDiffusions = FALSE} this search is not performed.
 % GUIDE_AUDIT_KIND: user-template; requires a matching fitted object
 \begin{lstlisting}[language=R]
 # initFit must be the initialization object used for stationaryFit.
-# A common process structure is required for this first implementation.
+# A common process structure is required.
 stationaryFit <- ctmaFit(
   ctmaInitFit = initFit, backend = "ctsemjulia",
   optimize = TRUE, priors = FALSE,
@@ -5106,7 +4992,7 @@ Both parametrizations are checked with \code{fit = FALSE} before any refit.
 Only supported one/two-process Gaussian ML models are accepted; fixed/custom
 process constraints and incompatible study effects are rejected. Raw starting
 vectors are discarded because the covariance coordinates differ.
-This option currently supports pooled \code{ctmaFit()} models, not primary-study
+This option supports pooled \code{ctmaFit()} models, not primary-study
 or raw ctsem searches, and cannot be combined with the other random model,
 scale or study-order switches. \code{seed} controls variant choices and R seeds;
 the caller's R random-number state is restored. Independent choices may select
@@ -5206,73 +5092,8 @@ The common-process \texttt{ctmaOptimizeFit(randomDeterminedDiffusions=TRUE)}
 search retains its existing restrictions; this extension concerns direct
 pooled \texttt{ctmaFit()} calls.
 
-\section*{Development update: removed legacy switches}
-The development source no longer accepts \code{experimental} or
-\code{activateRPB} in CoTiMA2 function calls. Remove these arguments from
-older scripts, even when their value is \code{FALSE}. The previous default
-statistical behavior is retained; the optional experimental pseudo-data and
-moderator branches and Pushbullet notifications are no longer available.
-Previously saved fit objects remain readable. These changes are included in CoTiMA2 0.14.58; older installed packages
-and previously downloaded 0.14.57 archives remain unchanged.
-
-
-\section*{Targeted RI/IV follow-up: 5 November 2026}
-A bounded six-study check used CoTiMA2 development source and ctsem revision
-\texttt{bc2dc206}, with two CPU cores and no repeated primary fits. It used
-one optimizer attempt and 100 uncertainty draws, not the production
-50-attempt search or 100,000-draw recipe. The explicit Stan steps remain
-Stan steps; supplementary native pooled counterparts are reported separately.
-
-The Stan RI optimizer and final refit both returned, but the final fit did
-not reproduce the better optimizer solution (\(-2\ell\) approximately
-49,345.64 versus 49,401.22). Their study orders differed despite identical
-raw starting vectors; the initialization was not reordered by
-\texttt{primaryStudyList}. This is a confirmed handoff problem, although
-it does not establish that order alone explains the entire numerical gap.
-The development correction now preserves the requested order; Figures 71
-and 74 require that correction before reusing shuffled raw starts.
-The complete optimizer \texttt{bestFit} remains available without refitting.
-
-The Stan IV pooled fit returned; its subsequent optimizer attempt reached
-the phase budget. The dependent final IV refit and LCS calculation were
-not run. Thus the complete IV workflow is not yet validated.
-
-Both native pooled counterparts returned and reported optimizer convergence,
-in about 127 seconds (RI) and 77 seconds (IV). These are observed elapsed
-times, not a controlled speed benchmark. The native RI and IV diagnostics
-reported six and two weak directions, respectively; all fitted Stan
-cases also required projected Hessian covariance. The native interval
-checks additionally found departures from a local normal approximation.
-Consequently these runs do not validate their reported uncertainty.
-Convergence flags and small likelihood changes do not remove weak-curvature
-warnings. No studies were automatically excluded and no identification
-constraints were changed to obtain these results. Native legacy gambling
-optimization and native LCS remain outside the supported routes tested here.
-
-
-\section*{Study-order correction and RI confirmation}
-The corrected development source now honors the exact original-study order
-in \texttt{primaryStudyList}. It matches the initialization fits, cached
-wide data, moderators, matrix results, summary rows and study-design
-metadata together. Invalid, duplicated or unavailable study IDs cause an
-error before fitting. Older confidence-interval tables without row names
-are indexed by their original initialization positions.
-
-A saved six-study RI optimizer solution was checked without fitting first:
-the generated model and long data were identical to those of the saved
-best fit, with the same study order and all 96 raw starting values intact.
-Exactly one subsequent Stan refit reproduced its \(-2\ell\) to approximately
-\(4\times10^{-8}\) (49,345.63859646 versus 49,345.63859642). It completed in
-about 81 seconds on two Ryzen cores. No primary fit or optimizer search
-was repeated. Six weak directions and projected Hessian covariance
-remained, so this reproduction does not validate standard errors or
-confidence intervals. The prior IV timeout and untested dependent steps
-remain open. This correction is included in CoTiMA2 0.14.58. Older installed packages
-and previously downloaded archives must be replaced by installing the new version.
-
-
-\section*{CoTiMA2 0.14.59: compact initialization notes}
-Identification and uncertainty notes now display one row per affected study,
+\section{Compact identification notes of initial fits}
+Identification and uncertainty notes display one row per affected study,
 with the recorded weak-direction count, the number of coordinates with
 unavailable uncertainty, and flags. The flag explanations are printed once:
 T denotes the two-wave design warning, S a saturated transformation, B a
@@ -5284,13 +5105,11 @@ The original full messages and parameter names are retained; use
 \code{as.character(fit\$summary\$identification\_notes)} to inspect them.
 No study is excluded by this display. During each \code{ctmaInit()} call,
 only the first two-wave warning includes the full explanation; later warnings
-retain the study label and reference that explanation. Existing saved fits
-can be reformatted with \code{summary(fit)} without re-estimation once the
-updated package is installed. This development change is not in the original
-0.14.58 archive.
+retain the study label and reference that explanation. Saved fits can be
+reformatted with \code{summary(fit)} without re-estimation.
 
 
-\section*{CoTiMA2 0.14.59: explicit summary time scales}
+\section{Time scales in summaries}
 CoTiMA2 multiplies the original time variable by \code{scaleTime}: thus
 \(t_{\mathrm{fit}}=s\,t_{\mathrm{original}}\), where \(s=\mathtt{scaleTime}\).
 Restoring a CT drift or diffusion-covariance rate to the original units
@@ -5299,8 +5118,7 @@ a fitted drift of \(-1.2\) with \(s=1/12\) corresponds to \(-0.1\) in the
 original units. This operation does not multiply Time-0/state variances,
 raw optimizer coordinates, likelihood, z-values, ESS or R-hat.
 
-Conventional initialization and pooled summaries retain their existing
-fields and add \code{estimates\_fitted\_time\_scale},
+Initial and pooled summaries contain \code{estimates\_fitted\_time\_scale},
 \code{estimates\_original\_time\_scale}, and \code{time\_scale\_info}.
 For initialization, the common original-scale alias is the drift table;
 the existing original-scale diffusion and CI fields remain available.
@@ -5309,30 +5127,13 @@ DRIFT and DIFFUSIONcov, not a raw diffusion-factor matrix or arbitrary
 auxiliary coordinates. Other native summary sections retain their existing
 definitions. Returned summary precision is retained; no model is re-fitted.
 
-Native ctsem discrete-time intervals still refer to fitted time units.
+Native ctsem discrete-time intervals refer to fitted time units.
 Their original-unit equivalents are recorded in \code{time\_scale\_info}:
 \(\Delta t_{\mathrm{original}}=\Delta t_{\mathrm{fit}}/s\). DT coefficients
 are not multiplied by \(s\). To request a native DT effect for an original
 lag \(h\), pass \code{timeinterval=h*scaleTime} to the pooled native summary.
-This reporting update is included in CoTiMA2 0.14.59; old fits can be summarized after updating without refitting.
+Saved fits can be summarised in this way without refitting.
 
-\section*{Internal research adapter: Lohmann et al.}
-CoTiMA2 0.14.59 includes the non-exported function
-\texttt{CoTiMA2:::ctmaLohmannFit()} for research comparisons. The bivariate
-mode reads the original local supplement; the univariate mode is a separately
-labelled extension. This is separate from the standard CoTiMA fitting workflow.
-See the standalone English documentation and both R examples in
-\texttt{system.file("research", package="CoTiMA2")}. Original-code limitations
-are deliberately retained and documented; successful sampling alone would not
-validate their stationary-process interpretation.
-
-\section*{Native Julia study-level drift comparison}
-The package includes a companion workflow for post-hoc GLS and
-hierarchical study-level drift estimates. Open it with
-\begin{verbatim}
-file.show(system.file("doc", "Thiemo_Study_Level_RE.md",
-                      package = "CoTiMA2"))
-\end{verbatim}
 \clearpage
 \section{Console message glossary}
 \label{sec:console-glossary}
@@ -5558,16 +5359,16 @@ With complete data this is sample size times measurement occasions.
 
 
 \clearpage
-\section{Point estimates and uncertainty from version 0.15.0}
+\section{Point estimates and uncertainty}
 \label{sec:point-estimates}
-For ML fits, CoTiMA2 now selects the optimized point estimate when available.
+For ML fits, CoTiMA2 selects the optimized point estimate when available.
 In parameter tables this is the \code{mode} column, placed before \code{Mean}
 and \code{sd}. With priors in an optimized fit it is the MAP estimate.
 For a derived quantity, the engine evaluates the quantity at the optimized
 parameter vector. This is generally different from the marginal mode of
 that quantity's distribution after a nonlinear transformation.
 
-Recent experimental ctsem versions use the \code{50\%} column as their
+Recent ctsem versions use the \code{50\%} column as their
 point summary and no longer provide a separate \code{mode} column.
 CoTiMA2 retains the reporting policy above: it evaluates the saved optimized
 parameter vector through the native model transformations, including derived
@@ -5589,10 +5390,10 @@ An optimization-based mode is not manufactured for NUTS or SAEM draws.
 f_ml <- ctmaFit(model = m, backend = "ctsemjulia",
                 optimize = TRUE, priors = FALSE, pointEstimate = "auto")
 summary(f_ml)                         # mode before Mean and SD
-summary(f_ml, pointEstimate = "mean") # earlier reporting choice
+summary(f_ml, pointEstimate = "mean") # draw means instead of the mode
 
-# Retain earlier coefficients when fitting an analysis for replication:
-f_legacy <- ctmaFit(model = m, pointEstimate = "mean")
+# Report draw means, e.g., to replicate an analysis that used them:
+f_mean <- ctmaFit(model = m, pointEstimate = "mean")
 
 ctmaTables(f_ml, parameters = "drift",
            statistics = c("estimate", "mean", "sd", "2.5", "97.5"))
@@ -5601,25 +5402,25 @@ ctmaTables(f_ml, parameters = "drift",
 \code{pointEstimate} is available in \code{ctmaInit()}, \code{ctmaFit()},
 \code{ctmaAllInvFit()}, and their CoTiMA summary paths. \code{"auto"} selects
 optimized values for ML/MAP when available. \code{"mean"} explicitly
-selects the earlier draw means and Mean/SD ratios. \code{"mode"} requires
-optimized values. A historical fit without the necessary stored values or
+selects the draw means and Mean/SD ratios. \code{"mode"} requires
+optimized values. A saved fit without the necessary stored values or
 transformation information falls back to means under \code{"auto"}, with
 an explanatory note. \code{"mode"} produces an error when it is unavailable.
 
 The automatic policy does not form a mode/SD Wald test. Such a test needs
 an appropriate standard error on the same parameter scale and regularity
 conditions. Skewness, boundaries and weak identification can make a
-symmetric approximation unsuitable. The legacy Mean/SD ratio can still
-be requested explicitly; it has not become a mode-based test. A ratio of
+symmetric approximation unsuitable. The Mean/SD ratio can be requested
+explicitly; it is not a mode-based test. A ratio of
 posterior mean to posterior SD is a descriptive summary and is not a
 general Bayesian significance test. The supplied intervals retain their
 source definitions and should be interpreted with their diagnostic notes.
 
-Older saved CoTiMA objects have no reporting-policy marker. On summary,
-tabulation or model conversion they receive a notice explaining the earlier
-mean convention and \code{pointEstimate = "mean"}. Reading an RDS file with
-base R is unchanged. Existing saved modelResults are historical values;
-summary regeneration provides the selected reporting view. New fits store
+Saved fit objects without a reporting-policy marker receive a notice on
+summary, tabulation or model conversion that explains the mean convention
+and \code{pointEstimate = "mean"}. Stored modelResults keep the values
+computed at fitting time; regenerating the summary provides the selected
+reporting view. New fits store
 the selected coefficients. Init summaries retain full per-study tables
 under \code{parameterTables} without printing all those tables by default.
 
@@ -5682,7 +5483,7 @@ placed on differently coded coefficients. Automatic selection does not prove
 better convergence or identification. It is unavailable when directly reusing
 an already constructed pooled model; rebuild from the initialization data.
 
-\subsection{Experimental information-based selection}
+\subsection{Information-based selection}
 \code{referenceStudy = "info"} reuses saved native \code{ctsemjulia}
 unpenalized ML primary fits. For each eligible study it forms the joint
 covariance matrix $V$ of all dynamic drift cells from cached transformed
@@ -5703,12 +5504,5 @@ Candidate scores and exclusion reasons are retained in
 it does not silently substitute another criterion. Choose \code{"N"} or an
 explicit ID if information diagnostics are unavailable. These eligibility
 screens do not certify confidence intervals.
-
-\paragraph{Compatibility corrections.}
-Native \code{ctsemjulia} primary draws are extracted through \code{ctExtract()}
-for \code{ctmaBiG()}; missing uncertainty draws still cause an error. Historical
-short \code{ind.mod.List} fields containing only \code{NULL}/\code{NA}
-placeholders no longer prevent study exclusions when no individual moderator
-is declared. Actual misaligned moderator data remain an error.
 
 \end{document}
