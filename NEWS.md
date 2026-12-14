@@ -1,3 +1,26 @@
+# CoTiMA2 0.17.11
+
+`ctmaPlot()` honours its plot parameters in every plot type, not only in the
+discrete-time drift plots. No change for calls that do not set them.
+
+- The plot parameters `col`, `lty`, `lwd`, `type` and `pch` now also reach the
+  funnel, forest and power plots. They arrive as `fit$col` etc. through
+  `.ctmaPlotStyleArgs()` and keep the historical appearance while unset: funnel
+  plots colour their study points (`col`, `pch`, `type`) and draw the confidence
+  polygon with `lty`/`lwd`, forest plots colour the study rectangles and
+  intervals (`col`, `lty`, `lwd`; the canvas stays `type = "n"` because a forest
+  plot draws rectangles and intervals, not points), and power plots use
+  `col`/`lty`/`lwd`/`type` whenever the power-specific `fit$pow.*` settings are
+  absent, which still win. Two dead settings were wired up on the way:
+  `pow.type` and `pow.lty` were computed but never passed to `plot()`; their
+  defaults (`"l"` and `1`) reproduce the previous output exactly.
+- New engine-free test file `tests/testthat/test-plot-funnel-forest-power-style.R`
+  (14 assertions) compares rendered PNG pages, because an ignored plot parameter
+  produces a byte-identical image: `col`, `pch` and `lty`/`lwd` for funnel plots,
+  `col` and `lwd` for forest plots, the `col`/`lwd` fallback for power plots, the
+  precedence of `pow.col`, recycling over fitted objects, and unchanged output
+  for `NULL` settings. Before the change 7 of the 14 assertions fail.
+
 # CoTiMA2 0.17.10
 
 `ctmaPlot()` draws pooled native fits that lost their class attribute, and the
