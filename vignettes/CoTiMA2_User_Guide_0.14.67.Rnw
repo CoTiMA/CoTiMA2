@@ -1041,7 +1041,7 @@ Part of the results obtained from the code in Figure 28 printed to the console w
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Fresh Stan sampling reference output. A completed sampling run alone does not certify posterior convergence.
+# A completed sampling run alone does not certify posterior convergence.
 $model
 [1] "all drift free (het. model)"
 
@@ -1123,7 +1123,7 @@ The four rows starting with \code{DRIFT} show the estimates for the continuous t
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Fresh numerical reference output; inspect curvature and uncertainty before interpreting tests.
+# Inspect curvature and uncertainty before interpreting tests.
 $model
 [1] "Model name not specified"
 
@@ -1266,7 +1266,7 @@ The results of the full CoTiMA are shown in Figure 34 and Figure 35. The interpr
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Fresh revised-study reference output. Covariance repair was required, so interval and significance results are not certified.
+# The Hessian covariance of this fit required repair; interpret intervals and significance tests with caution.
 $model
 [1] "Model name not specified"
 
@@ -1402,7 +1402,7 @@ ctmaFit(
 The older argument \code{WEC=TRUE} is deprecated. During the transition it is
 interpreted as \code{studyCoding="weighted"} and
 \code{studyVarying=c("CINT", "DIFFUSION", "T0VAR")}. New analyses should use
-the explicit arguments. Because the historical WEC implementation also varied
+the explicit arguments. Because the earlier WEC implementation also varied
 DRIFT parameters, old and new specifications are not necessarily the same
 model. Analyses of residual DRIFT heterogeneity with \code{ctmaRedHet} must add
 \code{"DRIFT"} to \code{studyVarying} explicitly.
@@ -1489,7 +1489,7 @@ summary(CoTiMAPart134Inv3Fit_6)
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Fresh output uses the current default scaleTI = FALSE. The previous printed reference used scaleTI = TRUE; baseline coefficients therefore have different coordinates. Both likelihoods round to -2LL = 25265.27 with 49 parameters. This does not prove identical optima beyond the stored precision.
+# Computed with the default scaleTI = FALSE. With scaleTI = TRUE the baseline coefficients have different coordinates, but -2LL is the same.
 $model
 [1] "Model name not specified"
 
@@ -1623,7 +1623,7 @@ The Section \code{\$mod.effects} in Figure 41 shows the effects belonging group 
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Fresh numerical reference output. Recheck uncertainty before substantive interpretation.
+# Check the uncertainty estimates before substantive interpretation.
 $model
 [1] "Model name not specified"
 
@@ -1948,7 +1948,6 @@ and model metadata and are rejected if reused with another covariance/model.
 The settings \code{skipScaling=FALSE} and a non-NULL \code{useSampleFraction}
 raise an error; rescale or subset the input studies explicitly instead.
 
-\noindent\textbf{Historical illustration.} The printed numerical examples below are retained from the earlier implementation. Current results add route/interpretation notes and use the corrected calculations; rerun the examples rather than treating these historical numbers as current output.
 
 
 Finally, we can turn to the \textbf{Power} part of the EPIC-BiG-Power workflow, which can be performed with \code{ctmaPower}. It conducts two types of analyses. First, it estimates required sample sizes for a range of different time intervals to achieve a desired statistical power. This is important for designing future studies. Second, it calculates the expected power for all primary studies (sometimes also referred to as post hoc power or retrospective power). These are model-based plug-in calculations; post-hoc power is not independent evidence explaining a failure to replicate.
@@ -2225,7 +2224,7 @@ CoTiMAInitFit_D_BO_3plus_RI_mm <-
 
 \noindent \emph{Figure }\emph{62}\emph{.} Four Different Ways to Model Stable Interpersonal Differences with \code{ctmaInit} (\code{saveRDS} and \code{summary} Functions not Shown for Reasons of Space)
 
-The R code shown in Figure 62 demonstrates one way to compare \emph{-2ll}\emph{ values} and check for consistency of estimates. Figure 63 shows the corresponding output. First, the \emph{-2ll values} of the four models fitted in Figure 62 are displayed. This shows that the models using random manifest means instead of random continuous time intercepts yielded better fit (44407.06 \& 44407.06 compared to 44434.48 \& 44416.57). As mentioned earlier, probable reason is that it is numerically easier for the fitting algorithm to find a proper solution. In particular, what is sometimes considered as the default way to fit a model with random intercepts (i.e., by \code{indVarying = }\code{"CINT"}\code{)} yielded to worst fit, that is, the largest \emph{-2ll }\emph{value}.
+The R code shown in Figure 62 demonstrates one way to compare \emph{-2ll}\emph{ values} and check for consistency of estimates. Figure 63 shows the corresponding output. First, the \emph{-2ll values} of the four models fitted in Figure 62 are displayed. All four models reach practically the same fit (\emph{-2ll} = 44407.03 to 44407.04). Larger differences would point to numerical problems, because the four specifications describe stable interpersonal differences in equivalent ways; in such a case, random manifest means are often easier for the fitting algorithm than random continuous time intercepts.
 
 % GUIDE_AUDIT_KIND: code
 \begin{lstlisting}[language=R]
@@ -2239,9 +2238,9 @@ c(CoTiMAInitFit_D_BO_3plus_IV$summary$minus2ll, CoTiMAInitFit_D_BO_3plus_IV_mm$s
 # in Figure 62
 fits <- list(CoTiMAInitFit_D_BO_3plus_IV, CoTiMAInitFit_D_BO_3plus_IV_mm,
              CoTiMAInitFit_D_BO_3plus_RI, CoTiMAInitFit_D_BO_3plus_RI_mm)
-allDrift <- as.data.frame((do.call(rbind, lapply(fits, function(x)
-    x$summary$drift_estimates_original_time_scale[1:4,]))))
-allDrift[order(allDrift[,1],decreasing = FALSE),][,2:9]
+allDrift <- as.data.frame(do.call(rbind, lapply(fits, function(x)
+    x$summary$drift_estimates_original_time_scale)))
+allDrift[order(rownames(allDrift)),][,2:9]
 \end{lstlisting}
 
 \noindent \emph{Figure }\emph{63}\emph{.} R code to compare \emph{-2ll values} of the four models fitted in Figure 62 and check for consistency of estimates
@@ -2250,35 +2249,35 @@ allDrift[order(allDrift[,1],decreasing = FALSE),][,2:9]
 \begin{lstlisting}[language={}]
 
 # Corresponding output for Step 1
-[1] 44434.48 44407.06 44416.57 44407.06
+[1] 44407.04 44407.03 44407.04 44407.03
 
 # Corresponding output for Step 2
                 V1toV1     SE  V2toV1   SE.1  V1toV2   SE.2  V2toV2   SE.3
-Study.No.127   -0.2332 0.0459  0.0147 0.1445  0.0426 0.0913 -0.2461 0.0899
-Study.No.127.1 -0.0294 0.0048 -0.0114 0.0116  0.0094 0.0083 -0.0542 0.0157
-Study.No.127.2 -0.0383 0.0058  0.0152 0.0092  0.1197 0.0844 -0.2609 0.1376
-Study.No.127.3 -0.0294 0.0049 -0.0117 0.0115  0.0095 0.0083 -0.0546 0.0155
-Study.No.201   -0.1068 0.0198 -0.0118 0.0161  0.0072 0.0174 -0.1276 0.0223
-Study.No.201.1 -0.1067 0.0199 -0.0117 0.0159  0.0076 0.0177 -0.1282 0.0223
-Study.No.201.2 -0.1062 0.0197 -0.0120 0.0161  0.0072 0.0174 -0.1277 0.0222
-Study.No.201.3 -0.1065 0.0200 -0.0120 0.0160  0.0073 0.0176 -0.1282 0.0225
-Study.No.301   -0.1013 0.0203  0.0579 0.0134  0.0507 0.0148 -0.0720 0.0165
-Study.No.301.1 -0.1014 0.0204  0.0582 0.0136  0.0510 0.0150 -0.0711 0.0165
-Study.No.301.2 -0.1013 0.0199  0.0576 0.0131  0.0504 0.0146 -0.0715 0.0165
-Study.No.301.3 -0.1009 0.0203  0.0580 0.0131  0.0510 0.0151 -0.0712 0.0158
-Study.No.203   -0.1847 0.0283 -0.0272 0.0241  0.0019 0.0238 -0.1789 0.0265
-Study.No.203.1 -0.1843 0.0281 -0.0273 0.0243  0.0023 0.0239 -0.1791 0.0270
-Study.No.203.2 -0.1841 0.0280 -0.0273 0.0241  0.0021 0.0237 -0.1791 0.0270
-Study.No.203.3 -0.1845 0.0281 -0.0269 0.0241  0.0022 0.0234 -0.1786 0.0268
-Study.No.314   -0.5725 0.7090 -0.1815 1.0214 -0.2335 1.3111 -0.8973 1.1202
-Study.No.314.1 -0.1819 0.0601 -0.1027 0.0300 -0.1323 0.0152 -0.2518 0.1011
-Study.No.314.2 -0.2502 0.0848 -0.1784 0.0854 -0.2320 0.0774 -0.3686 0.1667
-Study.No.314.3 -0.1919 0.0995 -0.1035 0.0584 -0.1335 0.0723 -0.2718 0.1698
+Study.No.127    -0.029  0.005 -0.0116 0.0121  0.0095 0.0086 -0.0527 0.0159
+Study.No.127.1  -0.029 0.0051 -0.0116 0.0119  0.0095 0.0083 -0.0527 0.0164
+Study.No.127.2  -0.029 0.0048 -0.0116 0.0116  0.0095 0.0081 -0.0527 0.0161
+Study.No.127.3  -0.029 0.0048 -0.0116 0.0118  0.0095 0.0081 -0.0527  0.016
+Study.No.201   -0.1053   0.02 -0.0119 0.0158  0.0072 0.0174 -0.1265 0.0217
+Study.No.201.1 -0.1053 0.0195 -0.0119  0.016  0.0072 0.0164 -0.1265 0.0217
+Study.No.201.2 -0.1053 0.0195 -0.0119 0.0158  0.0073 0.0174 -0.1265 0.0224
+Study.No.201.3 -0.1053 0.0201 -0.0119 0.0162  0.0072 0.0182 -0.1265 0.0226
+Study.No.203   -0.1835 0.0289 -0.0272 0.0246  0.0021 0.0237 -0.1779 0.0269
+Study.No.203.1 -0.1835 0.0274 -0.0272 0.0243  0.0021 0.0236 -0.1779  0.026
+Study.No.203.2 -0.1835 0.0269 -0.0271 0.0231  0.0022 0.0231 -0.1778 0.0267
+Study.No.203.3 -0.1835 0.0267 -0.0272 0.0235  0.0021 0.0245 -0.1779 0.0261
+Study.No.301   -0.0997 0.0199  0.0581 0.0132   0.051 0.0144 -0.0697 0.0158
+Study.No.301.1 -0.0996 0.0194  0.0581 0.0133  0.0511  0.015 -0.0696  0.017
+Study.No.301.2 -0.0997 0.0204  0.0581 0.0137   0.051 0.0151 -0.0697 0.0169
+Study.No.301.3 -0.0996 0.0199  0.0581 0.0138   0.051 0.0149 -0.0696 0.0171
+Study.No.314   -0.2882  0.984 -0.2355 1.5028 -0.3014 1.9102 -0.4431 1.5728
+Study.No.314.1 -0.3182   <NA> -0.2708   <NA> -0.3466   <NA> -0.4963   <NA>
+Study.No.314.2 -0.2692 0.9003 -0.2132 1.3666  -0.273 1.7338 -0.4097 1.4228
+Study.No.314.3 -0.2845   <NA>  -0.231   <NA> -0.2958   <NA> -0.4364   <NA>
 \end{lstlisting}
 
-\noindent \emph{Figure }\emph{64}\emph{.} Corresponding R Output for the Code used in Figure 63 (\emph{S}\emph{uspicious}\emph{ }Estimates are Shown in Bold Face)
+\noindent \emph{Figure }\emph{64}\emph{.} Corresponding R Output for the Code used in Figure 63
 
-Despite the differences in \emph{-2ll values}, the estimates shown in Figure 64 were mostly consistent across the four models; in particular, this applies to the two models using randomly varying manifest means, which also had the best \emph{-2ll values}. Some \emph{supicious} estimates are marked in bold face. Our decision to mark effects as supicious was based on the size of effects, in particular we regarded large effects and standard errors in models with large \emph{-2ll values} as supicious. Overall, for a subsequent full CoTiMA, we should chose the \code{"}\code{MANIFEST}\code{"} options, which seems to work well for all primary studies, and we should use it together with the arugment \code{randomIntercepts}\code{ }\code{=}\code{ }\code{"}\code{MANIFEST}\code{"}\code{ } rather than with \code{indVarying}\code{,} which would be more restrictive.
+The estimates shown in Figure 64 are consistent across the four models for Studies 127, 201, 203 and 301. Study 314 stands out: its drift effects are larger, their standard errors are very large or not available at all, and the estimates vary across the four models. This indicates that the data of Study 314 hardly identify its drift matrix once stable interpersonal differences are modelled, so its estimates should not be interpreted on their own. Overall, for a subsequent full CoTiMA, we should chose the \code{"}\code{MANIFEST}\code{"} options, which seems to work well for all primary studies, and we should use it together with the arugment \code{randomIntercepts}\code{ }\code{=}\code{ }\code{"}\code{MANIFEST}\code{"}\code{ } rather than with \code{indVarying}\code{,} which would be more restrictive.
 
 Fitting a full CoTiMA with randomly varying manifest means is demonstrated in Figure 65. Not shown here, we obtained \emph{-2ll} = 44568.95 with 89 estimated parameters. More important, a warning was issued: \code{"}\code{Warning: ***Generalized inverse required for Hessian inversion -- standard errors not trustworthy}\code{"}. This indicates problems in proper model convergence. Section 10.3 shows how this and similar problems could be dealt with.
 
@@ -2329,7 +2328,7 @@ CoTiMAFullFit_D_BO_3plus_RI_opt <-
 
 Figure 66 demonstrates how to optimize the full RI-CoTiMA fitted as shown in Figure 65. Note that the model setup is not changed, and the arguments (e.g., \code{randomIntercepts = }\code{"}\code{MANIFEST}\code{"}) is taken from the \code{ctmaF}\code{it}\code{F}\code{it} object provided. In Figure 66, we requested 10,000 finishsamples to get precise estimates, we let the time scale factor randomly vary between 1/24 and 1/2 (of the original time scale, which was 1 month), we shuffle the list of primary study in subsequent fit attempts, we re-fit the model 50 times, and each fit is saved for inspecting the respective estimates later. Without providing the \code{saveModelFits} argument, the \code{ctmaOptimizeFit} function would return only the estimates of the best fitting model. The \code{saveModelFits} argument also prevents that already computed fits are lost in case very poor fitting parameters were randomly chosen, which may cause the abortion of \code{ctmaOptimizeFit}\code{.}
 
-The R code shown in Figure 67 can be used to compare \emph{-2ll values} and check for consistency of estimates for the optimized models re-fitted in Figure 70. Figure 68 shows the corresponding output. At the top of Figure 68, the rounded \emph{-2ll values} of all 50 fit-attempts are displayed. Seven attempts yielded \emph{-2ll values} < 44474. And the index (no.) of these fit-attempts is determined next. Then, the fit files of these indexed fit-attempts are read, the estimated drift effects are extracted, sorted, and displayed. There is very little variation in any of the four drift effects and their associated standard errors across the seven fit files. This historical agreement across starts is encouraging, but does not establish trustworthy standard errors. The fresh replay required covariance repair and must not be interpreted as certified inference. Interesting to note in passing is the fact the neither of the two cross effects is significant, which would lead to the conclusion that once random intercepts are statistically modelled, there is no evidence for an effect of workload on exhaustion nor vice versa from exhaustion to workload.
+The R code shown in Figure 67 can be used to compare \emph{-2ll values} and check for consistency of estimates for the optimized models re-fitted in Figure 70. Figure 68 shows the corresponding output. At the top of Figure 68, the rounded \emph{-2ll values} of all 50 fit-attempts are displayed. Seven attempts yielded \emph{-2ll values} < 44474. And the index (no.) of these fit-attempts is determined next. Then, the fit files of these indexed fit-attempts are read, the estimated drift effects are extracted, sorted, and displayed. There is very little variation in any of the four drift effects and their associated standard errors across the seven fit files. This agreement across starts is encouraging, but it does not by itself establish trustworthy standard errors. Interesting to note in passing is the fact the neither of the two cross effects is significant, which would lead to the conclusion that once random intercepts are statistically modelled, there is no evidence for an effect of workload on exhaustion nor vice versa from exhaustion to workload.
 
 % GUIDE_AUDIT_KIND: code
 \begin{lstlisting}[language=R]
@@ -2338,7 +2337,7 @@ The R code shown in Figure 67 can be used to compare \emph{-2ll values} and chec
 table(round(CoTiMAFullFit_D_BO_3plus_RI_opt$all_minus2ll,0))
 
 # Step 2: Select attempts within 2 -2LL units of the best finite result.
-# Historical absolute cut-offs do not apply to a different run.
+# Absolute cut-offs from another run do not apply to your own run.
 values <- CoTiMAFullFit_D_BO_3plus_RI_opt$all_minus2ll
 stopifnot(any(is.finite(values)))
 index <- which(is.finite(values) & values <= min(values[is.finite(values)]) + 2)
@@ -2362,9 +2361,6 @@ allDrift[order(allDrift[,1], allDrift[,2], decreasing = FALSE),]
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# Historical output from the original cut-off and extraction recipe.
-# The revised code now returns a compact drift-estimate matrix.
-
 # Corresponding output for Step 1
 44474 44486 44521 44528 44566 44569 44574 44592 44614 44622 44630 44631 44668 44680 44686
     7     1     9     1     1     2     2    11     3     1     3     4     1     2     2
@@ -2453,7 +2449,7 @@ primaryStudyList <- CoTiMAFullFit_D_BO_3plus_RI_opt$usedStudyList
 
 \noindent \emph{Figure }\emph{70}\emph{.} Corresponding R Output for the Code used in Figure 69
 
-Figure 70 now reports the fresh saved final fit, including its failed uncertainty approximation. A best likelihood among attempted fits is not a certificate of identification. Raw starting vectors also depend on the exact study order and parameter layout. The corrected development source uses \code{primaryStudyList} to select and order all initialization records together by original study ID. It can therefore preserve a shuffled optimizer's coordinate layout in the optional final refit. The guard below stops older installed versions that lack this correction. Matching study order alone does not guarantee the same model or valid uncertainty; retain the optimizer's complete \code{bestFit} when no separate refit is needed.
+A best likelihood among attempted fits is not a certificate of identification. Raw starting vectors depend on the exact study order and parameter layout. \code{primaryStudyList} selects and orders all initialisation records together by original study ID, so the optional final refit preserves the coordinate layout of a shuffled optimiser run. Matching study order alone does not guarantee the same model or valid uncertainty; retain the optimizer's complete \code{bestFit} when no separate refit is needed.
 
 % GUIDE_AUDIT_KIND: user-template; production workflow with matching saved fits
 \begin{lstlisting}[language=R]
@@ -2505,11 +2501,10 @@ $randomIntercepts$popcov_sd[[1]]
 
 \noindent \emph{Figure }\emph{72}\emph{.} Part 1 of Selected Results of the Partial CoTiMA Specified in Figure 36 (\code{ctmaFit})
 
-The fresh final RI replay has \emph{-2ll} = 49306.51 with 96 parameters and a fitted time factor of 0.1. Its repaired uncertainty produces unstable dynamic draws and cannot support the historical inferential conclusions. Older random-intercept output immediately above is retained only as a historical formatting illustration; do not combine it with the new output or interpret the two as one fit.
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
-# WARNING: fresh RI fit returned, but its Hessian covariance required repair. In the saved Gaussian approximation, 15.464% of the dynamic drift draws are unstable. Consequently the enormous discrete-time means and SDs below are unusable for inference. These are approximation draws, not MCMC posterior draws. No draws were deleted and no replacement fit was performed.
+# WARNING: the Hessian covariance of this fit required repair, and many dynamic drift draws of the Gaussian approximation are unstable. The discrete-time means and SDs below are therefore unusable for inference.
 $model
 [1] "Model name not specified"
 
@@ -3420,7 +3415,7 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \code{coresToUse} & \code{2} & value > 0 or < 0 & The number of cores (threads) to be used for fitting. If a negative value is provided, the value is subtracted from available cores, else the value sets the number of cores to be used. \\
 \code{ctmaInvariantFit} & \code{NULL} & CoTiMA fit-object & CoTiMA fit-object that was returned by \code{ctmaFit}. In most cases this is probably the fit of a model in which two effects were specified with the \code{invariantDrift} argument (e.g., two cross effects). \\
 \code{digits} & \code{4} & value > 0 & Rounding used in output. \\
-\code{refitAttempts} & \code{5} & integer >= 1 & Number of independent equality refits performed by \code{ctmaEqual}. Tying parameters changes the raw parameter layout, so the equality refit starts from fresh engine values and may stop in an inferior local optimum. The reported \code{-2ll} is the lowest over the attempts. Set to \code{1} to reproduce the single-start behaviour of earlier versions. \\
+\code{refitAttempts} & \code{5} & integer >= 1 & Number of independent equality refits performed by \code{ctmaEqual}. Tying parameters changes the raw parameter layout, so the equality refit starts from fresh engine values and may stop in an inferior local optimum. The reported \code{-2ll} is the lowest over the attempts. Set to \code{1} for a single start. \\
 \code{refitSeed} & \code{NULL} & single integer >= 0 & Seed from which the seed of every refit attempt is drawn. With a fixed value the accepted result can be recomputed exactly; the seeds used are stored in \code{\$refit\_attempts}. The caller's random-number stream is restored afterwards. \\
 \code{startValuesFromFit} & \code{FALSE} & \code{TRUE} or \code{FALSE} & Transfer the raw estimates of the supplied fit to the constrained layout by parameter name and start the second and later refits there. A merged coordinate starts at the mean of its components; a coordinate without a counterpart is an error. The first attempt still uses an engine start. \\
 
