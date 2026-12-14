@@ -1236,25 +1236,25 @@ ctmaInit <- function(
         # Subsequent if ... else ... became necessary with ctsem 3.4.1 where the namens of the rows (rownames) were moved into a column named "matrix"
         tmp <- grep("toV", rownames(resultsSummary$popmeans)); tmp
         if (!(length(resultsSummary$parmatrices[rownames(resultsSummary$parmatrices) == "DRIFT", point_column]) == 0)) {
-          model_Drift_Coef[[i]] <- c(matrix(resultsSummary$parmatrices[rownames(resultsSummary$parmatrices) == "DRIFT", point_column], n.latent)); model_Drift_Coef[[i]]
+          model_Drift_Coef[[i]] <- .ctmaInitDriftBlock(resultsSummary$parmatrices, point_column, n.latent)
         } else { # new version of ctsem
-          model_Drift_Coef[[i]] <- c(matrix(resultsSummary$parmatrices[resultsSummary$parmatrices[, "matrix"] == "DRIFT", point_column], n.latent)); model_Drift_Coef[[i]]
+          model_Drift_Coef[[i]] <- .ctmaInitDriftBlock(resultsSummary$parmatrices, point_column, n.latent)
         }
         names(model_Drift_Coef[[i]]) <- driftFullNames; model_Drift_Coef[[i]]
 
         if (!(length(resultsSummary$parmatrices[rownames(resultsSummary$parmatrices) == "DRIFT", "Sd"]) == 0)) {
-          model_Drift_SE[[i]] <- c(matrix(resultsSummary$parmatrices[rownames(resultsSummary$parmatrices) == "DRIFT", "Sd"], n.latent, byrow=FALSE)); model_Drift_SE[[i]]
+          model_Drift_SE[[i]] <- .ctmaInitDriftBlock(resultsSummary$parmatrices, "Sd", n.latent)
         } else { # new version of ctsem
-          model_Drift_SE[[i]] <- c(matrix(resultsSummary$parmatrices[resultsSummary$parmatrices[, "matrix"] == "DRIFT", "sd"], n.latent, byrow=FALSE)); model_Drift_SE[[i]]
+          model_Drift_SE[[i]] <- .ctmaInitDriftBlock(resultsSummary$parmatrices, "sd", n.latent)
         }
         names(model_Drift_SE[[i]]) <- c(driftFullNames); model_Drift_SE[[i]]
 
         if (!(length(resultsSummary$parmatrices[rownames(resultsSummary$parmatrices) == "DRIFT", "2.5%"]) == 0 )) {
-          tmp1 <- c(matrix(resultsSummary$parmatrices[rownames(resultsSummary$parmatrices) == "DRIFT", "2.5%"], n.latent, byrow=FALSE)); tmp1
-          tmp2 <- c(matrix(resultsSummary$parmatrices[rownames(resultsSummary$parmatrices) == "DRIFT", "97.5%"], n.latent, byrow=FALSE)); tmp2
+          tmp1 <- .ctmaInitDriftBlock(resultsSummary$parmatrices, "2.5%", n.latent)
+          tmp2 <- .ctmaInitDriftBlock(resultsSummary$parmatrices, "97.5%", n.latent)
         } else {
-          tmp1 <- c(matrix(resultsSummary$parmatrices[resultsSummary$parmatrices[, "matrix"] == "DRIFT", "2.5%"], n.latent, byrow=FALSE)); tmp1
-          tmp2 <- c(matrix(resultsSummary$parmatrices[resultsSummary$parmatrices[, "matrix"] == "DRIFT", "97.5%"], n.latent, byrow=FALSE)); tmp2
+          tmp1 <- .ctmaInitDriftBlock(resultsSummary$parmatrices, "2.5%", n.latent)
+          tmp2 <- .ctmaInitDriftBlock(resultsSummary$parmatrices, "97.5%", n.latent)
         }
 
         #tmp1; tmp2
@@ -2230,9 +2230,9 @@ ctmaInit <- function(
     tmp1 <- grep("SE", colnames(allStudiesDRIFT_effects_ext_dt))
     allStudiesDRIFT_effects_ext_dt <- allStudiesDRIFT_effects_ext_dt[, -tmp1]
     if (!(is.null(dim(allStudiesDRIFT_effects_ext_dt)))) {
-      colnames(allStudiesDRIFT_effects_ext_dt) <- paste0(colnames(allStudiesDRIFT_effects_ext_dt), " discrete time")
+      colnames(allStudiesDRIFT_effects_ext_dt) <- .ctmaDiscreteTimeLabels(colnames(allStudiesDRIFT_effects_ext_dt))
     } else {
-      names(allStudiesDRIFT_effects_ext_dt)  <- paste0(names(allStudiesDRIFT_effects_ext_dt), " discrete time")
+      names(allStudiesDRIFT_effects_ext_dt)  <- .ctmaDiscreteTimeLabels(names(allStudiesDRIFT_effects_ext_dt))
     }
 
     # check single study results
