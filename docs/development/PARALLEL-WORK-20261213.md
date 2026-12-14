@@ -88,8 +88,14 @@ absolute paths.
    `check.log`; the result is identical, and the log survives a VPN drop.
    Note that `~/SynologyDrive` is a network mount, so a freshly created log
    file can take a while to appear.
-9. Talk to Christian in German; code comments, NEWS and commit messages in
-   English; always give absolute paths.
+9. Talk to Christian in German. Write **all** documentation, descriptions,
+   code comments, NEWS entries, commit messages and `man/*.Rd` text inside the
+   package in **British English** (`-ise`, `colour`, `behaviour`, `labelled`,
+   `standardised`, `centre`, `analyse`, `recognise`). This covers `R/*.R`
+   roxygen blocks and code comments, `man/*.Rd`, `NEWS.md`, `DESCRIPTION`,
+   `tests/`, `vignettes/`, `inst/` and `docs/development/`. Replace existing
+   American spellings gradually rather than in one sweep, and do not mix both
+   spellings in a paragraph you add. Always give absolute paths.
 
 ## 2a. Pre-commit hook (since 2026-12-13)
 
