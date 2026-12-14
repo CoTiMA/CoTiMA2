@@ -51,6 +51,12 @@ summary.CoTiMAFit <- function(
     ))
   }
 
+  # Posterior differences returned by ctmaEqual() for a Bayesian input fit.
+  if (inherits(object, "CoTiMAEqualPosterior")) {
+    print(object$summary)
+    return(invisible(object$summary))
+  }
+
   # Hierarchical study-level random-effects fits returned by ctmaReFit()
   # or ctmaReMLFit().
   if (inherits(object, "CoTiMAStudyREFit")) {

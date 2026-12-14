@@ -13,10 +13,21 @@ ctmaEqual(
   backendArgs = list(),
   refitAttempts = 5L,
   refitSeed = NULL,
-  startValuesFromFit = FALSE, ...
+  startValuesFromFit = FALSE,
+  credibleLevels = c(0.95, 0.99),
+  rope = NULL,
+  ...
 )
 }
 \arguments{
+\item{credibleLevels}{Probabilities of the credible intervals reported for a
+Bayesian input fit (default \code{c(0.95, 0.99)}). Ignored for maximum
+likelihood fits.}
+
+\item{rope}{Optional region of practical equivalence for the differences of a
+Bayesian input fit: a positive half-width \code{r} (i.e., \code{c(-r, r)})
+or \code{c(lower, upper)}. Ignored for maximum likelihood fits.}
+
 \item{...}{Reserved. Unknown arguments are rejected with a migration hint where applicable.}
 
 \item{ctmaInvariantFit}{object to which a CoTiMA fit has been assigned to (i.e., what has been returned by \code{\link{ctmaFit}}).
@@ -63,6 +74,8 @@ only known from a fitted model. Defaults to \code{FALSE}.}
 \value{
 returns a model where two or more parameters were set equal across primary studies and a log-likelihood difference test
 reporting a likelihood-ratio comparison. Its p-value is not the probability that equality is true.
+For a Bayesian input fit, an object of class \code{CoTiMAEqualPosterior} with the pairwise posterior differences in
+\code{$posteriorDifferences} instead.
 }
 \description{
 test if the two or more invariant drift parameters in the CoTiMAFit object supplied are equal. The supplied CoTiMA fit-object
@@ -70,8 +83,12 @@ test if the two or more invariant drift parameters in the CoTiMAFit object suppl
 effects). All parameters that are set invariant in the supplied model are then constrained to be equal by ctmaEqual (no user action
 required), the model is fitted, and a log-likelihood ratio test is performed informing about the probability that equality applies.
 The likelihood-ratio test requires maximum likelihood fits (\code{optimize = TRUE, priors = FALSE}). A fit estimated by
-Bayesian sampling (\code{optimize = FALSE}) is rejected, because the -2LL difference of Bayesian fits has no chi-square
-reference distribution; a maximum a posteriori fit (\code{priors = TRUE}) produces a warning that the p-value is only approximate.
+Bayesian sampling (\code{optimize = FALSE}) is not refitted, because the -2LL difference of Bayesian fits has no chi-square
+reference distribution. Instead, the posterior draws of the supplied fit are used to compute all g(g-1)/2 pairwise differences
+of the g invariant effects, each with its credible intervals (\code{credibleLevels}), whether 0 lies inside them, the posterior
+probability that the first effect is larger, a simultaneous (sup-t) credible band when there are several pairs, and optionally
+the share of draws inside a region of practical equivalence (\code{rope}). The result has class \code{CoTiMAEqualPosterior}.
+A maximum a posteriori fit (\code{priors = TRUE}) produces a warning that the p-value is only approximate.
 }
 \examples{
 # Fit a CoTiMA with a set of parameters set equal that were set
