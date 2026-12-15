@@ -14,7 +14,8 @@ ctmaEmpCov(
   Tpoints = NULL,
   sampleSize = NULL,
   pairwiseN = NULL,
-  empcov = NULL
+  empcov = NULL,
+  compCov = TRUE
 )
 }
 \arguments{
@@ -36,16 +37,28 @@ ctmaEmpCov(
 
 \item{pairwiseN}{matrix of same dimensions as empcov containing possible pairwiseN.}
 
-\item{empcov}{empirical correlation matrix}
+\item{empcov}{empirical correlation or covariance matrix}
+
+\item{compCov}{logical. If \code{TRUE} (default), composites are computed analytically from \code{empcov}: with a
+weight matrix \eqn{W} that gives each of the \eqn{k} variables of a composite the weight \eqn{1/k}, the composite
+covariance matrix is \eqn{C = W' S W}. A correlation matrix (unit diagonal) is returned as \code{cov2cor(C)}, a
+covariance matrix as \eqn{C}, i.e. as the covariance matrix of the composite means. No data are synthesised, so the
+result is exact and also available when \code{empcov} is not positive definite (a warning reports the smallest
+eigenvalue in that case). If \code{FALSE}, the original procedure is used: data are synthesised with
+\code{MASS::mvrnorm(empirical = TRUE)}, the composites are averaged and correlated, and the result is always a
+correlation matrix. For a positive definite correlation matrix both procedures return the same matrix.}
 }
 \value{
-returns a list with two elements. The first element (results$r) contains the adapted correlation matrix, and
-the second element (results$pairwiseNNew) an adapted version of a matrix of pairwise N if pariwiseN was provided for
-the original correlation matrix supplied.
+returns a list. The element results$r (identical to results$rNew) contains the adapted matrix, a correlation
+matrix for correlation input or for \code{compCov = FALSE}, and a covariance matrix for covariance input with
+\code{compCov = TRUE}. The element results$pairwiseNNew contains an adapted version of a matrix of pairwise N if
+pairwiseN was provided for the original matrix supplied.
 }
 \description{
-changes a full covariance matrix by selecting target variables, recoding them, combining them (compute the
-mean of two or more variables), and by adding rows/columns with NA if focal variables are not available.
+changes a full correlation or covariance matrix by selecting target variables, recoding them, combining them
+(compute the mean of two or more variables), and by adding rows/columns with NA if focal variables are not available.
+By default (\code{compCov = TRUE}) the composites are computed analytically; \code{compCov = FALSE} restores the
+original procedure, which synthesises data first.
 }
 \examples{
 source17 <- c()

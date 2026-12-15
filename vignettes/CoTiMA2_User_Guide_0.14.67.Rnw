@@ -525,7 +525,7 @@ pairwiseN128 <- pairwiseN128Reduced
 
 \noindent \emph{Figure }\emph{14}\emph{.} Convert Correlation Matrices (\code{ctmaEmpCov})
 
-The function \code{ctmaEmpCov} recodes and combines variables and inserts the missing measurement. It returns the reduced correlation matrix and pairwise sample-size matrix as \code{empcov128Reduced} and \code{pairwiseN128Reduced}. Because \code{ctmaPrep} later reads the objects \code{empcov128} and \code{pairwiseN128}, the last two lines of Figure 14 replace them by the reduced matrices; the files saved earlier still contain the original nine-variable inputs. Set \code{Tpoints} for the study being processed. Figure 15 shows the two reduced matrices.
+The function \code{ctmaEmpCov} recodes and combines variables and inserts the missing measurement. The composites are computed analytically from the correlation matrix (argument \code{compCov = TRUE}), so no data have to be generated and a correlation matrix that is not positive definite, as may happen after pairwise deletion, can still be combined; \code{ctmaEmpCov} then warns that the reported matrix is internally inconsistent. It returns the reduced correlation matrix and pairwise sample-size matrix as \code{empcov128Reduced} and \code{pairwiseN128Reduced}. Because \code{ctmaPrep} later reads the objects \code{empcov128} and \code{pairwiseN128}, the last two lines of Figure 14 replace them by the reduced matrices; the files saved earlier still contain the original nine-variable inputs. Set \code{Tpoints} for the study being processed. Figure 15 shows the two reduced matrices.
 
 % GUIDE_AUDIT_KIND: output
 \begin{lstlisting}[language={}]
@@ -3383,7 +3383,7 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \toprule
 Argument & Default & Possible \newline{}Values & Explanation \\
 \midrule
-\multicolumn{3}{p{0.54\linewidth}}{\normalsize \code{ctmaEmpCov (E}\textbf{\code{P}}\code{IC-BiG-Power)}} & Changes a full correlation matrix by selecting target variables, recode them, combine them (add), and add rows/columns with NA if focal variables are missing. \\[0.45em]
+\multicolumn{3}{p{0.54\linewidth}}{\normalsize \code{ctmaEmpCov (E}\textbf{\code{P}}\code{IC-BiG-Power)}} & Changes a full correlation (or covariance) matrix by selecting target variables, recoding them, combining them (means), and adding rows/columns with NA if focal variables are missing. \\[0.45em]
 \endfirsthead
 \toprule
 Argument & Default & Possible \newline{}Values & Explanation \\
@@ -3392,7 +3392,8 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \endhead
 \code{combineVariables} & \code{c()} & list of (vectors of) variable positions & Creates composite variables (i.e., means of one or more variables). Variables that should be combined have to be listed in a vector. Variables that should not be combined have to be listed, too. For example, \code{list(1, c(2, 3), 4, c(5, 6))} combines the 2nd and 3rd as well as the 5th and 6th variables of \code{empcov}\code{i}. and leaves the 1st and 4th variable untouched. Instead of positions, variable names could be used if they were also used in the argument \code{targetVariables}. \\
 \code{C}\code{ombineVariablesNames} & \code{c()} & vector variable names for combined variables & not yet operational \\
-\code{empcov} & \code{NULL} & symmetric correlations matrix & Correlation matrix reported in a primary study. \\
+\code{compCov} & \code{TRUE} & \code{TRUE}, \code{FALSE} & Computes the composites analytically. With equal weights \(1/k\) for the \(k\) variables of a composite (weight matrix \(W\)), the composite covariance matrix is \(C = W'SW\); a correlation matrix is returned as \code{cov2cor(C)}, a covariance matrix as \(C\). No data are generated, so the result is exact and is also available when \code{empcov}\code{i} is not positive definite, which happens with correlations based on pairwise deletion (a warning reports the smallest eigenvalue). \code{FALSE} generates data with \code{MASS::mvrnorm} first, averages them and correlates the composites; this requires a positive definite matrix and always returns correlations. For a positive definite correlation matrix both settings return the same matrix. \\
+\code{empcov} & \code{NULL} & symmetric correlation or covariance matrix & Correlation (or covariance) matrix reported in a primary study. \\
 \code{n}\code{.}\code{latent} & \code{NULL} & value > 0 & The number of (latent) variables. Actually, it is the number of all variables at T0. A distinction between latent and manifest variables is not made here. \\
 \code{missingVariables} & \code{c()} & vector of variable positions & Augments \code{empcov}\code{i} and \code{pairwiseN}\code{i} by rows and columns containing NA in order to create matrices of the desired dimension. For example, if the desired matrix should contain correlations of the four variables \emph{x}\textsubscript{\emph{0}}\emph{, y}\textsubscript{\emph{0}}\emph{, x}\textsubscript{\emph{1}}\emph{ and y}\textsubscript{\emph{1}}\emph{,} but a primary study did not measure \emph{y}\textsubscript{\emph{1}}, then the 4th variable is missing and the correlation matrix returned by \code{ctmaEmpCov} will be a 4 \(\times\) 4 \code{empcov}\code{i} and a 4 \(\times\) 4 \code{pairwiseN}\code{i} with NA in the 4th row and in the 4th column, respectively. \\
 \code{pairwiseN} & \code{NULL} & symmetric matrix of same dimensions as \code{empcov }containing possible \code{pairwiseN}. & A matrix with sample sizes for each correlation of \code{empcov}\code{i}. \\
