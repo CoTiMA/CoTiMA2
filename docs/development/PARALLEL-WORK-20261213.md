@@ -155,3 +155,26 @@ Only the integrating assistant merges, and only on Christian's request:
 
 `main` at `a5929a0` (0.17.7, ctsem >= 4.0.0, DeepSeek) plus this file and the
 `.Rbuildignore` entry. Both work branches start from that commit.
+
+## 6. Notices between assistants
+
+Short notices about committed but not yet merged work that touches shared
+files. Details belong in the current `HANDOVER-*.md`.
+
+- 2026-12-14 (Claude): branch `claude/equal-bayes-lrt` changes
+  `R/ctmaEqual.R`, `R/ctmaCompFit.R`, `R/ctmaSummary.R`, `man/ctmaEqual.Rd`,
+  `man/ctmaCompFit.Rd` and the User Guide section on equality constraints.
+  The -2LL difference test is now restricted to maximum likelihood; for
+  Bayesian fits `ctmaEqual()` reports posterior differences instead (see
+  `HANDOVER-20261214.md`, section 10). Please do not edit these files in
+  parallel until the branch is merged.
+- 2026-12-15 (Claude): branch `claude/empcov-compcov` (commit `c79bb62`,
+  from `b9b04c2`) changes `R/ctmaEmpCov.R`, `man/ctmaEmpCov.Rd` and the User
+  Guide (sentence after Figure 14, `ctmaEmpCov` argument table). New argument
+  `compCov = TRUE` computes composites analytically; `compCov = FALSE` keeps the
+  old `mvrnorm` route. Please do not edit these places in parallel until the
+  branch is merged (see `HANDOVER-20261214.md`, section 11).
+- 2026-12-15 (Claude): both branches above and `claude/summary-parity` are
+  merged into `main` as release 0.18.0 and pushed. The files named above are
+  free again; please bring the new `main` into your work branch before
+  editing them (see `HANDOVER-20261214.md`, section 12).
