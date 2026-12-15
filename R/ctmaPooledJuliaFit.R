@@ -1,9 +1,11 @@
-# CoTiMA-level summary fields that ctmaFit() computes before dispatching to a
-# backend. Native engine summaries do not contain them, so the pooled
-# container has to carry them over.
+# CoTiMA-level summary fields that the pooled container stores (see
+# .ctmaWrapPooledJuliaFit()). Native engine summaries do not contain them, so
+# summary() carries them over. Fields stored as NULL are not added.
 .ctmaPooledOtlFields <- function(summary_list, answer) {
   if (!is.list(summary_list) || !is.list(answer)) return(answer)
-  for (name in c("opt.lag.orig.time", "opt.lag.scaled.time", "max.effects")) {
+  for (name in c("opt.lag.orig.time", "opt.lag.scaled.time", "max.effects",
+      "model", "scaledTime", "randomIntercepts", "mod.effects",
+      "estimates_original_time_scale", "mod_effects_original_time_scale")) {
     value <- summary_list[[name, exact = TRUE]]
     if (!is.null(value)) answer[[name]] <- value
   }
@@ -74,10 +76,15 @@
   # $summary$estimates - as it must for Stan fits - found nothing. Add the
   # parameter table under the Stan name; $parmatrices stays reachable through
   # summary(), which keeps its established engine shape.
+  engine <- tryCatch(summary(fit, digits = 8), error = function(e) NULL)
   if (is.null(out$summary$estimates)) {
-    table <- .ctmaNativeEstimateTable(fit, setup)
+    table <- .ctmaNativeEstimateTable(fit, setup, engine = engine)
     if (!is.null(table)) out$summary$estimates <- table
   }
+  # The original CoTiMA and the Stan backend store further fields - among them
+  # estimates_original_time_scale and the moderator effects - which the
+  # skipped summary block would have built. Rebuild them in their usual order.
+  out$summary <- .ctmaNativeLegacySummary(out$summary, setup, engine)
   # The wrapper must not inherit an engine class: dispatch and extraction must
   # distinguish the pooled container from its native studyFitList object.
   class(out) <- c("CoTiMAPooledJuliaFit", "CoTiMAFit")
@@ -125,7 +132,14 @@
 #' coefficients or covariance matrix. The stored \code{$summary} element carries
 #' \code{loglik}, \code{minus2ll}, \code{n.parameters}, the optimal time lag
 #' fields, \code{max.effects} and \code{estimates}, the parameter table that Stan
-#' fits have always exposed under that name. Native DT intervals retain their fitted
+#' fits have always exposed under that name. It further carries the fields of
+#' the original CoTiMA summary in their established order: \code{model},
+#' \code{scaledTime}, \code{randomIntercepts}, \code{mod.effects},
+#' \code{estimates_original_time_scale} (DRIFT and DIFFUSIONcov rows, multiplied by
+#' \code{scaleTime}), \code{mod_effects_original_time_scale}, and
+#' \code{clus.effects}, \code{message}, \code{clus_effects_original_time_scale}
+#' and \code{WEC_estimates_original_time_scale}, which stay empty because the
+#' native engine fits neither clusters nor WEC models. Native DT intervals retain their fitted
 #' time units; \code{time_scale_info} records the corresponding original intervals. Printing
 #'   returns the pooled object invisibly.
 #' @name pooledJuliaFit

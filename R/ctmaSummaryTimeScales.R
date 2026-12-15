@@ -167,6 +167,13 @@ print.summary.ctmaTimeScales <- function(x, ...) {
   if (isTRUE(all.equal(s, 1)) &&
       !is.null(view[["opt.lag.orig.time", exact = TRUE]]))
     hidden <- c(hidden, "opt.lag.scaled.time")
+  # The original CoTiMA printed the established *_original_time_scale fields
+  # (estimates, moderator, cluster and WEC effects). They are only hidden while
+  # both time scales coincide, because then they repeat the fitted values.
+  # Aliases added above for labelling stay hidden in either case.
+  if (!isTRUE(all.equal(s, 1)))
+    hidden <- setdiff(hidden, setdiff(grep("_original_time_scale$",
+      names(view), value = TRUE), reporting$added))
   for (name in hidden) view[[name]] <- NULL
   class(view) <- setdiff(class(view), "summary.ctmaTimeScales")
   attr(view, "ctma_time_reporting") <- NULL

@@ -25,6 +25,13 @@ to the unchanged engine object.}
 coefficients or covariance matrix. The stored \code{$summary} element carries
 \code{loglik}, \code{minus2ll}, \code{n.parameters}, the optimal time lag
 fields, \code{max.effects} and \code{estimates}, the parameter table that Stan
-fits have always exposed under that name. Native DT intervals retain their fitted
+fits have always exposed under that name. It further carries the fields of
+the original CoTiMA summary in their established order: \code{model},
+\code{scaledTime}, \code{randomIntercepts}, \code{mod.effects},
+\code{estimates_original_time_scale} (DRIFT and DIFFUSIONcov rows, multiplied by
+\code{scaleTime}), \code{mod_effects_original_time_scale}, and
+\code{clus.effects}, \code{message}, \code{clus_effects_original_time_scale}
+and \code{WEC_estimates_original_time_scale}, which stay empty because the
+native engine fits neither clusters nor WEC models. Native DT intervals retain their fitted
 time units; \code{time_scale_info} records the corresponding original intervals. Printing returns the pooled object invisibly.}
 \seealso{\code{\link{ctmaFit}}, \code{\link{ctmaFitDiagnostics}}}
