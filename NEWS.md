@@ -1,3 +1,138 @@
+# CoTiMA2 0.18.0
+
+`ctmaEqual()` and `ctmaCompFit()` restrict the -2LL difference test to maximum
+likelihood and report posterior differences for Bayesian fits, `ctmaEmpCov()`
+computes composites analytically, native pooled fits carry the established
+summary fields and `modelResults`, and the User Guide addresses readers only.
+
+## Equality tests for Bayesian fits
+
+- `ctmaEqual()` and `ctmaCompFit()` no longer report a likelihood-ratio
+  (-2LL difference) p-value for Bayesian fits. The chi-square reference
+  distribution of the test holds under maximum likelihood only; a posterior
+  sample provides no likelihood-ratio statistic. Previously a Stan Bayes fit
+  was refitted and tested, and a fit of the bundled Julia backend
+  (`backend = "julia"`), which stores no Stan arguments, was misread as an ML
+  fit. `ctmaCompFit()` withholds the p-value and warns when either model is
+  Bayesian. Maximum a posteriori fits (`optimize = TRUE, priors = TRUE`) keep
+  their p-value with a warning that it is only approximate. `ctmaEqual()`
+  results now record `optimize` and `priors` in `$argumentList`.
+- For a Bayesian invariance model (`optimize = FALSE`), `ctmaEqual()` no
+  longer refits. It computes, from the posterior draws of the supplied fit,
+  all g(g-1)/2 pairwise differences of the g invariant DRIFT effects and
+  reports for each pair the posterior mean, sd and median, the probability
+  that the first effect is larger, the credible intervals of the new argument
+  `credibleLevels` (default `c(0.95, 0.99)`) with whether 0 lies inside them,
+  a simultaneous (sup-t) credible band when there are several pairs, and,
+  with the new argument `rope`, the share of draws inside a region of
+  practical equivalence and an equal/different/undecided classification. The
+  result has class `CoTiMAEqualPosterior` (table in `$posteriorDifferences`,
+  printed by `summary()`).
+- User Guide: the section on equality constraints explains why the -2LL
+  difference test requires maximum likelihood estimation and describes the
+  posterior differences for Bayesian fits. Cross-references to that section
+  now use a label instead of a hard-coded section number, and two object
+  names in the `summary()` calls of the example were corrected
+  (`CoTiMAFullInvEq23Fit_6`).
+
+## Analytic composites in `ctmaEmpCov()`
+
+- `ctmaEmpCov()` computes composites analytically by default. The new argument
+  `compCov = TRUE` builds the composite covariance matrix as `C = W' S W`, with
+  weight `1/k` for each of the `k` variables of a composite (the unweighted
+  mean, as before), and standardises it with `cov2cor()` only when the input is
+  a correlation matrix (unit diagonal). A covariance input therefore returns the
+  covariance matrix of the composite means. No data are synthesised, so the
+  result is exact and also available for an input that is not positive
+  definite, which is common for correlation matrices based on pairwise
+  deletion; a warning then reports the smallest eigenvalue, and a second warning
+  is given if the composite matrix is not positive definite either.
+  `compCov = FALSE` restores the original procedure unchanged (synthesis with
+  `MASS::mvrnorm(empirical = TRUE)`, averaging, correlating), which always
+  returns correlations and fails for a non positive definite input.
+  `targetVariables`, `recodeVariables`, `missingVariables` and `pairwiseN` are
+  handled identically in both routes. Because `empirical = TRUE` reproduces the
+  input exactly, both routes return the same matrix for a positive definite
+  correlation input (verified on the documentation example, on study 128 of the
+  User Guide and in the tests); the analytic route differs only where the old
+  one failed (non positive definite input) or where the input is a covariance
+  matrix. Reported for a 33 x 33 correlation matrix with six negative
+  eigenvalues, whose 6 x 6 composite matrix is positive definite.
+- New engine-free test file `tests/testthat/test-ctma-empcov-compcov.R`
+  (26 assertions): agreement of both routes, the closed-form composite
+  correlation, `missingVariables`/`pairwiseN`, numeric positions, covariance
+  input, and the non positive definite case.
+
+## Summary parity for native pooled fits
+
+The stored `$summary` of a native (`backend = "ctsemjulia"`) `ctmaFit()` result
+now holds the same fields as the original CoTiMA and the Stan backend, among
+them `estimates_original_time_scale`.
+
+- `ctmaFit()` sets `fit <- FALSE` whenever a backend performs the fitting, so
+  the block that builds the established summary never ran for native fits.
+  Their `$summary` held only `loglik`, `minus2ll`, `n.parameters`, the optimal
+  time lag fields, `max.effects`, `estimates` and, for `scaleTime != 1`,
+  `originalTime`. Missing were `model`, `scaledTime`, `randomIntercepts`,
+  `clus.effects`, `mod.effects`, `message`, `estimates_original_time_scale`,
+  `mod_effects_original_time_scale`, `clus_effects_original_time_scale` and
+  `WEC_estimates_original_time_scale`.
+- The new internal `.ctmaNativeLegacySummary()` (`R/ctmaNativeLegacySummary.R`)
+  rebuilds them from the native engine summary when the fit is wrapped, in the
+  established order and without overwriting stored values.
+  `estimates_original_time_scale` holds the DRIFT and DIFFUSIONcov rows
+  multiplied by `scaleTime`, exactly as the original package did, and exists
+  also for `scaleTime = 1`. `mod.effects` takes the moderator rows of the
+  engine's `tipreds` table and labels them as Stan fits do
+  (`"<name>_on_V1toV2"`, or `"2  (category value) of <name>_on_V1toV2"`), with
+  `Tvalues` following the point-estimate policy; the original-time version
+  scales every location and spread column by `scaleTime` and keeps `Tvalues`.
+  Cluster and WEC fields stay empty because the native engine fits neither.
+- `summary()` of a native pooled fit now also reports `model`, `scaledTime`,
+  `randomIntercepts`, `mod.effects` and `mod_effects_original_time_scale`.
+- Printing a summary hid every `*_original_time_scale` field, for Stan and native
+  fits alike, while the original CoTiMA printed them. They are now printed
+  whenever `scaleTime != 1`; with `scaleTime = 1` they repeat the fitted values
+  and stay hidden, as `opt.lag.scaled.time` already does.
+- Already stored native fits keep their old `$summary`; refit them to obtain the
+  new fields.
+- Native pooled fits now also carry the top-level elements of Stan fits that
+  they lacked: `modelResults` (`DRIFT`, `DIFFUSION`, `T0VAR`, `CINT`,
+  `DRIFToriginal_time_scale`, `DIFFUSIONoriginal_time_scale`, `MOD`, plus empty
+  `CLUS` and WEC entries), `parameterNames`, `model.type = "ct"`,
+  `n.moderators` and `invariantDrift`. The vectors are row-wise point
+  estimates (following `pointEstimate`) from the stored estimate table. Built
+  by the new internal `.ctmaNativeLegacyResults()`. As a consequence
+  `ctmaOTL(ctmaFitFit = <native fit>)` works now; before, it failed on the
+  missing `modelResults$DRIFToriginal_time_scale`.
+- `ctmaPlot()` keeps drawing native fits through the native adapter, including
+  the conditional moderator curves: the adapter rebuilds `modelResults` on its
+  plotting copy, and the stored `modelResults` carry the attribute
+  `ctma_native_pooled`, which `.ctmaPlotIsNativePooled()` honours, so a native
+  fit that lost its class still takes the native route while other objects
+  with their own `modelResults$DRIFT` (e.g. `ctmaPower()` results) keep theirs.
+  `.ctmaPowerMatrices()` still reads native fits through `summary()`.
+- New engine-free test file `tests/testthat/test-native-legacy-summary.R`
+  (41 assertions).
+
+## User Guide and `ctmaInit()` summaries
+
+- The User Guide now addresses readers only: dated validation reports,
+  version-by-version change notes and internal remarks were removed or
+  rewritten as neutral explanations, and CoTiMA2 is presented as the regular
+  CoTiMA package (installation from CRAN, development version from
+  `CoTiMA/CoTiMA2` on GitHub). The section on the non-exported Lohmann
+  adapter and the pointer to a study-level document that is not shipped
+  were removed.
+- `ctmaInit()` with `randomIntercepts = "CINT"` or `"MANIFEST"` reported
+  misaligned drift tables in `summary()` (`estimates`,
+  `drift_estimates_original_time_scale`, confidence intervals): random
+  intercepts are modelled as additional processes, so the DRIFT matrix was
+  larger than `n.latent` x `n.latent`, and the surplus entries were spread
+  over the following studies. Only the block of the observed processes is
+  used now. The study-reference column of `estimates_discrete` no longer
+  carries the heading " discrete time".
+
 # CoTiMA2 0.17.11
 
 `ctmaPlot()` honours its plot parameters in every plot type, not only in the
