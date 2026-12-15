@@ -19,6 +19,9 @@ freedom (Diff_df (= Diff_n.params)), and the probability (prob).
 Performs log-liklihood ratio tests to compare the fit of 2 models (CoTiMAFit objects created with \code{\link{ctmaFit}}
 or \code{\link{ctmaEqual}}), i.e., the difference between the two -2 times LLs between the first model and the more constrained second
 model. The nested structure of the two models is assumed to be given and not checked.
+The chi-square reference distribution of the test holds for maximum likelihood fits only. If either model was estimated by
+Bayesian sampling (\code{optimize = FALSE}), no p-value is reported and a warning is issued; if either model is a maximum
+a posteriori fit (\code{priors = TRUE}), the p-value is reported with a warning that it is only approximate.
 }
 \examples{
 ctmaLoadExamples(c("CoTiMAFullInv23Fit_6", "CoTiMAFullInvEq23Fit_6"))

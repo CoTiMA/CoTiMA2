@@ -3,7 +3,14 @@
 #' @description test if the two or more invariant drift parameters in the CoTiMAFit object supplied are equal. The supplied CoTiMA fit-object
 #' (ctmaInvariantFit) has to be a model fitted with \code{\link{ctmaFit}} where at least two parameters were set invariant across primary studies (e.g., 2 cross
 #' effects). All parameters that are set invariant in the supplied model are then constrained to be equal by ctmaEqual (no user action
-#' required), the model is fitted, and a log-liklihood ratio test is performed informing about the probability that equality applies.
+#' required), the model is fitted, and a log-likelihood ratio test is performed informing about the probability that equality applies.
+#' The likelihood-ratio test requires maximum likelihood fits (\code{optimize = TRUE, priors = FALSE}). A fit estimated by
+#' Bayesian sampling (\code{optimize = FALSE}) is not refitted, because the -2LL difference of Bayesian fits has no chi-square
+#' reference distribution. Instead, the posterior draws of the supplied fit are used to compute all g(g-1)/2 pairwise differences
+#' of the g invariant effects, each with its credible intervals (\code{credibleLevels}), whether 0 lies inside them, the posterior
+#' probability that the first effect is larger, a simultaneous (sup-t) credible band when there are several pairs, and optionally
+#' the share of draws inside a region of practical equivalence (\code{rope}). The result has class \code{CoTiMAEqualPosterior}.
+#' A maximum a posteriori fit (\code{priors = TRUE}) produces a warning that the p-value is only approximate.
 #'
 #' @details Native pooled Gaussian ML inputs can be refitted with any supported backend (by default ctsem's native \code{"ctsemjulia"}) without transferring raw starts. Native binary/ordinal, Bayesian, study-random-effect and derived-DRIFT equality refits are not supported. Numerical failure to obtain admissible uncertainty draws remains an error, not validated inference.
 #'
@@ -67,7 +74,15 @@
 #'
 #' @return returns a model where two or more parameters were set equal across primary studies and a log-likelihood difference test
 #' reporting a likelihood-ratio comparison. Its p-value is not the probability that equality is true.
+#' For a Bayesian input fit, an object of class \code{CoTiMAEqualPosterior} with the pairwise posterior differences in
+#' \code{$posteriorDifferences} instead.
 #'
+#' @param credibleLevels Probabilities of the credible intervals reported for a
+#'   Bayesian input fit (default \code{c(0.95, 0.99)}). Ignored for maximum
+#'   likelihood fits.
+#' @param rope Optional region of practical equivalence for the differences of a
+#'   Bayesian input fit: a positive half-width \code{r} (i.e., \code{c(-r, r)})
+#'   or \code{c(lower, upper)}. Ignored for maximum likelihood fits.
 #' @param ... Reserved. Unknown arguments are rejected with a migration hint where applicable.
 ctmaEqual <- function(
     ctmaInvariantFit=NULL,
@@ -79,7 +94,9 @@ ctmaEqual <- function(
     backendArgs=list(),
     refitAttempts=5L,
     refitSeed=NULL,
-    startValuesFromFit=FALSE, ...)
+    startValuesFromFit=FALSE,
+    credibleLevels=c(0.95, 0.99),
+    rope=NULL, ...)
 
 {  # begin function definition (until end of file)
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaEqual")
@@ -108,6 +125,24 @@ ctmaEqual <- function(
     stop(ErrorMsg)
   }
 
+  # ctmaEqual exists to deliver a likelihood-ratio (-2LL difference) test. Its
+  # chi-square reference distribution holds for maximum likelihood fits only:
+  # a posterior sample provides no likelihood-ratio statistic, and a MAP
+  # optimum is not the likelihood maximum.
+  input_estimation_mode <- .ctmaFitEstimationMode(ctmaInvariantFit)
+  if (identical(input_estimation_mode, "bayes")) {
+    return(invisible(.ctmaEqualPosterior(
+      ctmaInvariantFit, credibleLevels = credibleLevels, rope = rope,
+      digits = digits, activeDirectory = activeDirectory,
+      julia_input = julia_input, native_input = native_input)))
+  }
+  if (identical(input_estimation_mode, "map")) warning(
+    "ctmaEqual: the supplied fit is a maximum a posteriori fit ",
+    "(optimize = TRUE, priors = TRUE). The -2LL difference test assumes ",
+    "maximum likelihood, so its p-value is only approximate. Refit the ",
+    "invariance model with priors = FALSE for a valid likelihood-ratio test.",
+    call. = FALSE)
+
   inherited_stan_args <- ctmaInvariantFit$argumentList$CoTiMAStanctArgs
   inherited_estimation <- ctmaInvariantFit$argumentList$estimation
   if (is.null(inherited_estimation)) {
@@ -135,38 +170,11 @@ ctmaEqual <- function(
     )
   }
 
-  input_model <- if (native_input) {
-    .ctmaEqualNativeModel(ctmaInvariantFit)
-  } else if (julia_input) {
-    ctmaInvariantFit$source_object$ctModel
-  } else {
-    stored <- ctmaInvariantFit$studyFitList
-    candidate <- stored$ctstanmodelbase
-    if (is.null(candidate) && length(stored) && is.list(stored[[1]])) candidate <- stored[[1]]$ctstanmodelbase
-    candidate
-  }
-  if (is.null(input_model)) {
-    stop("The supplied fit does not contain its ctsem model specification.", call. = FALSE)
-  }
-  drift_rows_all <- which(input_model$pars$matrix == "DRIFT")
-  labels <- input_model$pars$param[drift_rows_all]
-  if(any(!is.na(labels) & !grepl("^[[:alpha:].][[:alnum:]_.]*$",labels))) stop(
-    "ctmaEqual requires explicit DRIFT parameter labels. Equality constraints on derived DRIFT expressions are not supported.",call.=FALSE)
-
-  ti_effect_columns <- if(length(input_model$TIpredNames)) paste0(input_model$TIpredNames, "_effect") else character()
-  invariant_rows <- if (length(ti_effect_columns)) {
-    drift_rows_all[apply(
-      input_model$pars[drift_rows_all, ti_effect_columns, drop = FALSE],
-      1L, function(x) all(!as.logical(x))
-    )]
-  } else drift_rows_all
-  invariant_rows <- invariant_rows[!is.na(input_model$pars$param[invariant_rows])]
-  invariant_names <- as.character(input_model$pars$param[invariant_rows])
-  if (length(invariant_names) < 2L) {
-
-    ErrorMsg <- "\nA fitted CoTiMA object was supplied, but is has to have more than a single invariant drift effect to compare the effects. \nGood luck for the next try!"
-    stop(ErrorMsg)
-  }
+  input_model <- .ctmaEqualInputModel(ctmaInvariantFit, julia_input, native_input)
+  invariant <- .ctmaEqualInvariantRows(input_model)
+  drift_rows_all <- invariant$drift_rows_all
+  invariant_rows <- invariant$rows
+  invariant_names <- invariant$names
 
 
 
@@ -508,6 +516,8 @@ ctmaEqual <- function(
                     backendArgs=resolved_backend_args,
                     CoTiMAStanctArgs=if (identical(backend, "stan")) CoTiMAStanctArgs else NULL,
                     estimation=requested_estimation,
+                    optimize=!identical(tolower(requested_estimation), "bayes"),
+                    priors=identical(backend, "stan") && isTRUE(priors),
                     randomIntercepts=randomIntercepts,
                     coresToUse=coresToUse,
                     refitAttempts=refitAttempts,
@@ -532,7 +542,8 @@ ctmaEqual <- function(
   if (is.null(comparison_input$summary$model)) {
     comparison_input$summary$model <- paste(targetNames, collapse = " invariant")
   }
-  compFit <- ctmaCompFit(comparison_input, results)[[1]][-7]
+  # The estimation mode has already been checked and reported above.
+  compFit <- suppressWarnings(ctmaCompFit(comparison_input, results))[[1]][-7]
   results$summary$ll_diff_test <- compFit
 
   invisible(results)
@@ -540,12 +551,12 @@ ctmaEqual <- function(
 } ### END function definition
 
 
-.ctmaEqualNativeModel <- function(object) {
+.ctmaEqualNativeModel <- function(object, allow_bayes = FALSE) {
   native <- .ctmaPooledJuliaNative(object)
   types <- native$model_spec$manifesttype
   if(length(types) && any(types!=0)) stop(
     "Native equality refits require the same native likelihood; ctmaEqual does not translate binary/ordinal manifest types (manifesttype != 0).",call.=FALSE)
-  if(isFALSE(object$argumentList$optimize) || isTRUE(object$argumentList$priors)) stop(
+  if(!allow_bayes && (isFALSE(object$argumentList$optimize) || isTRUE(object$argumentList$priors))) stop(
     "Native-input equality refits currently require an ML fit without priors.",call.=FALSE)
   model <- object$ctModel
   if(is.null(model))model<-native$model_spec$model
@@ -554,6 +565,206 @@ ctmaEqual <- function(
   model
 }
 
+
+# ctsem model specification of the supplied fit.
+.ctmaEqualInputModel <- function(object, julia_input, native_input,
+    allow_bayes = FALSE) {
+  model <- if (native_input) {
+    .ctmaEqualNativeModel(object, allow_bayes = allow_bayes)
+  } else if (julia_input) {
+    object$source_object$ctModel
+  } else {
+    stored <- object$studyFitList
+    candidate <- stored$ctstanmodelbase
+    if (is.null(candidate) && length(stored) && is.list(stored[[1]])) candidate <- stored[[1]]$ctstanmodelbase
+    candidate
+  }
+  if (is.null(model)) {
+    stop("The supplied fit does not contain its ctsem model specification.", call. = FALSE)
+  }
+  model
+}
+
+# DRIFT rows that are invariant across primary studies (no TI effect) and carry
+# an explicit label. At least two are required for an equality comparison.
+.ctmaEqualInvariantRows <- function(model) {
+  drift_rows_all <- which(model$pars$matrix == "DRIFT")
+  labels <- model$pars$param[drift_rows_all]
+  if(any(!is.na(labels) & !grepl("^[[:alpha:].][[:alnum:]_.]*$",labels))) stop(
+    "ctmaEqual requires explicit DRIFT parameter labels. Equality constraints on derived DRIFT expressions are not supported.",call.=FALSE)
+  ti_effect_columns <- if(length(model$TIpredNames)) paste0(model$TIpredNames, "_effect") else character()
+  ti_effect_columns <- intersect(ti_effect_columns, names(model$pars))
+  rows <- if (length(ti_effect_columns)) {
+    drift_rows_all[apply(
+      model$pars[drift_rows_all, ti_effect_columns, drop = FALSE],
+      1L, function(x) all(!as.logical(x))
+    )]
+  } else drift_rows_all
+  rows <- rows[!is.na(model$pars$param[rows])]
+  names <- as.character(model$pars$param[rows])
+  if (length(names) < 2L) {
+    ErrorMsg <- "\nA fitted CoTiMA object was supplied, but is has to have more than a single invariant drift effect to compare the effects. \nGood luck for the next try!"
+    stop(ErrorMsg)
+  }
+  list(drift_rows_all = drift_rows_all, rows = rows, names = names)
+}
+
+# Posterior draws of the population DRIFT matrix (draws x rows x columns) of a
+# Bayesian fit. Stored transformed draws are used first; ctsem::ctExtract() is
+# the fallback. A single point is never accepted as a posterior.
+.ctmaEqualPosteriorDriftDraws <- function(object) {
+  fit <- if (inherits(object, "ctmaJuliaFit")) object$ctsem_fit else object$studyFitList
+  if (inherits(fit, "ctmaJuliaFit")) fit <- fit$ctsem_fit
+  if (is.list(fit) && is.null(fit$stanfit) && !inherits(fit, "ctJuliaFit") &&
+      length(fit) && is.list(fit[[1]]) && !is.null(fit[[1]]$stanfit)) fit <- fit[[1]]
+  draws <- NULL
+  if (inherits(fit, "ctJuliaFit")) {
+    raw <- fit$estimate$rawposterior
+    if (is.null(dim(raw)) || nrow(raw) < 2L) stop(
+      "ctmaEqual: the native Bayesian fit contains no posterior draws.", call. = FALSE)
+    draws <- ctsem::ctExtract(fit, subjectMatrices = FALSE, nsamples = "all")$pop_DRIFT
+  } else if (is.list(fit)) {
+    draws <- fit$stanfit$transformedpars$pop_DRIFT
+    if (is.null(draws)) draws <- tryCatch(ctsem::ctExtract(fit)$pop_DRIFT,
+      error = function(e) NULL)
+  }
+  if (length(dim(draws)) != 3L || dim(draws)[1L] < 2L) stop(
+    "ctmaEqual: the supplied Bayesian fit contains no posterior draws of the ",
+    "population DRIFT matrix (pop_DRIFT), so the posterior differences of the ",
+    "invariant effects cannot be computed.", call. = FALSE)
+  draws
+}
+
+.ctmaEqualLevelLabel <- function(level) format(100 * level, trim = TRUE)
+
+.ctmaEqualCheckPosteriorArgs <- function(credibleLevels, rope) {
+  if (!is.numeric(credibleLevels) || !length(credibleLevels) ||
+      anyNA(credibleLevels) || any(credibleLevels <= 0 | credibleLevels >= 1) ||
+      anyDuplicated(credibleLevels)) stop(
+    "credibleLevels must contain distinct probabilities between 0 and 1 (e.g., c(0.95, 0.99)).",
+    call. = FALSE)
+  if (!is.null(rope)) {
+    if (!is.numeric(rope) || anyNA(rope) || !length(rope) %in% c(1L, 2L) ||
+        any(!is.finite(rope))) stop(
+      "rope must be NULL, a single positive half-width, or c(lower, upper).", call. = FALSE)
+    if (length(rope) == 1L) {
+      if (rope <= 0) stop("A single rope value must be a positive half-width.", call. = FALSE)
+      rope <- c(-rope, rope)
+    }
+    if (rope[1L] >= rope[2L]) stop("rope must satisfy lower < upper.", call. = FALSE)
+  }
+  list(credibleLevels = sort(credibleLevels), rope = rope)
+}
+
+# Pairwise posterior differences effect1 - effect2 for all g(g-1)/2 pairs of
+# invariant effects. For every level the equal-tailed credible interval and
+# whether it contains 0 are reported; with several pairs a simultaneous
+# (sup-t) credible band is added, so that all pairs are covered jointly. With a
+# region of practical equivalence (rope), the share of draws inside it and the
+# decision of the first interval (inside: "equal", outside: "different",
+# overlapping: "undecided") are reported.
+.ctmaEqualPosteriorDifferences <- function(draws, cells, labels,
+    credibleLevels = c(0.95, 0.99), rope = NULL) {
+  args <- .ctmaEqualCheckPosteriorArgs(credibleLevels, rope)
+  levels <- args$credibleLevels; rope <- args$rope
+  cells <- as.matrix(cells)
+  if (nrow(cells) != length(labels) || length(labels) < 2L) stop(
+    "At least two labelled cells are required.", call. = FALSE)
+  if (max(cells[, 1L]) > dim(draws)[2L] || max(cells[, 2L]) > dim(draws)[3L]) stop(
+    "The DRIFT draws do not contain every invariant cell.", call. = FALSE)
+  effect <- vapply(seq_along(labels), function(i)
+    draws[, cells[i, 1L], cells[i, 2L]], numeric(dim(draws)[1L]))
+  effect <- matrix(effect, ncol = length(labels))
+  pairs <- utils::combn(length(labels), 2L)
+  diffs <- matrix(effect[, pairs[1L, ]] - effect[, pairs[2L, ]],
+    ncol = ncol(pairs))
+  mu <- colMeans(diffs)
+  sdv <- apply(diffs, 2L, stats::sd)
+  out <- data.frame(effect1 = labels[pairs[1L, ]], effect2 = labels[pairs[2L, ]],
+    mean = mu, sd = sdv, median = apply(diffs, 2L, stats::median),
+    prob_effect1_larger = colMeans(diffs > 0), stringsAsFactors = FALSE)
+  for (level in levels) {
+    tag <- .ctmaEqualLevelLabel(level)
+    q <- apply(diffs, 2L, stats::quantile, probs = c((1 - level) / 2, (1 + level) / 2),
+      names = FALSE)
+    q <- matrix(q, nrow = 2L)
+    out[[paste0("lower_", tag)]] <- q[1L, ]
+    out[[paste0("upper_", tag)]] <- q[2L, ]
+    out[[paste0("zero_in_", tag)]] <- q[1L, ] <= 0 & q[2L, ] >= 0
+  }
+  if (ncol(diffs) > 1L && all(sdv > 0)) {
+    z <- abs(sweep(sweep(diffs, 2L, mu), 2L, sdv, "/"))
+    zmax <- apply(z, 1L, max)
+    for (level in levels) {
+      tag <- .ctmaEqualLevelLabel(level)
+      crit <- stats::quantile(zmax, level, names = FALSE)
+      lower <- mu - crit * sdv; upper <- mu + crit * sdv
+      out[[paste0("simultaneous_lower_", tag)]] <- lower
+      out[[paste0("simultaneous_upper_", tag)]] <- upper
+      out[[paste0("simultaneous_zero_in_", tag)]] <- lower <= 0 & upper >= 0
+    }
+  }
+  if (!is.null(rope)) {
+    tag <- .ctmaEqualLevelLabel(levels[1L])
+    lower <- out[[paste0("lower_", tag)]]; upper <- out[[paste0("upper_", tag)]]
+    out$prob_in_rope <- colMeans(diffs >= rope[1L] & diffs <= rope[2L])
+    out$rope_decision <- ifelse(lower >= rope[1L] & upper <= rope[2L], "equal",
+      ifelse(upper < rope[1L] | lower > rope[2L], "different", "undecided"))
+  }
+  rownames(out) <- paste(out$effect1, "-", out$effect2)
+  attr(out, "n.draws") <- nrow(diffs)
+  attr(out, "rope") <- rope
+  out
+}
+
+# ctmaEqual for a Bayesian invariance model: no refit and no likelihood-ratio
+# test, but the posterior of the pairwise differences of the invariant effects.
+.ctmaEqualPosterior <- function(object, credibleLevels, rope, digits,
+    activeDirectory, julia_input, native_input) {
+  args <- .ctmaEqualCheckPosteriorArgs(credibleLevels, rope)
+  model <- .ctmaEqualInputModel(object, julia_input, native_input, allow_bayes = TRUE)
+  invariant <- .ctmaEqualInvariantRows(model)
+  keep <- !duplicated(invariant$names)
+  rows <- invariant$rows[keep]
+  labels <- invariant$names[keep]
+  if (length(labels) < 2L) stop(
+    "ctmaEqual: the invariant DRIFT effects share a single label already, so there is nothing to compare.",
+    call. = FALSE)
+  cells <- cbind(as.integer(model$pars$row[rows]), as.integer(model$pars$col[rows]))
+  draws <- .ctmaEqualPosteriorDriftDraws(object)
+  differences <- .ctmaEqualPosteriorDifferences(draws, cells, labels,
+    args$credibleLevels, args$rope)
+  shown <- differences
+  numeric_columns <- vapply(shown, is.numeric, logical(1L))
+  shown[numeric_columns] <- lapply(shown[numeric_columns], round, digits = digits)
+  tag <- .ctmaEqualLevelLabel(args$credibleLevels)
+  message_text <- paste0(
+    "Bayesian fit: no equality refit and no -2LL difference test (a likelihood-ratio ",
+    "test has no chi-square reference distribution for Bayesian fits). Equality of the ",
+    length(labels), " invariant effects is judged from the posterior of their ",
+    nrow(differences), " pairwise difference(s) in the supplied fit (",
+    attr(differences, "n.draws"), " draws, fitted time scale). A difference whose ",
+    paste(tag, collapse = "% or "), "% credible interval excludes 0 indicates ",
+    "that the two effects differ.",
+    if (nrow(differences) > 1L) " With several pairs, the simultaneous columns cover all pairs jointly." else "")
+  message(message_text)
+  if (is.null(activeDirectory)) activeDirectory <- object$activeDirectory
+  results <- list(
+    activeDirectory = activeDirectory,
+    n.latent = model$n.latent,
+    equalDrift = paste(labels, collapse = "_eq_"),
+    posteriorDifferences = differences,
+    argumentList = list(estimation = "bayes", optimize = FALSE,
+      credibleLevels = args$credibleLevels, rope = args$rope),
+    summary = list(model = paste(labels, collapse = " vs. "),
+      message = message_text,
+      posterior_differences = shown,
+      n.draws = attr(differences, "n.draws"),
+      rope = args$rope,
+      scaleTime = .ctmaEqualTimeScale(object)))
+  class(results) <- c("CoTiMAEqualPosterior", "CoTiMAFit")
+  results
+}
 
 .ctmaEqualTimeScale <- function(object) {
   value <- object$argumentList$scaleTime

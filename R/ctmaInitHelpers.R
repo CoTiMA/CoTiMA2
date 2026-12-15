@@ -973,3 +973,37 @@ ctmaSelectBestParallelFit <- function(attempts) {
   }
   invisible(NULL)
 }
+
+# Returns the DRIFT entries of the observed processes from a ctsem parameter
+# table, in the order in which the table lists them. With random intercepts
+# modelled as additional processes (randomIntercepts = "CINT"/"MANIFEST"),
+# the DRIFT matrix is larger than n.latent x n.latent; only the block of the
+# first n.latent processes is returned, so that every study contributes
+# exactly n.latent^2 values to the summary tables.
+.ctmaInitDriftBlock <- function(parmatrices, column, n.latent) {
+  pm <- parmatrices
+  selected <- if (any(rownames(pm) == "DRIFT")) {
+    rownames(pm) == "DRIFT"
+  } else {
+    as.character(pm[, "matrix"]) == "DRIFT"
+  }
+  rows <- pm[selected, , drop = FALSE]
+  if (all(c("row", "col") %in% colnames(rows))) {
+    keep <- as.numeric(rows[, "row"]) <= n.latent &
+      as.numeric(rows[, "col"]) <= n.latent
+    rows <- rows[keep, , drop = FALSE]
+  }
+  values <- as.numeric(rows[, column])
+  if (length(values) != n.latent^2)
+    stop("The DRIFT block of a primary-study fit has ", length(values),
+         " entries instead of ", n.latent^2, ".", call. = FALSE)
+  values
+}
+
+# Appends " discrete time" to the drift-effect columns only, so that the
+# column holding the study references keeps its (empty) name.
+.ctmaDiscreteTimeLabels <- function(labels) {
+  effect <- grepl("toV", labels, fixed = TRUE)
+  labels[effect] <- paste0(labels[effect], " discrete time")
+  labels
+}
