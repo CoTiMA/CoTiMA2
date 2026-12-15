@@ -102,7 +102,10 @@
 .ctmaPowerMatrices <- function(fit, n) {
   summary <- fit$summary
   if (is.null(summary$parmatrices)) summary <- fit$resultsSummary
-  if (is.null(summary$parmatrices) && is.null(fit$modelResults)) summary <- summary(fit)
+  # Native pooled fits store modelResults as vectors; their complete matrices
+  # come from summary(), as before modelResults was stored for them.
+  if (is.null(summary$parmatrices) && (is.null(fit$modelResults) ||
+      inherits(fit, "CoTiMAPooledJuliaFit"))) summary <- summary(fit)
   table <- summary$parmatrices
   read_matrix <- function(names, fallback, symmetric) {
     if (!is.null(table) && all(c("matrix", "row", "col") %in% colnames(table))) {

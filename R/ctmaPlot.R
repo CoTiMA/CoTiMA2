@@ -1372,7 +1372,11 @@ ctmaPlot <- function(
 # results record `backend = "ctsemjulia"` while plotting power curves.
 .ctmaPlotIsNativePooled <- function(x) {
   if (inherits(x, "CoTiMAPooledJuliaFit")) return(TRUE)
-  if (!is.null(x$modelResults$DRIFT)) return(FALSE)
+  # Native pooled fits store modelResults as well and mark them, so a native
+  # fit that lost its class is not mistaken for a fit with its own DRIFT
+  # vector (e.g. a ctmaPower() result).
+  if (!is.null(x$modelResults$DRIFT) &&
+      !isTRUE(attr(x$modelResults, "ctma_native_pooled"))) return(FALSE)
   if (.ctmaStudyFitIsPerStudy(x)) return(FALSE)
   fits <- x$studyFitList
   if (.ctmaIsStudyFitObject(fits) && inherits(fits, "ctJuliaFit")) return(TRUE)
