@@ -94,3 +94,98 @@
   first <- intersect(.ctmaLegacySummaryFields, names(summary_list))
   summary_list[c(first, setdiff(names(summary_list), first))]
 }
+
+# One full matrix of the native estimate table as a row-wise vector, the layout
+# of modelResults in every other CoTiMA fit (V1toV1, V2toV1, V1toV2, V2toV2).
+# Returns NULL unless every cell is present exactly once.
+.ctmaNativeMatrixVector <- function(table, name, n, column, symmetric = FALSE) {
+  rows <- which(as.character(table$matrix) == name)
+  if (!length(rows) || !column %in% names(table)) return(NULL)
+  index <- cbind(as.integer(table$row[rows]), as.integer(table$col[rows]))
+  if (anyNA(index) || any(index < 1L | index > n) ||
+      anyDuplicated(data.frame(index))) return(NULL)
+  value <- matrix(NA_real_, n, n)
+  value[index] <- as.numeric(table[[column]][rows])
+  if (symmetric) {
+    missing <- is.na(value)
+    value[missing] <- t(value)[missing]
+  }
+  if (anyNA(value)) return(NULL)
+  as.numeric(t(value))
+}
+
+# Parameter labels of one model matrix, row-wise; a symmetric matrix takes the
+# label of the lower triangle for both cells, as parameterNames always did.
+.ctmaNativeMatrixLabels <- function(pars, name, n, symmetric = FALSE) {
+  if (!is.data.frame(pars) || !all(c("matrix", "row", "col", "param") %in% names(pars)))
+    return(NULL)
+  rows <- which(as.character(pars$matrix) == name)
+  if (!length(rows)) return(NULL)
+  label <- matrix(NA_character_, n, n)
+  for (k in rows) {
+    r <- as.integer(pars$row[k]); c <- as.integer(pars$col[k])
+    if (!is.na(r) && !is.na(c) && r <= n && c <= n) label[r, c] <- as.character(pars$param[k])
+  }
+  if (symmetric) {
+    upper <- upper.tri(label) & is.na(label)
+    label[upper] <- t(label)[upper]
+  }
+  as.character(t(label))
+}
+
+# Top-level elements that Stan pooled fits and the original CoTiMA carry but
+# native pooled fits lacked: modelResults, parameterNames, model.type,
+# n.moderators and invariantDrift. Stored values are never overwritten.
+# ctmaPlot() rebuilds modelResults on its own plotting copy of a native fit, so
+# the moderator adapter (MODconditional) is unaffected by the stored MOD table;
+# the ctma_native_pooled attribute keeps that route for fits without class.
+.ctmaNativeLegacyResults <- function(out, setup) {
+  args <- if (is.list(setup$argumentList)) setup$argumentList else list()
+  n <- suppressWarnings(as.integer(out$n.latent)[1L])
+  table <- out$summary$estimates
+  if (is.null(out$model.type)) out$model.type <- "ct"
+  if (is.null(out$n.moderators)) out$n.moderators <- length(args$mod.number)
+  if (!"invariantDrift" %in% names(out)) out["invariantDrift"] <- list(args$invariantDrift)
+  pars <- if (is.list(out$ctModel)) out$ctModel$pars else NULL
+  if (is.null(out$parameterNames) && !is.na(n)) {
+    names <- list(DRIFT = .ctmaNativeMatrixLabels(pars, "DRIFT", n),
+      DIFFUSION = .ctmaNativeMatrixLabels(pars, "DIFFUSION", n, TRUE),
+      T0VAR = .ctmaNativeMatrixLabels(pars, "T0VAR", n, TRUE))
+    names <- Filter(Negate(is.null), names)
+    if (length(names)) out$parameterNames <- names
+  }
+  if (is.null(out$modelResults) && is.data.frame(table) && !is.na(n) &&
+      all(c("matrix", "row", "col") %in% names(table))) {
+    pointEstimate <- args$pointEstimate
+    if (is.null(pointEstimate)) pointEstimate <- "auto"
+    column <- tryCatch(.ctmaPointColumn(table, pointEstimate),
+      error = function(e) NULL)
+    if (is.null(column)) return(out)
+    scale <- tryCatch(.ctmaSummaryTimeFactor(list(argumentList = args)),
+      error = function(e) 1)
+    latent <- .ctmaNativeLatentNames(out$studyFitList, setup, n)
+    if (is.null(latent)) latent <- paste0("eta", seq_len(n))
+    cells <- expand.grid(col = seq_len(n), row = seq_len(n))
+    driftNames <- paste0("DRIFT V", cells$col, "toV", cells$row)
+    diffNames <- ifelse(cells$row == cells$col, paste0("diff_", latent[cells$row]),
+      paste0("diff_", latent[cells$row], "_", latent[cells$col]))
+    named <- function(x, labels) if (is.null(x)) NULL else stats::setNames(x, labels)
+    drift <- named(.ctmaNativeMatrixVector(table, "DRIFT", n, column), driftNames)
+    diffusion <- named(.ctmaNativeMatrixVector(table, "DIFFUSIONcov", n, column, TRUE),
+      diffNames)
+    t0var <- named(.ctmaNativeMatrixVector(table, "T0cov", n, column, TRUE),
+      paste0("V", cells$col, "toV", cells$row))
+    cint <- table[as.character(table$matrix) == "CINT", , drop = FALSE]
+    cint <- if (nrow(cint)) as.numeric(cint[[column]][order(cint$row)]) else NULL
+    out$modelResults <- list(
+      DRIFToriginal_time_scale = if (is.null(drift)) NULL else drift * scale,
+      DIFFUSIONoriginal_time_scale = if (is.null(diffusion)) NULL else diffusion * scale,
+      T0VAR = t0var, CINT = cint,
+      MOD = out$summary$mod_effects_original_time_scale,
+      CLUS = NULL, DRIFT = drift, DIFFUSION = diffusion,
+      DRIFTCoeffViaWECMean = list(), DRIFTCoeffViaWECSD = list())
+    # Lets ctmaPlot() recognise the native fit even after it lost its class.
+    attr(out$modelResults, "ctma_native_pooled") <- TRUE
+  }
+  out
+}

@@ -29,5 +29,21 @@ them `estimates_original_time_scale`.
   and stay hidden, as `opt.lag.scaled.time` already does.
 - Already stored native fits keep their old `$summary`; refit them to obtain the
   new fields.
+- Native pooled fits now also carry the top-level elements of Stan fits that
+  they lacked: `modelResults` (`DRIFT`, `DIFFUSION`, `T0VAR`, `CINT`,
+  `DRIFToriginal_time_scale`, `DIFFUSIONoriginal_time_scale`, `MOD`, plus empty
+  `CLUS` and WEC entries), `parameterNames`, `model.type = "ct"`,
+  `n.moderators` and `invariantDrift`. The vectors are row-wise point
+  estimates (following `pointEstimate`) from the stored estimate table. Built
+  by the new internal `.ctmaNativeLegacyResults()`. As a consequence
+  `ctmaOTL(ctmaFitFit = <native fit>)` works now; before, it failed on the
+  missing `modelResults$DRIFToriginal_time_scale`.
+- `ctmaPlot()` keeps drawing native fits through the native adapter, including
+  the conditional moderator curves: the adapter rebuilds `modelResults` on its
+  plotting copy, and the stored `modelResults` carry the attribute
+  `ctma_native_pooled`, which `.ctmaPlotIsNativePooled()` honours, so a native
+  fit that lost its class still takes the native route while other objects
+  with their own `modelResults$DRIFT` (e.g. `ctmaPower()` results) keep theirs.
+  `.ctmaPowerMatrices()` still reads native fits through `summary()`.
 - New engine-free test file `tests/testthat/test-native-legacy-summary.R`
-  (23 assertions).
+  (41 assertions).

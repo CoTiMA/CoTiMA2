@@ -103,3 +103,65 @@ test_that("printed summaries show the original-time fields when the scales diffe
     "conventional")))
   expect_false(any(grepl("estimates_original_time_scale", shown, fixed = TRUE)))
 })
+
+native_pars <- function() {
+  data.frame(matrix = c("DRIFT", "DRIFT", "DRIFT", "DRIFT", "DIFFUSION", "DIFFUSION",
+      "DIFFUSION", "T0VAR", "T0VAR", "T0VAR"),
+    row = c(1, 1, 2, 2, 1, 2, 2, 1, 2, 2), col = c(1, 2, 1, 2, 1, 1, 2, 1, 1, 2),
+    param = c("V1toV1", "V2toV1", "V1toV2", "V2toV2", "diff_eta1", "diff_eta2_eta1",
+      "diff_eta2", "T0var_eta1", "T0var_eta2_eta1", "T0var_eta2"),
+    stringsAsFactors = FALSE)
+}
+
+native_results_table <- function() {
+  table <- native_estimates()
+  extra <- data.frame(matrix = c("DIFFUSIONcov", "DIFFUSIONcov", "DIFFUSIONcov",
+      "T0cov", "T0cov", "T0cov", "T0cov", "CINT", "CINT"),
+    row = c(2, 1, 2, 1, 1, 2, 2, 1, 2), col = c(1, 2, 2, 1, 2, 1, 2, 1, 1),
+    mode = c(.1, .1, .6, 1, .4, .4, 1, 0, 0), Mean = c(.11, .11, .62, 1, .41, .41, 1, 0, 0),
+    sd = 0, `2.5%` = 0, `50%` = 0, `97.5%` = 0, check.names = FALSE)
+  rbind(table, extra)
+}
+
+test_that("native pooled fits store modelResults in the Stan layout", {
+  setup <- list(argumentList = list(scaleTime = .5, pointEstimate = "auto",
+    mod.number = 2, invariantDrift = c("V1toV2", "V2toV1")),
+    ctModel = list(pars = native_pars(), latentNames = c("eta1", "eta2")))
+  out <- list(n.latent = 2L, ctModel = setup$ctModel,
+    summary = list(estimates = native_results_table(),
+      mod_effects_original_time_scale = data.frame(mean = 1)))
+  out <- .ctmaNativeLegacyResults(out, setup)
+  mr <- out$modelResults
+  # Row-wise: V1toV1, V2toV1 (row 1, col 2), V1toV2, V2toV2; mode column (auto).
+  expect_equal(unname(mr$DRIFT), c(-.4, .2, .1, -.3))
+  expect_identical(names(mr$DRIFT), paste("DRIFT", c("V1toV1", "V2toV1", "V1toV2", "V2toV2")))
+  expect_equal(unname(mr$DRIFToriginal_time_scale), .5 * c(-.4, .2, .1, -.3))
+  expect_equal(unname(mr$DIFFUSION), c(.5, .1, .1, .6))
+  expect_identical(names(mr$DIFFUSION), c("diff_eta1", "diff_eta1_eta2", "diff_eta2_eta1", "diff_eta2"))
+  expect_equal(unname(mr$DIFFUSIONoriginal_time_scale), .5 * c(.5, .1, .1, .6))
+  expect_equal(unname(mr$T0VAR), c(1, .4, .4, 1))
+  expect_equal(mr$CINT, c(0, 0))
+  expect_identical(mr$MOD, data.frame(mean = 1))
+  expect_identical(out$parameterNames$DRIFT, c("V1toV1", "V2toV1", "V1toV2", "V2toV2"))
+  expect_identical(out$parameterNames$DIFFUSION,
+    c("diff_eta1", "diff_eta2_eta1", "diff_eta2_eta1", "diff_eta2"))
+  expect_identical(out$model.type, "ct")
+  expect_identical(out$n.moderators, 1L)
+  expect_identical(out$invariantDrift, c("V1toV2", "V2toV1"))
+  expect_true("invariantDrift" %in% names(.ctmaNativeLegacyResults(
+    list(n.latent = 2L, summary = list()), list(argumentList = list()))))
+})
+
+test_that("a native pooled fit with modelResults still reaches the native plot adapter", {
+  native <- structure(list(), class = c("ctmaCtsemJuliaFit", "ctJuliaFit", "ctFit"))
+  marked <- structure(list(DRIFT = c(-.4, .2, .1, -.3)), ctma_native_pooled = TRUE)
+  x <- structure(list(studyFitList = native, n.studies = 1L,
+    modelResults = marked), class = "CoTiMAFit")
+  expect_true(.ctmaPlotIsNativePooled(x))
+  stored <- .ctmaNativeLegacyResults(list(n.latent = 2L,
+    summary = list(estimates = native_results_table())), list(argumentList = list()))
+  expect_true(isTRUE(attr(stored$modelResults, "ctma_native_pooled")))
+  legacy <- structure(list(n.studies = 1L, modelResults = list(DRIFT = 1)),
+    class = "CoTiMAFit")
+  expect_false(.ctmaPlotIsNativePooled(legacy))
+})

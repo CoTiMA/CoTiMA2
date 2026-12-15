@@ -32,6 +32,10 @@ the original CoTiMA summary in their established order: \code{model},
 \code{scaleTime}), \code{mod_effects_original_time_scale}, and
 \code{clus.effects}, \code{message}, \code{clus_effects_original_time_scale}
 and \code{WEC_estimates_original_time_scale}, which stay empty because the
-native engine fits neither clusters nor WEC models. Native DT intervals retain their fitted
+native engine fits neither clusters nor WEC models. The pooled object
+also carries \code{modelResults} (\code{DRIFT}, \code{DIFFUSION}, \code{T0VAR},
+\code{CINT}, their original-time versions and \code{MOD}, row-wise point
+estimates as in Stan fits), \code{parameterNames}, \code{model.type},
+\code{n.moderators} and \code{invariantDrift}. Native DT intervals retain their fitted
 time units; \code{time_scale_info} records the corresponding original intervals. Printing returns the pooled object invisibly.}
 \seealso{\code{\link{ctmaFit}}, \code{\link{ctmaFitDiagnostics}}}
