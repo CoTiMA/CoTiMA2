@@ -287,18 +287,12 @@ ctmaAllInvFit <- function(
 
     # CHD 9.6.2023
     if ( (indVarying == 'CINT') & (indVaryingT0 == TRUE) ) {
-      print(paste0("#################################################################################"))
-      print(paste0("######## Note: Individually varying intercepts model requested.  #########"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Individually varying intercepts model requested.", level = "note")
 
-      print(paste0("#################################################################################"))
-      print(paste0("# T0means are set to \'auto\'. T0(co-)variances not modelled nested in primaries.#"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("T0means are set to 'auto'. T0(co-)variances not modelled nested in primaries.", level = "note")
       T0meansParams <- 'auto'
 
-      print(paste0("#################################################################################"))
-      print(paste0("####################### CT intercepts are set free.  ########################"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("CT intercepts are set free.", level = "note")
 
       CINTParams <- c()
       for (c in 1:n.latent) {
@@ -308,18 +302,12 @@ ctmaAllInvFit <- function(
     #CINTParams
 
     if ( (indVarying == 'CINT') & (indVaryingT0 == FALSE) ) {
-      print(paste0("#################################################################################"))
-      print(paste0("######## Note: Individually varying intercepts model requested.  #########"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Individually varying intercepts model requested.", level = "note")
 
-      print(paste0("#################################################################################"))
-      print(paste0("### T0means are set to 0. T0(co-)variances are modelled nested in primaries. ####"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("T0means are set to 0. T0(co-)variances are modelled nested in primaries.", level = "note")
       T0meansParams <- 0
 
-      print(paste0("#################################################################################"))
-      print(paste0("####################### CT intercepts are set free.  ########################"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("CT intercepts are set free.", level = "note")
 
       CINTParams <- c()
       for (c in 1:n.latent) {
@@ -328,37 +316,24 @@ ctmaAllInvFit <- function(
     }
 
     if ( (indVarying == TRUE) & (indVaryingT0 == TRUE) ) {
-      print(paste0("#################################################################################"))
-      print(paste0("###### Note: Individually varying manifest means model requested.  #######"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Individually varying manifest means model requested.", level = "note")
 
-      print(paste0("#################################################################################"))
-      print(paste0("## T0means set to \'auto\'. T0(co-)variances not modelled nested in primaries. ##"))
-      print(paste0("#################### Consider setting \'indVaryingT0 = FALSE\' ####################"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("T0means set to 'auto'. T0(co-)variances not modelled nested in primaries. Consider setting 'indVaryingT0 = FALSE'.", level = "note")
       T0meansParams <- 'auto'
 
-      print(paste0("#################################################################################"))
-      print(paste0("######### Manifest intercepts (MANIFESTMEANS, not CINT) are set free.  #########"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Manifest intercepts (MANIFESTMEANS, not CINT) are set free.", level = "note")
 
       manifestMeansParams <- 'auto'
     }
 
 
     if ( (indVarying == TRUE) & (indVaryingT0 == FALSE) ) {
-      print(paste0("#################################################################################"))
-      print(paste0("###### Note: Individually varying manifest means model requested.  #######"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Individually varying manifest means model requested.", level = "note")
 
-      print(paste0("#################################################################################"))
-      print(paste0("### T0means are set to 0. T0(co-)variances are modelled nested in primaries. ####"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("T0means are set to 0. T0(co-)variances are modelled nested in primaries.", level = "note")
       T0meansParams <- 0
 
-      print(paste0("#################################################################################"))
-      print(paste0("######### Manifest intercepts (MANIFESTMEANS, not CINT) are set free.  #########"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Manifest intercepts (MANIFESTMEANS, not CINT) are set free.", level = "note")
 
       manifestMeansParams <- 'auto'
     }

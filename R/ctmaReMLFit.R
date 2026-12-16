@@ -88,26 +88,8 @@
 }
 
 .ctma_try_message <- function(verbose, ...) {
-  if (isTRUE(verbose)) {
-    text <- sprintf(...)
-    if (exists(".ctma_print_message", mode = "function")) {
-      .ctma_print_message(text)
-    } else {
-      width <- 81L
-      left <- "######## "
-      right <- " #########"
-      content_width <- width - nchar(left) - nchar(right)
-      lines <- strwrap(paste0("Just a note: ", text), width = content_width)
-      border <- strrep("#", width)
-      print(border)
-      for (line in lines) print(paste0(
-        left, line,
-        strrep(" ", max(0L, content_width - nchar(line, type = "width"))),
-        right
-      ))
-      print(border)
-    }
-  }
+  if (isTRUE(verbose)) .ctmaSay(sprintf(...), level = "progress",
+    verbose = verbose)
   invisible(NULL)
 }
 

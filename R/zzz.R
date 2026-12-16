@@ -13,7 +13,7 @@ utils::globalVariables(c("param", "value"))
     .ctma_print_message(paste0(
       "This is the experimental CoTiMA 2.0 package (version ",
       getNamespaceVersion(.ctma_package_name), ")."
-    ))
+    ), level = "section")
   }
   invisible(NULL)
 }

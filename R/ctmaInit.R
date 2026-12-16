@@ -699,14 +699,7 @@ ctmaInit <- function(
 
         # Synthesise Pseudo Raw Data
         if (!(studyList[[i]]$originalStudyNo %in% loadSingleStudyModelFit)) {
-          tmp1 <- paste0(" Create Pseudo Raw Data for Study No. ", i, ".    Could take long !!! ")
-          tmp2 <- nchar(tmp1); tmp2
-          tmp3 <- (81 - tmp2)/2; tmp3
-          tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-          tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-          tmp6 <- paste0(tmp4, tmp1, tmp5); tmp6
-          Msg <- paste0("################################################################################# \n", tmp6, "\n#################################################################################")
-          message(Msg)
+          .ctmaSay(paste0("Create Pseudo Raw Data for Study No. ", i, ". This could take long!"), level = "progress")
         }
 
 
@@ -1545,14 +1538,7 @@ ctmaInit <- function(
       #i <- 12
       notLoadable <- TRUE
       if ( (length(loadSingleStudyModelFit) > 1) & (studyList[[i]]$originalStudyNo %in% loadSingleStudyModelFit[-1]) ) {
-        tmp1 <- paste0(" LOADING SingleStudyFit ", i, " of ", n.studies, " (Study: ", studyList[[i]]$originalStudyNo, ") ")
-        tmp2 <- nchar(tmp1); tmp2
-        tmp3 <- (81 - tmp2)/2; tmp3
-        tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-        tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-        tmp6 <- paste0(tmp4, tmp1, tmp5); tmp6
-        Msg <- paste0("################################################################################# \n" , tmp6 ,"\n#################################################################################")
-        message(Msg)
+        .ctmaSay(paste0("LOADING SingleStudyFit ", i, " of ", n.studies, " (Study: ", studyList[[i]]$originalStudyNo, ")"), level = "section")
         x1 <- paste0(activeDirectory, loadSingleStudyModelFit[1], " singleStudyFits/",loadSingleStudyModelFit[1], " studyFit", studyList[[i]]$originalStudyNo, ".rds"); x1
         #file.exists(x1)
         if (file.exists(x1)) {
@@ -1570,35 +1556,13 @@ ctmaInit <- function(
       if ((studyList[[i]]$originalStudyNo %in% loadSingleStudyModelFit[-1]) & (notLoadable == TRUE) ) tmpLogic <- 1
       if (!(studyList[[i]]$originalStudyNo %in% loadSingleStudyModelFit[-1]) ) tmpLogic <- 1
       if (tmpLogic == 1) {
-        tmp1 <- paste0(" Fitting SingleStudyModel ", i, " of ", n.studies, " (Study: ", studyList[[i]]$originalStudyNo, ") ")
-        tmp2 <- nchar(tmp1); tmp2
-        tmp3 <- (81 - tmp2)/2; tmp3
-        tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-        tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-        tmp6 <- paste0(tmp4, tmp1, tmp5); tmp6
-        Msg <- paste0("################################################################################# \n", tmp6, "\n#################################################################################")
-        message(Msg)
+        .ctmaSay(paste0("Fitting SingleStudyModel ", i, " of ", n.studies, " (Study: ", studyList[[i]]$originalStudyNo, ")"), level = "section")
 
         if (!(optimize)) {
           customPar <- FALSE
 
 
-          tmp1a <- paste0(" Bayesian sampling was selected, which does require appropriate scaling of time. ")
-          tmp2 <- nchar(tmp1a); tmp2
-          tmp3 <- (81 - tmp2)/2; tmp3
-          tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-          tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-          tmp6a <- paste0(tmp4, tmp1a, tmp5); tmp6
-
-          tmp1b <- paste0(" See the end of the summary output ")
-          tmp2 <- nchar(tmp1b); tmp2
-          tmp3 <- (81 - tmp2)/2; tmp3
-          tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-          tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-          tmp6b <- paste0(tmp4, tmp1b, tmp5); tmp6
-
-          Msg <- paste0("################################################################################# \n", tmp6a, "\n", tmp6b, "\n#################################################################################")
-          message(Msg)
+          .ctmaSay("Bayesian sampling was selected, which does require appropriate scaling of time. See the end of the summary output.", level = "note")
         }
 
         # select correct template
@@ -1624,18 +1588,14 @@ ctmaInit <- function(
 
           # CHD 27.11.2024
           if (indVarying == 'CINT')  {
-            print(paste0("#################################################################################"))
-            print(paste0("######## Note: Individually varying intercepts model requested.  #########"))
-            print(paste0("#################################################################################"))
+            .ctmaSay("Individually varying intercepts model requested.", level = "note")
 
             # CHD 2.12.2024
             #T0meansParams <- 0
             T0meansParams <- 'auto'
 
 
-            print(paste0("#################################################################################"))
-            print(paste0("####################### CT intercepts are set free.  ########################"))
-            print(paste0("#################################################################################"))
+            .ctmaSay("CT intercepts are set free.", level = "note")
 
             CINTParams <- c()
             for (c in 1:n.latent) {
@@ -1645,16 +1605,12 @@ ctmaInit <- function(
 
           # CHD 27.11.2024
           if (indVarying == "MANIFEST") {
-            print(paste0("#################################################################################"))
-            print(paste0("###### Note: Individually varying manifest means model requested.  #######"))
-            print(paste0("#################################################################################"))
+            .ctmaSay("Individually varying manifest means model requested.", level = "note")
 
             # CHD 2.12.2024
             T0meansParams <- 'auto'
 
-            print(paste0("#################################################################################"))
-            print(paste0("######### Manifest intercepts (MANIFESTMEANS, not CINT) are set free.  #########"))
-            print(paste0("#################################################################################"))
+            .ctmaSay("Manifest intercepts (MANIFESTMEANS, not CINT) are set free.", level = "note")
 
             manifestMeansParams <- 'auto'
           }
@@ -1701,9 +1657,7 @@ ctmaInit <- function(
         currentModel$manifesttype <- binaries
 
         if ((randomIntercepts == "CINT") | (randomIntercepts == "MANIFEST") ) {
-          print(paste0("#################################################################################"))
-          print(paste0("# Note: Random intercepts modelled as processes, not as cint or manifest means. #"))
-          print(paste0("#################################################################################"))
+          .ctmaSay("Random intercepts modelled as processes, not as cint or manifest means.", level = "note")
 
           nullMat <- matrix(0, n.latent, n.latent); nullMat
           DIFFUSIONtmp <- matrix(diffParamsTmp, nrow=n.latent, ncol=n.latent); DIFFUSIONtmp
@@ -1770,22 +1724,7 @@ ctmaInit <- function(
           if (!(optimize)) {
             customPar <- FALSE
 
-            tmp1a <- paste0(" Bayesian sampling was selected, which does require appropriate scaling of time. ")
-            tmp2 <- nchar(tmp1a); tmp2
-            tmp3 <- (81 - tmp2)/2; tmp3
-            tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-            tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-            tmp6a <- paste0(tmp4, tmp1a, tmp5); tmp6a
-
-            tmp1b <- paste0(" See the end of the summary output ")
-            tmp2 <- nchar(tmp1b); tmp2
-            tmp3 <- (81 - tmp2)/2; tmp3
-            tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-            tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-            tmp6b <- paste0(tmp4, tmp1b, tmp5); tmp6b
-
-            Msg <- paste0("################################################################################# \n", tmp6a, "\n", tmp6b, "\n#################################################################################")
-            message(Msg)
+            .ctmaSay("Bayesian sampling was selected, which does require appropriate scaling of time. See the end of the summary output.", level = "note")
             #Msg <- "Bayesian sampling was selected, which does require appropriate scaling of time. See the end of the summary output\n"
             #message(Msg)
           }
@@ -1838,9 +1777,7 @@ ctmaInit <- function(
         )
 
         if (fit == FALSE) {
-          print(paste0("#################################################################################"))
-          print(paste0("#############  No model is fitted, only data and code are generated. ############"))
-          print(paste0("#################################################################################"))
+          .ctmaSay("No model is fitted, only data and code are generated.", level = "note")
         }
 
         # FIT STANCT MODEL
@@ -1946,9 +1883,7 @@ ctmaInit <- function(
             }
             #if (!is.null(results$error)) { # CHD 20.7.2026
               #fit <- FALSE
-            #  print(paste0("#################################################################################"))
-            #  print(paste0("###########  Model could not be fitted, only data and code are returned #########"))
-            #  print(paste0("#################################################################################"))
+            #  .ctmaSay("Model could not be fitted, only data and code are returned.", level = "note")
             #  hessianWarning[[i]] <- list(warn_hessinv = "There was fatal fitting error - no hessian computed.",
             #                              warnings = "There was fatal fitting error - no hessian computed.",
             #                              error= results$error)
@@ -1959,15 +1894,7 @@ ctmaInit <- function(
           if (doPar > 1) {
             # parallel re-fitting of problem study
 
-            tmp1 <- paste0(" Parallel fit attmepts requested. Screen remains silent for a while. ")
-            tmp2 <- nchar(tmp1); tmp2
-            tmp3 <- (81 - tmp2)/2; tmp3
-            tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-            tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-            tmp6 <- paste0(tmp4, tmp1, tmp5); tmp6
-
-            Msg <- paste0("################################################################################# \n", tmp6, "\n#################################################################################")
-            message(Msg)
+            .ctmaSay("Parallel fit attempts requested. Screen remains silent for a while.", level = "note")
 
             #Msg <- "Parallel fit attmepts requested. Screen remains silent for a while.\n"
             #message(Msg)
@@ -2020,9 +1947,7 @@ ctmaInit <- function(
                 #results_summary <- summary(results, digits=2*digits, parmatrices=TRUE, residualcov=FALSE)
               } else {
                 #fit <- FALSE
-                print(paste0("#################################################################################"))
-                print(paste0("###########  Model could not be fitted, only data and code are returned #########"))
-                print(paste0("#################################################################################"))
+                .ctmaSay("Model could not be fitted, only data and code are returned.", level = "note")
                 hessianWarning[[i]] <- list(warn_hessinv = "There was fatal fitting error - no hessian computed.",
                                             warnings = "There was fatal fitting error - no hessian computed.",
                                             error= results$error)

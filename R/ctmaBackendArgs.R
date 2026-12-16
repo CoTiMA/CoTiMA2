@@ -169,7 +169,7 @@ ctmaBackendDefaults <- function(
       chunksize = 7L,
       parallel_chains = 1L,
       threads_per_chain = NULL,
-      nuts_progress = TRUE,
+      nuts_progress = .ctmaVerbosity() >= 1L,
       progress_every = 25L
     ))
   }
@@ -185,7 +185,7 @@ ctmaBackendDefaults <- function(
     inits = NULL,
     seed = NULL,
     performance_warning = TRUE,
-    show_trace = TRUE,
+    show_trace = .ctmaVerbosity() >= 2L,
     julia_threads = "auto",
     subject_threads = "auto",
     blas_threads = 1L
@@ -236,7 +236,7 @@ ctmaBackendDefaults <- function(
     max_depth = 10L,
     metric = "diagonal",
     init_jitter = 0.01,
-    nuts_progress = TRUE,
+    nuts_progress = .ctmaVerbosity() >= 1L,
     parallel_chains = 1L,
     threads_per_chain = NULL,
     transformed = TRUE,

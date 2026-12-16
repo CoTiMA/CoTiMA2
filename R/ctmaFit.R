@@ -1324,18 +1324,12 @@ ctmaFit <- function(
 
   if ( (randomIntercepts != "CINT") & (randomIntercepts != "MANIFEST") ) {
     if (indVarying == 'CINT') {
-      print(paste0("#################################################################################"))
-      print(paste0("######## Note: Individually varying intercepts model requested.  #########"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Individually varying intercepts model requested.", level = "note")
 
-      print(paste0("#################################################################################"))
-      print(paste0("### T0means are set to 0. T0(co-)variances are modelled nested in primaries. ####"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("T0means are set to 0. T0(co-)variances are modelled nested in primaries.", level = "note")
       T0meansParams <- 'auto'#0
 
-      print(paste0("#################################################################################"))
-      print(paste0("####################### CT intercepts are set free.  ########################"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("CT intercepts are set free.", level = "note")
 
       CINTParams <- c()
       for (c in 1:n.latent) {
@@ -1345,18 +1339,12 @@ ctmaFit <- function(
 
     if (indVarying == "MANIFEST")  {
 
-      print(paste0("#################################################################################"))
-      print(paste0("###### Note: Individually varying manifest means model requested.  #######"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Individually varying manifest means model requested.", level = "note")
 
-      print(paste0("#################################################################################"))
-      print(paste0("### T0means are set to 0. T0(co-)variances are modelled nested in primaries. ####"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("T0means are set to 0. T0(co-)variances are modelled nested in primaries.", level = "note")
       T0meansParams <- 'auto' #0
 
-      print(paste0("#################################################################################"))
-      print(paste0("######### Manifest intercepts (MANIFESTMEANS, not CINT) are set free.  #########"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Manifest intercepts (MANIFESTMEANS, not CINT) are set free.", level = "note")
 
       manifestMeansParams <- 'auto'
     }
@@ -1494,13 +1482,11 @@ ctmaFit <- function(
 
   #if ((randomIntercepts == TRUE) | (randomIntercepts == "MANIFEST") ) {
   if ((randomIntercepts == "CINT") | (randomIntercepts == "MANIFEST") ) {
-    print(paste0("#################################################################################"))
     if (isTRUE(pooledRandomIntercepts)) {
-      print(paste0("######## Note: Restricted RI model fitted (one pooled RI covariance). ########"))
+      .ctmaSay("Restricted RI model fitted (one pooled RI covariance).", level = "note")
     } else {
-      print(paste0("# Note: Full RI model fitted (RI cov per study) instead of single RI cov matrix #"))
+      .ctmaSay("Full RI model fitted (RI cov per study) instead of single RI cov matrix.", level = "note")
     }
-    print(paste0("#################################################################################"))
 
     nullMat <- matrix(0, n.latent, n.latent); nullMat
     DIFFUSIONtmp <- matrix(diffParamsTmp, nrow=n.latent, ncol=n.latent); DIFFUSIONtmp
@@ -1672,22 +1658,7 @@ ctmaFit <- function(
   if (!(optimize)) {
     customPar <- FALSE
 
-    tmp1a <- paste0(" Bayesian sampling was selected, which does require appropriate scaling of time. ")
-    tmp2 <- nchar(tmp1a); tmp2
-    tmp3 <- (81 - tmp2)/2; tmp3
-    tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-    tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-    tmp6a <- paste0(tmp4, tmp1a, tmp5); tmp6a
-
-    tmp1b <- paste0(" See the end of the summary output ")
-    tmp2 <- nchar(tmp1b); tmp2
-    tmp3 <- (81 - tmp2)/2; tmp3
-    tmp4 <- strrep("#", round(tmp3 + 0.45, 0)); tmp4
-    tmp5 <- strrep("#", round(tmp3 - 0.45, 0)); tmp5
-    tmp6b <- paste0(tmp4, tmp1b, tmp5); tmp6b
-
-    Msg <- paste0("################################################################################# \n", tmp6a, "\n", tmp6b, "\n#################################################################################")
-    message(Msg)
+    .ctmaSay("Bayesian sampling was selected, which does require appropriate scaling of time. See the end of the summary output.", level = "note")
   }
   #} # end if (allInvModel == FALSE)
 
@@ -1700,9 +1671,7 @@ ctmaFit <- function(
   #fitStanctModel <- suppressMessages(ctsem::ctStanFit(
 
   if (.ctmaShouldShowNoFitBanner(fit, backend_fit_requested)) {
-    print(paste0("#################################################################################"))
-    print(paste0("#############  No model is fitted, only data and code are generated. ############"))
-    print(paste0("#################################################################################"))
+    .ctmaSay("No model is fitted, only data and code are generated.", level = "note")
   }
 
   hessianWarning <- FALSE
@@ -1749,9 +1718,7 @@ ctmaFit <- function(
     fitStanctModel_summary <- summary(fitStanctModel, digits=2*digits, parmatrices=TRUE, residualcov=FALSE)
     #if (!is.null(fitStanctModel$error)) { # CHD 20.7.2026
     #  fit <- FALSE
-    #  print(paste0("#################################################################################"))
-    #  print(paste0("###########  Model could not be fitted, only data and code are returned #########"))
-    #  print(paste0("#################################################################################"))
+    #  .ctmaSay("Model could not be fitted, only data and code are returned.", level = "note")
     #  hessianWarning <- list(warn_hessinv = "There was fatal fitting error - no hessian computed.",
     #                         warnings = "There was fatal fitting error - no hessian computed.",
     #                         error= fitStanctModel$error)

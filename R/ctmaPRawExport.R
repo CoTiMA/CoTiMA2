@@ -127,11 +127,8 @@
   list(data=data, audit=if (length(audit)) do.call(rbind, audit) else NULL)
 }
 
-# CoTiMA-style console note (standard CoTiMA frame via .ctma_print_message)
-.ctmaPRawNote <- function(text) {
-  if (exists(".ctma_print_message", mode="function"))
-    .ctma_print_message(text, prefix="Note: ") else message("Note: ", text)
-}
+# CoTiMA-style console note ("## Note: ..."), see R/ctmaConsole.R.
+.ctmaPRawNote <- function(text) .ctmaSay(text, level = "note")
 
 .ctmaPRawFlag <- function(x, name) {
   if (!is.logical(x) || length(x) != 1L || is.na(x))
