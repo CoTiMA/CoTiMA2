@@ -102,7 +102,7 @@
     resolved_backend_args$gradient_tolerance <- 0.05
   }
   if (isTRUE(announce)) {
-    message(
+    .ctmaNote(
       "Note: For ctmaInit(backend='julia'), indVarying='",
       randomIntercepts,
       "' is fitted through CoTiMA's equivalent latent pseudo-process ",
@@ -184,7 +184,7 @@
       resolved_backend_args$transformed_cores > cores)
     stop("transformed_cores exceeds the resolved CPU budget.", call. = FALSE)
   if (isTRUE(announce)) {
-    message(
+    .ctmaNote(
       "Note: ", workflow, " automatically translated coresToUse into ",
       description,
       " and ", resolved_backend_args$blas_threads, " BLAS thread(s)",
@@ -201,7 +201,7 @@
 
 .ctmaJuliaThreadNote <- function(
     julia_threads, blas_threads, subject_threads = julia_threads) {
-  message(
+  .ctmaNote(
     "Note: Effective Julia resource configuration: ", julia_threads,
     " Julia pool thread(s), ", subject_threads,
     " concurrent subject task(s), and ", blas_threads,
@@ -712,8 +712,11 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
 # R/ctmaConsole.R); leave warnings alone.
 .ctmaWithNativeNotices <- function(expr) {
   progress <- .ctmaProgressHandler()
+  on.exit(attr(progress, "finish")(), add = TRUE)
   withCallingHandlers(expr, message = function(condition) {
     progress(condition)
+    # Any other message: end an open status line or block first.
+    attr(progress, "interrupt")()
     text <- trimws(conditionMessage(condition))
     notices <- c("^Bayesian estimation via ",
       "^Maximum (likelihood|a posteriori) estimation requested",
@@ -723,6 +726,9 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
       .ctma_print_message(text)
       invokeRestart("muffleMessage")
     }
+    # Long single-line engine messages: the sampling announcement becomes a
+    # block, anything else is wrapped at 81 characters.
+    .ctmaEngineMessage(condition)
   })
 }
 

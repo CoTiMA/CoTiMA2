@@ -41,7 +41,7 @@
       "determinedDiffusions Bayesian/MAP estimation requires backend='ctsemjulia'; other backends support maximum likelihood only.", call. = FALSE)
     if (!isTRUE(optimize) && !isTRUE(priors)) stop(
       "Bayesian determinedDiffusions requires priors=TRUE on the stationary raw coordinates.", call. = FALSE)
-    if (isTRUE(priors)) message(
+    if (isTRUE(priors)) .ctmaNote(
       "Determined-diffusion priors are native ctsem priors on the stationary raw coordinates (including log variance/shape and study contrasts). They are not transformed priors from an unrestricted diffusion model; no extra change-of-variables Jacobian is added.")
     if (!is.null(inits)) stop(
       "determinedDiffusions changes the raw parameter coordinates. ",
@@ -247,7 +247,7 @@
       "within-person covariance, not a unit observed covariance. Original drift",
       "parameters and transforms, including negative diagonal constraints, are preserved.",
       "The covariance coordinates do not reduce the number of free parameters."))
-  message("Note: Determined diffusion preserves the original drift parameters and ",
+  .ctmaNote("Note: Determined diffusion preserves the original drift parameters and ",
     "constraints. It estimates a stationary within-person covariance; ",
     "random-intercept covariance remains separate.")
   if (length(study_ti)) .ctma_print_message("Study contrasts now act on the stationary within-person covariance coordinates. Drift is common unless study-level random DRIFT effects are explicitly selected; derived diffusion is study-specific. Raw TI coefficients use the new coordinates.")
@@ -317,7 +317,7 @@
     args$model <- m
     args$stationary <- FALSE
     if ("backend" %in% native_formals) args$backend <- "stan"
-    message("Note: Stationary initialization is specified explicitly through the ",
+    .ctmaNote("Note: Stationary initialization is specified explicitly through the ",
       "estimated covariance and zero mean; ctsem's unavailable/native-only ",
       "stationary switch is not needed on this Stan path.")
   } else if (old_block) {

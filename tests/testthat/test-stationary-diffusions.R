@@ -158,10 +158,10 @@ test_that("original drift transforms and signs are preserved exactly",{
 })
 
 test_that("native stationary priors are explicit and proper for sampling", {
-  expect_message(x <- .ctmaStationaryOptions(TRUE, TRUE, backend="ctsemjulia", optimize=FALSE, priors=TRUE), "stationary raw coordinates")
+  expect_message(x <- .ctmaStationaryOptions(TRUE, TRUE, backend="ctsemjulia", optimize=FALSE, priors=TRUE), "stationary\\s+raw\\s+coordinates")
   expect_true(x$determinedDiffusions)
   expect_error(.ctmaStationaryOptions(TRUE, TRUE, backend="ctsemjulia", optimize=FALSE, priors=FALSE), "priors=TRUE")
-  expect_message(.ctmaStationaryOptions(TRUE, TRUE, backend="ctsemjulia", optimize=TRUE, priors=TRUE), "stationary raw coordinates")
+  expect_message(.ctmaStationaryOptions(TRUE, TRUE, backend="ctsemjulia", optimize=TRUE, priors=TRUE), "stationary\\s+raw\\s+coordinates")
 })
 
 

@@ -284,7 +284,7 @@
   }
   if(!is.null(automatic)) {
     utils::write.csv(automatic$studyDiagnostics,file.path(checkpointDirectory,'automaticStudyDiagnostics.csv'),row.names=FALSE)
-    message('Automatic nominations: references [',paste(automatic$referenceCandidates,collapse=', '),
+    .ctmaNote('Automatic nominations: references [',paste(automatic$referenceCandidates,collapse=', '),
       ']; exclusion candidates [',paste(automatic$candidateStudies,collapse=', '),']. Reasons are in automaticSelection$studyDiagnostics.')
     for(note in automatic$notes)message('Note: ',note)
   }
@@ -308,7 +308,7 @@
       maxiter=if(pilot)qc$maxiter else iter,pilot=pilot,jitter=qc$jitter,finishsamples=finishsamples,
       backendArgs=backendArgs,point=point,expectedLL=expected,verbose=verbose,
       argumentList=context$args)
-    message('CoTiMA2 systematic check: ',prepared$case$case,'; ',if(pilot)'short pilot' else 'full numerical check',
+    .ctmaProgress('CoTiMA2 systematic check: ',prepared$case$case,'; ',if(pilot)'short pilot' else 'full numerical check',
       '; reference ',prepared$case$reference,'; ',length(prepared$case$included),' studies retained.')
     before<-proc.time()[['elapsed']]
     result<-.ctmaOptimizeRun(payload,min(left,if(pilot)qc$maxSeconds else qc$fullMaxSeconds),file.path(checkpointDirectory,paste0(stem,'.log')))

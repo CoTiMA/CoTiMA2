@@ -95,7 +95,7 @@ summary.CoTiMAFit <- function(
     ctmaFitDiagnostics(object)
   }
   if (!is.null(object$summary$opt.lag.orig.time)) {
-    message(
+    .ctmaNote(
       "Note: The reported optimal time lag (OTL) uses the stored point-estimate ",
       "drift matrix. For draw-based median OTLs and ",
       "uncertainty intervals, use ctmaOTL(fit, CI = TRUE)."

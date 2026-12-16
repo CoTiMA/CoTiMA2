@@ -334,7 +334,7 @@ ctmaBackendDefaults <- function(
     reason <- c(reason, "safe R-worker limit")
   }
   if (isTRUE(announce) && (resolved != requested || length(reason))) {
-    message(
+    .ctmaNote(
       "Note: ", workflow, " resolved coresToUse=", coresToUse, " to ",
       resolved, " ", if (identical(backend, "stan")) "Stan/R worker" else "Julia thread",
       "(s)", if (length(reason)) paste0(" (limited by ", paste(reason, collapse = " and "), ")") else "", "."

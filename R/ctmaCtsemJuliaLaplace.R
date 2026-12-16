@@ -237,7 +237,7 @@
       )
     } else NULL
   )
-  if (!isTRUE(usable) && length(subject_loglik)) message(
+  if (!isTRUE(usable) && length(subject_loglik)) .ctmaNote(
     "Note: ctsemjulia returned subject_loglik values that are not a valid ",
     "personwise decomposition for this fit. Do not use them for LOO or WAIC; ",
     "see fit$ctsemjulia_diagnostics$casewise_loglik."

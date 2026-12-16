@@ -255,7 +255,7 @@ ctmaEqual <- function(
   prevEst <- NULL
   startValuesFromFit <- .ctmaEqualFlagArgument(startValuesFromFit,
     "startValuesFromFit")
-  if (!startValuesFromFit) message(
+  if (!startValuesFromFit) .ctmaNote(
     "Equality refit: using fresh starting values for the constrained parameter layout.")
 
 
@@ -277,7 +277,7 @@ ctmaEqual <- function(
   input_minus2ll <- .ctmaEqualInputMinus2ll(ctmaInvariantFit)
   if (!identical(tolower(requested_estimation), "ml") || !is.finite(input_minus2ll)) {
     input_minus2ll <- NA_real_
-    message("Equality refit: the supplied fit provides no comparable ML -2LL, so the multi-start comparison has no reference value.")
+    .ctmaNote("Equality refit: the supplied fit provides no comparable ML -2LL, so the multi-start comparison has no reference value.")
   }
   refitAttempts <- .ctmaEqualCountArgument(refitAttempts, "refitAttempts", 1L)
   if (!is.null(refitSeed)) {
@@ -290,7 +290,7 @@ ctmaEqual <- function(
   # attempts are run when the supplied estimates are to be transferred.
   if (startValuesFromFit && attempts_total < 2L) {
     attempts_total <- 2L
-    message("Equality refit: startValuesFromFit = TRUE requires two attempts (one to learn the constrained layout).")
+    .ctmaNote("Equality refit: startValuesFromFit = TRUE requires two attempts (one to learn the constrained layout).")
   }
   refit_tol <- .ctmaEqualRefitTolerance(if (is.finite(input_minus2ll)) input_minus2ll else 0)
 
@@ -345,7 +345,7 @@ ctmaEqual <- function(
     # supplied estimates, transferred by scientific key.
     if (startValuesFromFit && attempt == 1L) {
       warm_start <- .ctmaEqualWarmStart(ctmaInvariantFit, candidate)
-      message(
+      .ctmaNote(
         "Equality refit: transferred ", length(warm_start),
         " start values from the supplied fit by parameter name."
       )
