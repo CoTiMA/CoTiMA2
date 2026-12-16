@@ -146,7 +146,7 @@ ctmaReMoments <- function(
     .ctma_print_message(paste0(
       "Extracting ctsem constrained draws for the individually varying ",
       "parameter summary."
-    ))
+    ), level = "progress")
     extracted <- ctsem::ctExtract(ctfit, cores = cores)
     individual <- .ctmaReMomentsIndividual(extracted, parameter_map, probs)
   }

@@ -187,9 +187,7 @@ ctmaBiG <- function(
     #######################################################################################################################
 
 
-    print(paste0("#################################################################################"))
-    print(paste0("################################# Egger's test ##################################"))
-    print(paste0("#################################################################################"))
+    .ctmaSay("Egger's test", level = "section")
 
     DRIFTCoeff <- DIFFUSIONCoeff <- T0VARCoeff <- DRIFTSE <- DIFFUSIONSE <- T0VARSE <- matrix(NA, n.studies, n.latent^2)
 
@@ -260,9 +258,7 @@ ctmaBiG <- function(
 
     ################################### Fixed & Random Effects Analyses ###################################################
 
-    print(paste0("#################################################################################"))
-    print(paste0("########## Fixed effect analysis of each drift coefficient separately  ##########"))
-    print(paste0("#################################################################################"))
+    .ctmaSay("Fixed effect analysis of each drift coefficient separately", level = "section")
 
     meta_results <- .ctmaBiGMetaAnalysis(DRIFTCoeff, DRIFTSE)
     fixedEffectDriftResults <- meta_results$common
@@ -287,18 +283,14 @@ ctmaBiG <- function(
 
     # RANDOM EFFECTS ANALYSIS ###############################################################################
 
-    print(paste0("#################################################################################"))
-    print(paste0("########## Random effect analysis of each drift coefficient separately  #########"))
-    print(paste0("#################################################################################"))
+    .ctmaSay("Random effect analysis of each drift coefficient separately", level = "section")
 
     # Results were computed jointly above so all statistics use the same
     # parameter-specific set of valid studies.
 
     ### PET, PEESE & WLS approaches to correct for bias
 
-    print(paste0("#################################################################################"))
-    print(paste0("################ PET, PEESE & WLS approaches to correct for bias  ###############"))
-    print(paste0("#################################################################################"))
+    .ctmaSay("PET, PEESE & WLS approaches to correct for bias", level = "section")
 
     PETDrift_fit <- list()
     PEESEDrift_fit <- list()
@@ -394,9 +386,7 @@ ctmaBiG <- function(
     ############################################## zcurve Analysis ###################################################
     zFit <- zFit_dt <- "Set zcurve=TRUE for z-curve analysis results"
     if (zcurve == TRUE) {
-      print(paste0("#################################################################################"))
-      print(paste0("############################## Z-curve 2.0 analysis #############################"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Z-curve 2.0 analysis", level = "section")
       print(paste0("                                                                                 "))
       print(paste0("Note: The fitting range is from |1.96| - |5|, as z-statistics > |5| have almost "))
       print(paste0("guaranteed > 99% power (the model treats them separately and includes them in   "))

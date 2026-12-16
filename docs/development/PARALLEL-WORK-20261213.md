@@ -178,3 +178,14 @@ files. Details belong in the current `HANDOVER-*.md`.
   merged into `main` as release 0.18.0 and pushed. The files named above are
   free again; please bring the new `main` into your work branch before
   editing them (see `HANDOVER-20261214.md`, section 12).
+- 2026-12-16 (Claude): branch `claude/console-output` (from `bd7fe09`)
+  unifies the console output. New rule for everyone: **no `print()` banners
+  and no hand-made `strrep("#", ...)` frames any more; use
+  `.ctmaSay(text, level = "section"|"note"|"progress")`** from
+  `R/ctmaConsole.R`, controlled by `options(CoTiMA.verbose = 0/1/2)`. Touches
+  `R/ctmaAllInvFit.R`, `R/ctmaBiG.R`, `R/ctmaFit.R`, `R/ctmaInit.R`,
+  `R/ctmaInitHelpers.R`, `R/ctmaJuliaFit.R`, `R/ctmaBackendArgs.R`,
+  `R/ctmaReFit.R`, `R/ctmaReMLFit.R`, `R/ctmaReMoments.R`, `R/ctmaPRawExport.R`,
+  `R/ctmaPlotCtsemMod.R`, `R/zzz.R`, `man/ctmaJuliaFit.Rd`. Expect merge
+  conflicts on banner lines in these files; resolve them in favour of
+  `.ctmaSay()`. Details: `HANDOVER-console-output-20261216.md`.

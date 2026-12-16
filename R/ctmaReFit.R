@@ -18,39 +18,7 @@
 # added on ctsem's unconstrained/raw scale and are shared by every person in a
 # study. Person-level random effects remain a separate level.
 
-# Wrap informational notices using display widths so each line fits the frame.
-.ctmaFormatNote <- function(text, width = 81L) {
-  width <- max(40L, as.integer(width)[1L])
-  paragraphs <- strsplit(paste0(text, collapse = ""), "\n", fixed = TRUE)[[1L]]
-  lines <- unlist(lapply(paragraphs, function(line) {
-    wrapped <- strwrap(line, width = width - 4L)
-    if (length(wrapped)) wrapped else ""
-  }), use.names = FALSE)
-  # Keep long unbroken paths within the frame too.
-  lines <- unlist(lapply(lines, function(line) {
-    chunks <- character()
-    while (nchar(line, type = "width") > width - 4L) {
-      end <- width - 4L
-      while (nchar(substr(line, 1L, end), type = "width") > width - 4L)
-        end <- end - 1L
-      chunks <- c(chunks, substr(line, 1L, end))
-      line <- substring(line, end + 1L)
-    }
-    c(chunks, line)
-  }), use.names = FALSE)
-  centered <- vapply(lines, function(line) {
-    padding <- width - nchar(line, type = "width") - 2L
-    left <- padding %/% 2L
-    paste0(strrep("#", left), " ", line, " ", strrep("#", padding - left))
-  }, character(1L), USE.NAMES = FALSE)
-  border <- strrep("#", width)
-  paste(c(border, centered, border), collapse = "\n")
-}
-
-.ctma_print_message <- function(text, width = 81L, prefix = "") {
-  message(.ctmaFormatNote(paste0(prefix, paste0(text, collapse = "")), width))
-  invisible(NULL)
-}
+# .ctma_print_message() now lives in R/ctmaConsole.R and routes to .ctmaSay().
 
 .ctma_replace_once <- function(text, pattern, replacement, label = pattern) {
   hit <- gregexpr(pattern, text, fixed = TRUE)[[1L]]
@@ -65,9 +33,9 @@
   elapsed <- if (is.null(started)) "" else
     paste0("; elapsed ", format(round(as.numeric(difftime(
       Sys.time(), started, units = "secs")), 1), trim = TRUE), " s")
-  .ctma_print_message(sprintf(
+  .ctmaSay(sprintf(
     "CoTiMA study RE %d/%d: %s%s", stage, total, text, elapsed
-  ))
+  ), level = "progress", verbose = verbose)
   invisible(NULL)
 }
 
@@ -1366,7 +1334,9 @@ ctmaRePrep <- function(
     chunksize = 7L,
     parallel_chains = 1L,
     threads_per_chain = NULL,
-    nuts_progress = isTRUE(verbose),
+    # Backend progress is a sign of life during long sampling runs: on from
+    # verbosity 1, off at 0 (see ?`CoTiMA2-options`).
+    nuts_progress = .ctmaVerbosity(verbose) >= 1L,
     progress_every = 25L
   )
   a <- utils::modifyList(defaults, backendArgs)
@@ -1452,13 +1422,16 @@ ctmaRePrep <- function(
   ))
   .ctmaJuliaThreadNote(active_threads, a$blas_threads)
 
-  if (isTRUE(verbose)) .ctma_print_message(sprintf(
+  if (isTRUE(verbose)) .ctmaSay(level = "progress", verbose = verbose, sprintf(
     paste0("Julia NUTS: %d chain(s), %d warmup and %d retained draws per ",
       "chain; %s metric; %d concurrent chain process(es), %d subject ",
       "thread(s) per chain."),
     chains, a$warmup, a$samples, a$metric, a$parallel_chains,
     a$threads_per_chain
   ))
+  .ctmaSay(paste0("ctsemjulia: sampling started",
+    if (isTRUE(a$nuts_progress)) " (backend progress follows)" else ""),
+    level = "progress", verbose = verbose)
   timing <- system.time(JuliaCall::julia_eval(sprintf(
     paste0("ctma_re_bayes=CtsemJulia.ctsem_nuts_parallel(",
       "ctma_re_theta,ctma_re_sd;",
@@ -1473,6 +1446,8 @@ ctmaRePrep <- function(
     a$parallel_chains, a$threads_per_chain, a$blas_threads,
     a$progress_every
   )))
+  .ctmaSay(sprintf("ctsemjulia: sampling finished in %.1f s",
+    timing[["elapsed"]]), level = "progress", verbose = verbose)
   raw <- JuliaCall::julia_eval("ctma_re_bayes.draws")
   dimnames(raw) <- list(
     draw = NULL,

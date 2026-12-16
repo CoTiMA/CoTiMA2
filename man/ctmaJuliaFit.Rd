@@ -47,11 +47,11 @@ ctmaJuliaFit(
   max_depth = 10L,
   metric = c("diagonal", "dense"),
   init_jitter = 0.01,
-  nuts_progress = TRUE,
+  nuts_progress = NULL,
   parallel_chains = 1L,
   threads_per_chain = NULL,
   performance_warning = TRUE,
-  show_trace = TRUE,
+  show_trace = NULL,
   julia_threads = "auto",
   subject_threads = "auto",
   blas_threads = 1L,
@@ -188,7 +188,9 @@ may shorten trajectories, but requires more warmup draws.}
 \item{init_jitter}{Standard deviation of chain-specific perturbations around
 `inits` on the raw parameter scale.}
 
-\item{nuts_progress}{Whether to print AdvancedHMC sampling progress.}
+\item{nuts_progress}{Whether to print AdvancedHMC sampling progress.
+\code{NULL} (default) switches it on from verbosity level 1 (see
+\code{\link{CoTiMA2-options}}).}
 
 \item{parallel_chains}{Number of Bayesian chains to run concurrently in
 separate local Julia worker processes. One preserves sequential behavior.}
@@ -200,7 +202,9 @@ concurrent chain worker. By default this equals `julia_threads`.}
 ctsem's compiled Stan backend may be faster than the experimental Julia
 backend for maximum-likelihood estimation.}
 
-\item{show_trace}{Whether Julia should print the Optim iteration trace.}
+\item{show_trace}{Whether Julia should print the Optim iteration trace.
+\code{NULL} (default) switches it on from verbosity level 2 (see
+\code{\link{CoTiMA2-options}}).}
 
 \item{julia_threads}{Number of Julia threads used to evaluate independent
 subject likelihoods and gradients. This must be set when Julia starts;

@@ -707,9 +707,13 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
   )
 }
 
-# Frame informational engine notices; leave live progress and warnings alone.
+# Frame informational engine notices and turn the engine's NUTS progress line
+# into the CoTiMA progress block (see .ctmaProgressHandler() in
+# R/ctmaConsole.R); leave warnings alone.
 .ctmaWithNativeNotices <- function(expr) {
+  progress <- .ctmaProgressHandler()
   withCallingHandlers(expr, message = function(condition) {
+    progress(condition)
     text <- trimws(conditionMessage(condition))
     notices <- c("^Bayesian estimation via ",
       "^Maximum (likelihood|a posteriori) estimation requested",
@@ -723,8 +727,15 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
 }
 
 .ctmaNativeCtsemJuliaFit <- function(args) {
-  .ctmaWithNativeNotices(
+  .ctmaSay("ctsemjulia: estimation started (backend progress follows)",
+    level = "progress")
+  started <- Sys.time()
+  result <- .ctmaWithNativeNotices(
     do.call(ctsem::ctFit, .ctmaBoundCtFitResources(args)))
+  .ctmaSay(sprintf("ctsemjulia: estimation finished in %.1f s",
+    as.numeric(difftime(Sys.time(), started, units = "secs"))),
+    level = "progress")
+  result
 }
 
 .ctmaNativeCtsemJuliaSummary <- function(fit, digits) {

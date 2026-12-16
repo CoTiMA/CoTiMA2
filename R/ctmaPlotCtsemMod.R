@@ -143,9 +143,7 @@ ctmaPlotCtsemMod <- function(ctStanFitObject = NULL,
   # some derivations from input
   {
     if (is.null(fitSummary)) {
-      print(paste0("#################################################################################"))
-      print(paste0("####################### Computing model fit summary. ############################"))
-      print(paste0("#################################################################################"))
+      .ctmaSay("Computing model fit summary.", level = "progress")
       ctStanFitObject_summary <- summary(ctStanFitObject)
     } else {
       ctStanFitObject_summary <- fitSummary

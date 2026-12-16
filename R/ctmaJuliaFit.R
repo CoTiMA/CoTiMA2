@@ -95,6 +95,8 @@
 #' @param init_jitter Standard deviation of chain-specific perturbations around
 #'   `inits` on the raw parameter scale.
 #' @param nuts_progress Whether to print AdvancedHMC sampling progress.
+#'   \code{NULL} (default) switches it on from verbosity level 1 (see
+#'   \code{\link{CoTiMA2-options}}).
 #' @param parallel_chains Number of Bayesian chains to run concurrently in
 #'   separate local Julia worker processes. One preserves sequential behavior.
 #' @param threads_per_chain Julia subject-likelihood threads assigned to each
@@ -103,6 +105,8 @@
 #'   ctsem's compiled Stan backend may be faster than the experimental Julia
 #'   backend for maximum-likelihood estimation.
 #' @param show_trace Whether Julia should print the Optim iteration trace.
+#'   \code{NULL} (default) switches it on from verbosity level 2 (see
+#'   \code{\link{CoTiMA2-options}}).
 #' @param julia_threads Number of Julia threads used to evaluate independent
 #'   subject likelihoods and gradients. This must be set when Julia starts;
 #'   consequently, restart R when changing an active thread pool.
@@ -166,11 +170,11 @@ ctmaJuliaFit <- function(
     max_depth = 10L,
     metric = c("diagonal", "dense"),
     init_jitter = 0.01,
-    nuts_progress = TRUE,
+    nuts_progress = NULL,
     parallel_chains = 1L,
     threads_per_chain = NULL,
     performance_warning = TRUE,
-    show_trace = TRUE,
+    show_trace = NULL,
     julia_threads = "auto",
     subject_threads = "auto",
     blas_threads = 1L,
@@ -180,6 +184,9 @@ ctmaJuliaFit <- function(
     julia_threads <- subject_threads <- blas_threads <- 1L
     parallel_starts <- threads_per_start <- 1L
   }
+  # Backend progress follows the CoTiMA verbosity unless set explicitly.
+  if (is.null(nuts_progress)) nuts_progress <- .ctmaVerbosity() >= 1L
+  if (is.null(show_trace)) show_trace <- .ctmaVerbosity() >= 2L
   .ctmaVersionNote()
   .ctma_timer <- .ctmaRegisterExecutionTimer("ctmaJuliaFit")
   on.exit(.ctma_timer(), add = TRUE)
@@ -927,6 +934,9 @@ ctmaJuliaFit <- function(
     }
     JuliaCall::julia_assign("ctma_bayes_inits", bayes_inits)
     JuliaCall::julia_assign("ctma_bayes_julia_file", normalizePath(julia_file))
+    .ctmaSay(paste0("ctsemjulia: sampling started",
+      if (isTRUE(nuts_progress)) " (backend progress follows)" else ""),
+      level = "progress")
     bayes_timing <- system.time({
       JuliaCall::julia_eval(sprintf(
         paste0(
@@ -949,6 +959,8 @@ ctmaJuliaFit <- function(
         as.integer(blas_threads)[1L]
       ))
     })
+    .ctmaSay(sprintf("ctsemjulia: sampling finished in %.1f s",
+      bayes_timing[["elapsed"]]), level = "progress")
     raw_draws_array <- JuliaCall::julia_eval("ctma_bayes.draws")
     dimnames(raw_draws_array) <- list(
       iteration = seq_len(samples),
