@@ -5,7 +5,8 @@ Claude on branch `claude/console-output` (worktree
 `/Users/cdormann/SynologyDrive/Synology Drive/CHRISTIAN/TEXTE/METHODEN/R/GitHub CoTiMA2/.worktrees/claude-console`,
 based on `main` = `bd7fe09`, release 0.18.0). Approved by Christian on
 2026-12-16 (steps 1-4 of the console-output proposal, plus the NUTS progress
-block). Not yet merged into `main`, not pushed.
+block). Merged locally into `main` as 0.18.1 (`5067101`, `c0e3230`); the 0.18.2
+additions are described in section 8. Not pushed.
 
 ## 1. The rule from now on
 
@@ -52,8 +53,8 @@ frames. Every informational console line goes through `.ctmaSay()`.**
 | option | default | meaning |
 |---|---|---|
 | `CoTiMA.verbose` | `1` | 0 = only warnings/errors; 1 = sections, notes and the NUTS progress block; 2 = also progress lines and full backend output |
-| `CoTiMA.progress_interval` | `15` | seconds between two NUTS progress blocks |
-| `CoTiMA.progress_style` | `"block"` | `"line"` keeps ctsem's original one-line display (in-place redraw in a terminal) |
+| `CoTiMA.progress_interval` | `15` | seconds between two updates of the NUTS progress display |
+| `CoTiMA.progress_style` | `"auto"` | `"auto"` adapts to the console (section 8); `"block"` prints a new block every interval (0.18.1 behaviour); `"line"` keeps ctsem's original one-line display; `"none"` shows no sampling progress |
 
 ## 4. NUTS progress block (ctsemjulia backend)
 
@@ -166,3 +167,78 @@ backend defaults and the native wrapper. Full suite on 2026-12-16: 113 files,
 
 When you add console output: pick the level, call `.ctmaSay()`, and add an
 `expect_message()`/`expect_silent()` assertion if the output matters.
+
+## 8. Additions in 0.18.2 (2026-12-16, after Christian's first real run)
+
+### 8.1 The progress block is overwritten instead of appended
+
+Christian saw a new block every 15 s and asked for the display to be
+overwritten. What a console can do decides how:
+
+| console | `\r` (overwrite one line) | cursor up / erase (redraw several lines) | display with `"auto"` |
+|---|---|---|---|
+| terminal (also the RStudio *Terminal* tab) | yes | yes | the full block is redrawn in place every interval (`ESC[nA ESC[J`) |
+| RStudio *Console* | yes | **no** (it renders ANSI colours, but ignores cursor movement) | one status line (<= 80 characters) overwritten every interval, e.g. `NUTS warm-up 7/1000 (fastest 18) \| 0.4 it/s \| ETA 38m 37s \| div(warm-up) 4`; the full block as new lines at the start, at 25, 50 and 75 % and at the end of the warm-up and of the sampling phase |
+| knitr, `sink()`, `Rscript`, log files | no | no | only the milestone blocks, no 15 s output |
+
+- Detection: `.ctmaConsoleCapabilities()` in `R/ctmaConsole.R`. It follows
+  `cli::is_dynamic_tty()` and `cli::is_ansi_tty()` (cli 3.6, read from the
+  installed source) without depending on cli, with one deliberate difference:
+  `cli::is_ansi_tty()` is `TRUE` in the RStudio console because it renders
+  colours, but cursor movement does not work there, so CoTiMA2 treats RStudio
+  as dynamic-only. RStudio is recognised by `RSTUDIO = "1"` without
+  `RSTUDIO_TERM` (which marks the Terminal tab).
+- The status line is written with `message("\r", line, appendLF = FALSE)`,
+  i.e. on stderr, exactly as ctsem's own sink already did for its one-line
+  display in RStudio, so `suppressMessages()` keeps working. Every other
+  message that passes through `.ctmaWithNativeNotices()` first calls
+  `attr(handler, "interrupt")()`, which ends an open status line with a
+  newline (no garbled lines) and makes the next block start below. When the
+  fit returns or fails, `attr(handler, "finish")()` only ends the open line; no
+  "finished" block is invented for a phase that never reported its end.
+- The "finished" block of a phase is the last update with progress set to
+  100 % and without the time estimate. ctsem has no closing line for the
+  warm-up, so the warm-up ends when the first sampling line arrives.
+- Warm-up divergences read `Divergent transitions  4 (warm-up, usually
+  harmless)` in the block and `div(warm-up) 4` in the status line.
+- Not verified in a real RStudio session on this machine (no GUI); the RStudio
+  behaviour rests on cli's documented detection and on ctsem's own sink, which
+  already overwrote its one-line display there with the same mechanism.
+
+### 8.2 Wide messages
+
+- ctsem's sampling announcement (`ctsem:::.ctBackendSampleRun()`, via
+  `message()`) is turned into a block by `.ctmaEngineMessage()`:
+
+  ```
+  -- Joint posterior sampling (SAEM kernel) ---------------------------------------
+     Sampled                        population parameters and random effects
+     Chains                         4
+     Draws per chain                1000 warmup + up to 2000
+     Stops when                     min ESS >= 200 and R-hat <= 1.01
+  ```
+
+  NUTS, learnt-map and tempered-SMC variants are recognised too. Any other
+  single-line engine message wider than 81 characters is wrapped at 81 with a
+  two-space indent; short messages and in-place lines are left alone.
+- 28 long single-line `message()` calls in CoTiMA2 itself now use the new
+  shorthands `.ctmaNote(...)` (25) and `.ctmaProgress(...)` (3), which paste
+  their arguments like `message()` and wrap at 81: `ctmaBackendArgs.R`,
+  `ctmaBinaryIntercepts.R` (2), `ctmaCtsemJuliaLaplace.R`, `ctmaEqual.R` (4),
+  `ctmaFitConfig.R` (2), `ctmaInitHelpers.R` (3), `ctmaJuliaFit.R` (6),
+  `ctmaOptimizeRandomDetermined.R` (progress), `ctmaOptimizeSystematic.R` (2,
+  one progress), `ctmaPlot.R`, `ctmaStationary.R` (3), `ctmaSummary.R`,
+  `ctmaTablesStan.R` (progress).
+- Consequence for tests: a message may now contain line breaks, so an
+  `expect_message()` pattern must use `\\s+` instead of a literal space where
+  a break can fall. Four existing tests were adjusted accordingly
+  (`test-ctma-init-helpers.R`, `test-ctsem-julia-laplace-adapter.R`,
+  `test-stationary-diffusions.R`).
+
+### 8.3 Tests
+
+`tests/testthat/test-console-output.R` now has 131 assertions (detection with
+mocked environment, status line <= 80 characters, milestone selection, the
+warm-up label, the in-place redraw sequence, `"none"`, the sampling
+announcement). Full suite: 113 files, 3974 assertions, 0 failed, 0 errors.
+

@@ -38,7 +38,7 @@
   if(!exists('stan_constrainsamples',envir=ns,inherits=FALSE))
     .ctmaTablesStop('This ctsem version cannot reconstruct the missing Stan transformation cache.')
   transform<-get('stan_constrainsamples',envir=ns,inherits=FALSE)
-  message('CoTiMA tables: transforming ',nrow(raw),' saved joint raw Stan draws for ',label,'; no model refitting.')
+  .ctmaProgress('CoTiMA tables: transforming ',nrow(raw),' saved joint raw Stan draws for ',label,'; no model refitting.')
   a<-tryCatch(transform(sm=fit$stanmodel,standata=fit$standata,samples=raw,cores=1L,
       savescores=FALSE,savesubjectmatrices=FALSE,dokalman=FALSE,quiet=TRUE),
     error=function(e).ctmaTablesStop('Could not transform saved Stan draws for ',label,': ',conditionMessage(e)))

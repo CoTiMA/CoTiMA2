@@ -20,14 +20,19 @@ shown is controlled by the following options.
     and the full backend output (e.g. the optimiser trace of the legacy
     Julia backend). \code{TRUE} is read as \code{2} and \code{FALSE} as
     \code{0}.}
-  \item{\code{CoTiMA.progress_interval}}{Seconds between two NUTS progress
-    blocks, default \code{15}.}
-  \item{\code{CoTiMA.progress_style}}{\code{"block"} (default) prints the
-    NUTS sampling progress of the \code{ctsemjulia} backend as a labelled
-    block of new lines every \code{CoTiMA.progress_interval} seconds, which
-    works in every console including RStudio. \code{"line"} keeps the
-    engine's original one-line display, which is redrawn in place in a
-    terminal.}
+  \item{\code{CoTiMA.progress_interval}}{Seconds between two updates of
+    the NUTS progress display, default \code{15}.}
+  \item{\code{CoTiMA.progress_style}}{How the NUTS sampling progress of
+    the \code{ctsemjulia} backend is shown. \code{"auto"} (default)
+    adapts to the console: a terminal redraws the labelled block in place
+    every \code{CoTiMA.progress_interval} seconds; the RStudio console,
+    which can overwrite a single line but cannot move the cursor up, shows
+    a compact status line overwritten in place, plus the full block at the
+    start, at 25, 50 and 75 \% and at the end of the warm-up and of the
+    sampling phase; knitr, log files and non-interactive sessions show only
+    these milestone blocks. \code{"block"} prints a new block every
+    interval, \code{"line"} keeps the engine's original one-line display,
+    and \code{"none"} shows no sampling progress.}
 }
 
 Functions whose own \code{verbose} argument controls CoTiMA messages
@@ -42,6 +47,6 @@ CoTiMA console output.
 \examples{
 old <- options(CoTiMA.verbose = 0)   # only warnings and errors
 options(CoTiMA.verbose = 2)          # everything, including progress
-options(CoTiMA.progress_interval = 30, CoTiMA.progress_style = "block")
+options(CoTiMA.progress_interval = 30, CoTiMA.progress_style = "auto")
 options(old)
 }

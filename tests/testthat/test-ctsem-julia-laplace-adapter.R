@@ -309,7 +309,7 @@ test_that("ctsem 3.12 optimizer diagnostics are normalized", {
     annotated <- .ctmaAnnotateCtsemJuliaResult(
       result, prepared = prepared, use_laplace = TRUE
     ),
-    "not a valid personwise decomposition"
+    "not\\s+a\\s+valid\\s+personwise\\s+decomposition"
   )
   diagnostic <- annotated$ctsemjulia_diagnostics
   expect_true(diagnostic$converged)

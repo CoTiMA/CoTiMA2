@@ -205,7 +205,7 @@ ctmaFitConfig <- function(
       as.integer(resolved$chunksize)
     ))
     if (!isTRUE(parallel_backend_check$fully_parallel) && isTRUE(verbose)) {
-      message(
+      .ctmaNote(
         "One or more concurrent backend checks failed; unsafe components use their serial-safe paths."
       )
     }
@@ -229,7 +229,7 @@ ctmaFitConfig <- function(
   ]
   if (!parallel_likelihood_safe && !parallel_gradient_safe) {
     candidate_subject_threads <- 1L
-    if (isTRUE(verbose) && pool > 1L) message(
+    if (isTRUE(verbose) && pool > 1L) .ctmaNote(
       "Concurrent likelihood and gradient validation failed; benchmarking ",
       "the deterministic serial path only."
     )

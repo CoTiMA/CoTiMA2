@@ -433,7 +433,7 @@ test_that("ctmaFit suppresses the no-fit banner for internal Julia setup", {
 test_that("Julia resource note reports effective Julia and BLAS threads", {
   expect_message(
     CoTiMA2:::.ctmaJuliaThreadNote(8L, 1L),
-    "8 Julia pool thread\\(s\\).*8 concurrent subject task.*1 BLAS"
+    "8\\s+Julia\\s+pool\\s+thread\\(s\\).*8\\s+concurrent\\s+subject\\s+task.*1\\s+BLAS"
   )
 })
 
@@ -476,7 +476,7 @@ test_that("automatic Julia resource notes identify their calling workflow", {
       resolved_backend_args = ctmaBackendDefaults("julia", "ML", "ctmaEqual"),
       workflow = "ctmaEqual"
     ),
-    "ctmaEqual automatically translated.*6 Julia subject thread.*1 BLAS"
+    "ctmaEqual\\s+automatically\\s+translated.*6\\s+Julia\\s+subject\\s+thread.*1\\s+BLAS"
   )
 })
 

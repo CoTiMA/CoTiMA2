@@ -47,7 +47,7 @@
   warns<-errs<-vector("list",reFits);best<-NULL;best_value<-Inf
   for(i in seq_len(reFits)) {
     set.seed(seeds[i]);run<-args;run$fit<-TRUE;run$determinedDiffusions<-choices[i]
-    message("Fit attempt ",i,"/",reFits,": stationary=TRUE, determinedDiffusions=",choices[i],"; fitting the full model.")
+    .ctmaProgress("Fit attempt ",i,"/",reFits,": stationary=TRUE, determinedDiffusions=",choices[i],"; fitting the full model.")
     f<-tryCatch(withCallingHandlers(do.call(ctmaFit,run),warning=function(w){
       warns[[i]]<<-c(warns[[i]],conditionMessage(w));invokeRestart("muffleWarning")}),
       error=function(e){errs[[i]]<<-conditionMessage(e);attempts$error[i]<<-conditionMessage(e);NULL})

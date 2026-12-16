@@ -49,7 +49,7 @@
   ))
 
   representation <- indVarying
-  if (isTRUE(announce)) message(
+  if (isTRUE(announce)) .ctmaNote(
     "Note: For ", workflow, "(backend='julia'), indVarying='",
     representation, "' is represented by Julia-compatible latent phantom ",
     "processes with one pooled random-intercept covariance matrix."
@@ -166,7 +166,7 @@
   if (isTRUE(process_intercepts)) return(invisible(model))
 
   manifest_only <- !has_cint & has_manifest_mean
-  if (isTRUE(inform) && any(manifest_only)) message(
+  if (isTRUE(inform) && any(manifest_only)) .ctmaNote(
     "Binary variable(s) ", describe(binary_manifest[manifest_only]),
     " use freely estimated MANIFESTMEANS while their connected latent CINTs ",
     "are fixed.")

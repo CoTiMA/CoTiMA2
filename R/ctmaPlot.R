@@ -1441,7 +1441,7 @@ ctmaPlot <- function(
     labels <- rep(NA_character_, nl^2)
     labels[cells] <- cellLabels
     x$parameterNames$DRIFT <- labels
-    message("Using population/reference DRIFT point estimates recovered from the legacy summary; these are not study-specific curves.")
+    .ctmaNote("Using population/reference DRIFT point estimates recovered from the legacy summary; these are not study-specific curves.")
   }
   if (length(x$parameterNames$DRIFT) != nl^2) {
     labels <- colnames(x$modelResults$DRIFT)

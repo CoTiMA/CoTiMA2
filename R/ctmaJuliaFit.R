@@ -303,12 +303,12 @@ ctmaJuliaFit <- function(
   }
   if (isTRUE(optimize) && user_supplied_inits &&
       .ctmaWarmStartMode(warm_start) != "never") {
-    message(
+    .ctmaNote(
       "Note: The subset warm start is ignored because explicit 'inits' ",
       "were supplied."
     )
   } else if (isTRUE(optimize) && isTRUE(warm_start_plan$use)) {
-    message(sprintf(
+    .ctmaNote(sprintf(
       paste0(
         "Note: Subset warm start selected %d of %d complete subjects ",
         "(%.1f%%; %d study stratum/strata) after structural checks."
@@ -452,7 +452,7 @@ ctmaJuliaFit <- function(
       ))
     })
     if (isTRUE(parallel_backend_check$likelihood$safe)) {
-      message(sprintf(
+      .ctmaNote(sprintf(
         paste0(
           "Note: Concurrent Julia likelihood validation passed ",
           "(maximum relative difference %.3g)."
@@ -470,7 +470,7 @@ ctmaJuliaFit <- function(
       ), call. = FALSE, immediate. = TRUE)
     }
     if (isTRUE(parallel_backend_check$gradient$safe)) {
-      message(sprintf(
+      .ctmaNote(sprintf(
         paste0(
           "Note: Concurrent Julia AD gradient validation passed ",
           "(relative difference %.3g); subject-gradient parallelism is enabled."
@@ -622,7 +622,7 @@ ctmaJuliaFit <- function(
              full_objectives$candidate <= full_objectives$ordinary)
         if (accepted) {
           inits <- as.numeric(warm_result$estimates)
-          message(sprintf(
+          .ctmaNote(sprintf(
             paste0(
               "Note: Subset warm start accepted after full-data validation ",
               "(objective %.6g versus %.6g for the ordinary start)."
@@ -630,7 +630,7 @@ ctmaJuliaFit <- function(
             full_objectives$candidate, full_objectives$ordinary
           ))
         } else {
-          message(sprintf(
+          .ctmaNote(sprintf(
             paste0(
               "Note: Subset warm start rejected after full-data validation ",
               "(objective %.6g versus %.6g for the ordinary start)."
