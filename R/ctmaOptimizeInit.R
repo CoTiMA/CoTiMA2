@@ -11,7 +11,11 @@
 #' @param problemStudy number (position in list) where the problem study in primaryStudies is found
 #' @param reFits how many reFits should be done
 #' @param n.latent number of latent variables of the model (hast to be specified)!
-#' @param coresToUse if neg., the value is subtracted from available cores, else value = cores to use
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice.
 #' @param finishsamples number of samples to draw (either from hessian based covariance or posterior distribution) for final results computation (default = 1000).
 #' @param indVarying control for unobserved heterogeneity by having randomly (inter-individually) varying manifest means
 #' @param randomScaleTime lower and upper limit of uniform distribution from which timeScale argument for ctmaInit is uniformly shuffled (integer)
@@ -87,7 +91,8 @@ ctmaOptimizeInit <- function(primaryStudies=NULL,
 
   {
     coresToUse <- .ctmaResolveCores(coresToUse, backend = "stan",
-      workflow = "ctmaOptimizeInit")$resolved
+      workflow = "ctmaOptimizeInit",
+      task_count = if (.ctmaIsAutoCores(coresToUse)) reFits else NULL)$resolved
     .ctma_restore_threads <- .ctmaLimitThreadEnvironment()
     on.exit(.ctma_restore_threads(), add = TRUE)
 

@@ -9,11 +9,15 @@
 #' @param chains number of chains to sample, during HMC or post-optimization importance sampling.
 #' @param checkSingleStudyResults Displays estimates from single study ctsem models and waits for user input to continue. Useful to check estimates before they are saved.
 #' @param cint default 'auto' (= 0). Are set free if random intercepts model with varying cints is requested (by indVarying='cint')
-#' @param coresToUse if negative, the value is added to the number of available
-#'   cores; thus \code{-1} uses all but one core. With the Julia backend this is
-#'   automatically translated into an ML or Bayesian thread allocation unless
-#'   an explicit Julia thread control is supplied in \code{backendArgs}.
-#'   Explicit controls must remain within the resolved CPU budget.
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice; it is stored in \code{$coreSelection}.
+#'   With the Julia backend the resulting number is translated into an ML or
+#'   Bayesian thread allocation unless an explicit Julia thread control is
+#'   supplied in \code{backendArgs}; explicit controls must remain within the
+#'   resolved CPU budget.
 #' @param CoTiMAStanctArgs parameters that can be set to improve model fitting of the \code{\link[ctsem]{ctFit}} Function
 #' @param customPar logical. If set TRUE leverages the first pass using priors and ensure that the drift diagonal cannot easily go too negative (helps since ctsem > 3.4)
 #' @param diff Diffusion-matrix specification with exactly
@@ -522,7 +526,13 @@ ctmaInit <- function(
     }
 
     resource_resolution <- .ctmaResolveCores(
-      coresToUse, backend = backend, workflow = "ctmaInit"
+      coresToUse, backend = backend, workflow = "ctmaInit",
+      estimation = requested_estimation,
+      chains = if (!is.null(resolved_backend_args$sampleControl$chains))
+        resolved_backend_args$sampleControl$chains else chains,
+      # studies are fitted one at a time, so the largest study sets the need
+      n_units = .ctmaAutoCoresMaxSample(primaryStudies$sampleSizes),
+      task_count = if (.ctmaIsAutoCores(coresToUse) && doPar > 1) doPar else NULL
     )
     coresToUse <- resource_resolution$resolved
 
@@ -2282,7 +2292,7 @@ ctmaInit <- function(
                     backend=backend,
                     backendArgs=resolved_backend_args,
                     plot.type="drift", model.type=type,
-                    coresToUse=coresToUse, n.studies=n.studies,
+                    coresToUse=coresToUse, coreSelection=resource_resolution$selection, n.studies=n.studies,
                     n.latent=n.latent,
                     n.manifest=n.manifest,
                     lambda=lambdaParams,

@@ -4,7 +4,11 @@
 #'
 #' @param ctmaInitFit object to which all single 'ctsem' fits of primary studies has been assigned to (i.e., what has been returned by \code{\link{ctmaInit}})
 #' @param activeDirectory defines another active directory than the one used in \code{\link{ctmaInit}}
-#' @param coresToUse if negative, the value is subtracted from available cores, else value = cores to use
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice.
 #' @param primaryStudies if ctmaInitFit does not contain the primaryStudies object created with  \code{\link{ctmaPrep}} it could be added
 #' @param replaceSV if TRUE replaces startValues in primaryStudies, else it saves them as list element inits
 #'

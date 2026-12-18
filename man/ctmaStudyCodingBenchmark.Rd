@@ -37,7 +37,8 @@ both calls to \code{ctmaFit}, for example \code{binaries},
 
 \item{chains}{Number of matched Stan chains.}
 
-\item{coresToUse}{Number of parallel chains.}
+\item{coresToUse}{Number of parallel chains, or \code{"auto"} for one R worker per
+chain within the available cores.}
 
 \item{seed}{Integer seed reset before each coding condition.}
 

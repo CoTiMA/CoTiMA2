@@ -43,7 +43,11 @@ ctmaGenData(
 
 \item{cint}{list of cint matrices. By default (NULL), cint matrices will be used that create a steady-state (i.e., means at all time points = T0means)}
 
-\item{coresToUse}{if neg., the value is subtracted from available cores, else value = cores to use.}
+\item{coresToUse}{number of cores. A positive value is the number of cores to use, a
+negative value is subtracted from the available cores (\code{-1} uses all but
+one). \code{"auto"} chooses the number automatically from the available
+cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+heuristic without test runs and prints the choice.}
 
 \item{ctmaExtract}{if TRUE (default = FALSE) uses ctmaExtract to extract objects required for CoTiMA into the environment specified using the argument envir. Requires the argument useRawData to be set to TRUE or FALSE.}
 

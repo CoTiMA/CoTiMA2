@@ -6,7 +6,11 @@
 #' @param pointEstimate Point estimator: auto uses optimized mode for ML/MAP where available; mean selects historical draw means and Mean/SD ratios; mode requires optimized values.
 #' @param activeDirectory activeDirectory
 #' @param digits digits
-#' @param coresToUse coresToUse
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice.
 #' @param drift Labels for drift effects. Have to be either of the type V1toV2 or 0 for effects to be excluded, which is usually not recommended)
 #' @param n.manifest Number of manifest variables of the model (if left empty it will assumed to be identical with n.latent).
 #' @param indVarying Allows ct intercepts to vary at the individual level (random effects model, accounts for unobserved heterogeneity)

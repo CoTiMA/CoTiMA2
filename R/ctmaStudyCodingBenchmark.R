@@ -19,7 +19,8 @@
 #' @param warmup Stan warm-up iterations per chain. Must be smaller than
 #'   \code{iter}.
 #' @param chains Number of matched Stan chains.
-#' @param coresToUse Number of parallel chains.
+#' @param coresToUse Number of parallel chains, or \code{"auto"} for one R worker per
+#'   chain within the available cores.
 #' @param seed Integer seed reset before each coding condition.
 #' @param adapt_delta Stan target acceptance probability.
 #' @param max_treedepth Maximum NUTS tree depth.
@@ -89,6 +90,12 @@ ctmaStudyCodingBenchmark <- function(
   iter <- integer_control(iter, "iter")
   warmup <- integer_control(warmup, "warmup", minimum = 0L)
   chains <- integer_control(chains, "chains")
+  if (.ctmaIsAutoCores(coresToUse)) {
+    # one R worker per chain, within the available cores
+    coresToUse <- .ctmaResolveCores(coresToUse, backend = "stan",
+      workflow = "ctmaStudyCodingBenchmark", estimation = "bayes",
+      chains = chains)$resolved
+  }
   coresToUse <- integer_control(coresToUse, "coresToUse")
   seed <- integer_control(seed, "seed", minimum = 0L)
   max_treedepth <- integer_control(max_treedepth, "max_treedepth")

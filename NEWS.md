@@ -1,3 +1,37 @@
+# CoTiMA2 0.19.0
+
+`coresToUse` accepts `"auto"` (the default stays 2).
+
+## Number of cores
+
+- `coresToUse = "auto"` chooses the number of cores. The available cores come
+  from `parallelly::availableCores()`, which honours Slurm, cgroups and CPU
+  affinity, and are capped by `SLURM_CPUS_PER_TASK` when it is set, so a job
+  on a shared cluster node (e.g. MOGON) never uses more than it was granted.
+- Bayesian `ctmaFit()` with `backend = "ctsemjulia"` (`optimize = FALSE`)
+  times short NUTS trials of the real model with the requested chains (10
+  warm-up + 10 draws, after one untimed compilation run) for the candidates
+  chains, 2 x chains, 4 x chains, ... and all available cores, from the
+  largest down, and fits with the smallest count within 10 % of the fastest
+  trial. The search stops once a candidate falls outside that tolerance.
+- Maximum likelihood fits and all other workflows (`ctmaInit()`,
+  `ctmaEqual()`, `ctmaAllInvFit()`, `ctmaPower()`, `ctmaOptimizeFit()`,
+  `ctmaOptimizeInit()`, `ctmaGenData()`, `ctmaSV()`, `ctmaReFit()`,
+  `ctmaStudyCodingBenchmark()`) use a heuristic without trials, because a
+  trial would cost about as much as the fit itself: one Julia thread per 32
+  subjects and chain (at least one per chain), or one R worker per chain or
+  parallel task with Stan.
+- The console reports that the number is chosen automatically, the tested
+  candidates with their times, and the number used. `ctmaFit()`, `ctmaInit()`
+  and `ctmaEqual()` store the choice in `$coreSelection` (class
+  `ctmaCoreSelection`: requested value, chosen and available cores, their
+  source, method, rule, trial table and trial settings).
+- `options(CoTiMA2.autoCores = list(...))` tunes the search (`candidates`,
+  `warmup`, `draws`, `seed`, `tolerance`, `unitsPerThread`,
+  `threadsPerChain`, `trialEnabled`) and accepts a `trial` function, which the
+  tests use instead of Julia.
+- `ctmaFit(model = ...)` with the native backend now accepts `"auto"` as well.
+
 # CoTiMA2 0.18.2
 
 The NUTS progress display is overwritten in place where the console allows it,

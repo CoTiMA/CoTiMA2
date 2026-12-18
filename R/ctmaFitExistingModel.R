@@ -44,9 +44,26 @@
     }
   }
   .ctmaVersionNote()
-  .ctmaFitCtsemJuliaBackend(setup, args, cores = cores,
+  core_selection <- NULL
+  if (.ctmaIsAutoCores(cores)) {
+    # coresToUse = "auto" (see R/ctmaAutoCores.R): heuristic from the stored
+    # data, refined by timed trials for a Bayesian fit.
+    auto_chains <- .ctmaAutoCoresChains(estimation, chains, args$sampleControl)
+    core_selection <- .ctmaAutoCores("ctsemjulia", workflow = "ctmaFit",
+      chains = auto_chains, n_units = .ctmaAutoCoresUnits(setup$data))
+    if (identical(estimation, "Bayes") && isTRUE(fit)) {
+      core_selection <- .ctmaAutoCoresTrial(core_selection,
+        trial = .ctmaAutoCoresCtsemJuliaTrial(setup, args, inits = inits,
+          priors = priors, estimation = estimation),
+        chains = auto_chains, workflow = "ctmaFit")
+    }
+    cores <- core_selection$chosen
+  }
+  result <- .ctmaFitCtsemJuliaBackend(setup, args, cores = cores,
     cotima_call = call, inits = inits, priors = priors, verbose = verbose,
     estimation = estimation, fit = fit)
+  if (!is.null(core_selection)) result$coreSelection <- core_selection
+  result
 }
 
 # Convert public family/parameter selections to the existing RE masks.

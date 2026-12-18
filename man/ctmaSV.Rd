@@ -19,7 +19,11 @@ ctmaSV(
 
 \item{primaryStudies}{if ctmaInitFit does not contain the primaryStudies object created with  \code{\link{ctmaPrep}} it could be added}
 
-\item{coresToUse}{if negative, the value is subtracted from available cores, else value = cores to use}
+\item{coresToUse}{number of cores. A positive value is the number of cores to use, a
+negative value is subtracted from the available cores (\code{-1} uses all but
+one). \code{"auto"} chooses the number automatically from the available
+cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+heuristic without test runs and prints the choice.}
 
 \item{replaceSV}{if TRUE replaces startValues in primaryStudies, else it saves them as list element inits}
 }

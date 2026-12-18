@@ -18,7 +18,11 @@
 #' In most cases probably a model in which (only) two effects were specified with invariantDrift.
 #' @param activeDirectory defines another active directory than the one used in ctmaInvariantFit
 #' @param digits Number of digits used for rounding (in outputs)
-#' @param coresToUse If neg., the value is subtracted from available cores, else value = cores to use
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice; it is stored in \code{$coreSelection}.
 #' @param backend estimation backend for the equality refit: ctsem's native
 #'   \code{"ctsemjulia"} (the default), \code{"stan"}, or CoTiMA2's
 #'   experimental \code{"julia"}. A native pooled Gaussian ML input can be
@@ -182,7 +186,9 @@ ctmaEqual <- function(
   ################################################# Check Cores To Use ##################################################
   #######################################################################################################################
   resource_resolution <- .ctmaResolveCores(
-    coresToUse, backend = backend, workflow = "ctmaEqual"
+    coresToUse, backend = backend, workflow = "ctmaEqual",
+    estimation = requested_estimation,
+    n_units = .ctmaAutoCoresUnits(ctmaInvariantFit$data)
   )
   coresToUse <- resource_resolution$resolved
   if (identical(backend, "julia")) {
@@ -504,7 +510,7 @@ ctmaEqual <- function(
                   resource_resolution=resource_resolution,
                   plot.type=NULL, model.type="stanct",
                   #time=list(start.time=start.time, end.time=end.time, time.taken=time.taken),
-                  coresToUse=coresToUse, n.studies=n.studies,
+                  coresToUse=coresToUse, coreSelection=resource_resolution$selection, n.studies=n.studies,
                   n.latent=n.latent,
                   studyList=studyList, studyFitList=fitStanctModel,
                   data=prevData, statisticsList=statisticsList,

@@ -64,11 +64,15 @@ ctmaInit(
 
 \item{cint}{default 'auto' (= 0). Are set free if random intercepts model with varying cints is requested (by indVarying='cint')}
 
-\item{coresToUse}{if negative, the value is added to the number of available
-cores; thus \code{-1} uses all but one core. With the Julia backend this is
-automatically translated into an ML or Bayesian thread allocation unless
-an explicit Julia thread control is supplied in \code{backendArgs}.
-Explicit controls must remain within the resolved CPU budget.}
+\item{coresToUse}{number of cores. A positive value is the number of cores to use, a
+negative value is subtracted from the available cores (\code{-1} uses all but
+one). \code{"auto"} chooses the number automatically from the available
+cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+heuristic without test runs and prints the choice; it is stored in \code{$coreSelection}.
+With the Julia backend the resulting number is translated into an ML or
+Bayesian thread allocation unless an explicit Julia thread control is
+supplied in \code{backendArgs}; explicit controls must remain within the
+resolved CPU budget.}
 
 \item{CoTiMAStanctArgs}{parameters that can be set to improve model fitting of the \code{\link[ctsem]{ctFit}} Function}
 

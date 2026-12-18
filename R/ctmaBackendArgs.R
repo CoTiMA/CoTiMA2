@@ -309,10 +309,30 @@ ctmaBackendDefaults <- function(
 
 .ctmaResolveCores <- function(
     coresToUse, backend = c("stan", "julia", "ctsemjulia"), task_count = NULL,
-    max_stan_workers = 32L, announce = TRUE, workflow = "CoTiMA") {
+    max_stan_workers = 32L, announce = TRUE, workflow = "CoTiMA",
+    estimation = NULL, chains = NULL, n_units = NULL) {
   backend <- match.arg(
     tolower(backend), c("stan", "julia", "ctsemjulia")
   )
+  if (.ctmaIsAutoCores(coresToUse)) {
+    # coresToUse = "auto": heuristic choice (see R/ctmaAutoCores.R). A
+    # Bayesian native ctmaFit() refines it later by timed trials.
+    selection <- .ctmaAutoCores(backend, workflow = workflow,
+      chains = .ctmaAutoCoresChains(estimation, chains), n_units = n_units,
+      task_count = task_count, announce = announce)
+    resolved <- selection$chosen
+    reason <- character()
+    max_stan_workers <- suppressWarnings(as.integer(max_stan_workers)[1L])
+    if (identical(backend, "stan") && !is.na(max_stan_workers) &&
+        max_stan_workers > 0L && resolved > max_stan_workers) {
+      resolved <- max_stan_workers
+      reason <- "safe R-worker limit"
+      selection$chosen <- resolved
+    }
+    return(list(requested = "auto", resolved = resolved,
+      available = selection$available, backend = backend, reasons = reason,
+      selection = selection))
+  }
   detected <- .ctmaAvailableCores()
   requested <- .ctmaResourceInteger(coresToUse, "coresToUse", -.Machine$integer.max)
   if (requested < 0L) requested <- detected + requested
@@ -342,7 +362,9 @@ ctmaBackendDefaults <- function(
   }
   list(
     requested = as.integer(coresToUse)[1L], resolved = resolved,
-    available = detected, backend = backend, reasons = reason
+    available = detected, backend = backend, reasons = reason,
+    selection = .ctmaCoreSelection(as.integer(coresToUse)[1L], resolved,
+      detected, "parallelly::availableCores()", "fixed", backend = backend)
   )
 }
 

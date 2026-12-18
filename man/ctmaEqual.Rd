@@ -38,7 +38,11 @@ In most cases probably a model in which (only) two effects were specified with i
 
 \item{digits}{Number of digits used for rounding (in outputs)}
 
-\item{coresToUse}{If neg., the value is subtracted from available cores, else value = cores to use}
+\item{coresToUse}{number of cores. A positive value is the number of cores to use, a
+negative value is subtracted from the available cores (\code{-1} uses all but
+one). \code{"auto"} chooses the number automatically from the available
+cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+heuristic without test runs and prints the choice; it is stored in \code{$coreSelection}.}
 
 \item{backend}{estimation backend for the equality refit: ctsem's native
 \code{"ctsemjulia"} (the default), \code{"stan"}, or CoTiMA2's

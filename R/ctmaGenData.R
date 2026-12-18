@@ -21,7 +21,11 @@
 #' @param activeDirectory defines active directory where files are saved. No default.
 #' @param burnin vector of initial time points to be deleted (default = 0)
 #' @param cint list of cint matrices. By default (NULL), cint matrices will be used that create a steady-state (i.e., means at all time points = T0means)
-#' @param coresToUse if neg., the value is subtracted from available cores, else value = cores to use.
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice.
 #' @param diff list of diffusion matrices. By default (NULL), diffusion matrices will be used that create a steady-state (i.e., covariance at all time points = T0var)
 #' @param digits number of digits used for rounding (in outputs).
 #' @param doPar parallel generating of data. if TRUE, data are generated in coresToUse parallel loops during which no output is generated (screen remains silent).
@@ -426,7 +430,9 @@ ctmaGenData <- function(
     }
 
     coresToUse <- .ctmaResolveCores(coresToUse, backend = "stan",
-      workflow = "ctmaGenData")$resolved
+      workflow = "ctmaGenData",
+      task_count = if (!.ctmaIsAutoCores(coresToUse)) NULL else
+        if (isTRUE(doPar)) length(drift) else 1L)$resolved
     .ctma_restore_threads <- .ctmaLimitThreadEnvironment()
     on.exit(.ctma_restore_threads(), add = TRUE)
 

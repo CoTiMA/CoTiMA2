@@ -16,7 +16,27 @@
 #' @param chains number of chains to sample, during HMC or post-optimization importance sampling.
 #' @param cint default 'auto' (= 0). Are set free if random intercepts model with varying cints is requested (by indVarying='cint')
 #' @param cluster  vector with cluster variables (e.g., countries). Has to be set up carfully. Will be included in \code{\link{ctmaPrep}} in later 'CoTiMA' versions.
-#' @param coresToUse if negative, the value is subtracted from available cores, else value = cores to use
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} lets CoTiMA2 choose. The available cores are taken from
+#'   \code{parallelly::availableCores()}, which honours Slurm, cgroups and CPU
+#'   affinity, and are capped by \code{SLURM_CPUS_PER_TASK} when it is set
+#'   (\code{parallel::detectCores()} would report the whole node). For a Bayesian
+#'   fit with \code{backend = "ctsemjulia"} (\code{optimize = FALSE}) short timed
+#'   NUTS trials of the real model with the requested number of chains (10
+#'   warm-up + 10 draws each, after one untimed compilation run) are run for the
+#'   candidates chains, 2*chains, 4*chains, ... and all available cores, from the
+#'   largest down, and the smallest count whose time is within 10 \% of the
+#'   fastest trial is used for the actual fit. For maximum likelihood and the
+#'   other backends a heuristic is used without trials, because a trial would
+#'   cost about as much as the fit: one Julia thread per 32 subjects and chain
+#'   (at least one per chain), or one R worker per chain or parallel task with
+#'   Stan. The choice is printed and stored in \code{$coreSelection} (requested
+#'   value, chosen and available cores, method, trial times). Trials can be tuned
+#'   or switched off with \code{options(CoTiMA2.autoCores = list(...))}, entries
+#'   \code{candidates}, \code{warmup}, \code{draws}, \code{seed},
+#'   \code{tolerance}, \code{unitsPerThread}, \code{threadsPerChain} and
+#'   \code{trialEnabled}.
 #' @param CoTiMAStanctArgs legacy named list of Stan/ctsem controls. Retained
 #'   for compatibility; use \code{backendArgs} in new code. Do not supply both.
 #' @param ctmaInitFit object to which all single ctsem fits of primary studies has been assigned to (i.e., what has been returned by \code{\link{ctmaInit}})
@@ -702,7 +722,12 @@ ctmaFit <- function(
 
   {
     resource_resolution <- .ctmaResolveCores(
-      coresToUse, backend = backend, workflow = "ctmaFit"
+      coresToUse, backend = backend, workflow = "ctmaFit",
+      # a native fit announces its "auto" choice right before fitting
+      announce = !(ctsemjulia_fit_requested && .ctmaIsAutoCores(coresToUse)),
+      estimation = requested_estimation,
+      chains = if (!is.null(resolved_backend_args$sampleControl$chains))
+        resolved_backend_args$sampleControl$chains else chains
     )
     coresToUse <- resource_resolution$resolved
     if (identical(backend, "julia")) {
@@ -2706,10 +2731,29 @@ ctmaFit <- function(
       backend_args = resolved_backend_args
     )
     julia_result$referenceSelection <- results$referenceSelection
+    julia_result$coreSelection <- resource_resolution$selection
     return(invisible(julia_result))
   }
 
   if (ctsemjulia_fit_requested) {
+    core_selection <- resource_resolution$selection
+    if (.ctmaIsAutoCores(resource_resolution$requested)) {
+      # coresToUse = "auto": ML keeps the heuristic, now with the real number
+      # of subjects; Bayes refines it by timed trials with the real model.
+      n_units <- .ctmaAutoCoresUnits(results$data)
+      if (identical(requested_estimation, "Bayes")) {
+        auto_chains <- .ctmaAutoCoresChains("Bayes", chains,
+          resolved_backend_args$sampleControl)
+        core_selection <- .ctmaAutoCoresTrial(core_selection,
+          trial = .ctmaAutoCoresCtsemJuliaTrial(results, resolved_backend_args,
+            inits = inits, priors = priors, estimation = requested_estimation),
+          chains = auto_chains, workflow = "ctmaFit")
+      } else {
+        core_selection <- .ctmaAutoCores(backend, workflow = "ctmaFit",
+          chains = 1L, n_units = n_units)
+      }
+      coresToUse <- core_selection$chosen
+    }
     native_result <- .ctmaFitCtsemJuliaBackend(
       setup = results,
       backend_args = resolved_backend_args,
@@ -2721,10 +2765,13 @@ ctmaFit <- function(
       estimation = requested_estimation,
       compute = compute
     )
-    return(invisible(.ctmaStationaryResult(.ctmaWrapPooledJuliaFit(native_result, results), stationary, determinedDiffusions, stationaryVariance)))
+    native_result <- .ctmaWrapPooledJuliaFit(native_result, results)
+    native_result$coreSelection <- core_selection
+    return(invisible(.ctmaStationaryResult(native_result, stationary, determinedDiffusions, stationaryVariance)))
   }
 
   if (isTRUE(fit)) results <- .ctmaStoreOriginalTime(results)
+  results$coreSelection <- resource_resolution$selection
   invisible(.ctmaStationaryResult(results, stationary, determinedDiffusions, stationaryVariance))
 
 } ### END function definition

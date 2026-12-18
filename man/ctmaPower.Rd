@@ -54,7 +54,11 @@ ctmaPower(
 
 \item{useMBESS}{Use MBESS's legacy upper-tail probability with a two-sided critical value. The default uses the complete two-sided probability.}
 
-\item{coresToUse}{if negative, the value is subtracted from available cores, else value = cores to use}
+\item{coresToUse}{number of cores. A positive value is the number of cores to use, a
+negative value is subtracted from the available cores (\code{-1} uses all but
+one). \code{"auto"} chooses the number automatically from the available
+cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+heuristic without test runs and prints the choice.}
 
 \item{digits}{number of digits used for rounding (in outputs)}
 

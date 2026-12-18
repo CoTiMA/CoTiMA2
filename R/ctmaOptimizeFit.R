@@ -12,7 +12,11 @@
 #' @details Study shuffles use original study identities and keep study-indexed preparation fields aligned. When no per-study wide-data cache is retained by the best pooled fit, usedStudyList contains study definitions with reUseEmprawData set FALSE; no empirical cache is invented.
 #'
 #' @param activeDirectory activeDirectory
-#' @param coresToUse if neg., the value is subtracted from available cores, else value = cores to use
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice.
 #' @param CoTiMAStanctArgs parameters that can be set to improve model fitting of the \code{\link[ctsem]{ctStanFit}} Function
 #' @param ctmaFitFit a object fitted with \code{\link{ctmaFit}}
 #' @param ctmaInitFit the ctmaInitFit object that was used to create the ctmaFitFit object with \code{\link{ctmaFit}}

@@ -9,7 +9,11 @@
 #' @param failSafeP  p-value used to determine across which time intervals effects become non-significant
 #' @param timeRange Nonnegative start/end/positive-step triple. Only positive lags within the bounds are analysed; observed study lags inside those bounds are included.
 #' @param useMBESS Use MBESS's legacy upper-tail probability with a two-sided critical value. The default uses the complete two-sided probability.
-#' @param coresToUse if negative, the value is subtracted from available cores, else value = cores to use
+#' @param coresToUse number of cores. A positive value is the number of cores to use, a
+#'   negative value is subtracted from the available cores (\code{-1} uses all but
+#'   one). \code{"auto"} chooses the number automatically from the available
+#'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
+#'   heuristic without test runs and prints the choice.
 #' @param indVarying Allows continuous time intercepts to vary at the individual level (random effects model, accounts for unobserved heterogeneity)
 #' @param silentOverwrite overwrite old files without asking
 #' @param digits number of digits used for rounding (in outputs)

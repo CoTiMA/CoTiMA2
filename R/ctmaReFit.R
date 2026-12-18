@@ -1606,7 +1606,7 @@ ctmaReFit <- function(
   if (identical(backend, "julia")) .ctmaJuliaInstallationGuideNote()
   optimizer_uncertainty <- match.arg(optimizer_uncertainty)
   cores <- .ctmaResolveCores(cores, backend = backend,
-    workflow = "ctmaReFit")$resolved
+    workflow = "ctmaReFit", estimation = estimation, chains = chains)$resolved
   .ctma_restore_threads <- .ctmaLimitThreadEnvironment()
   on.exit(.ctma_restore_threads(), add = TRUE)
   if (is.null(init)) init <- prepared$init
