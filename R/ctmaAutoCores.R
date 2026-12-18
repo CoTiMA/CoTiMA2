@@ -111,7 +111,8 @@
     rule <- sprintf("%d chain(s) x %d thread(s) (subject count unknown)",
       chains, per_chain)
   }
-  list(cores = min(available, chains * per_chain), rule = rule)
+  list(cores = min(available, chains * per_chain), rule = rule,
+    per_chain = per_chain)
 }
 
 # Candidates for the timed trial: multiples of the number of chains
@@ -208,6 +209,11 @@ print.ctmaCoreSelection <- function(x, ...) {
     x$availableSource, ")\n", sep = "")
   cat("method:               ", x$method,
     if (!is.null(x$rule)) paste0(" - ", x$rule), "\n", sep = "")
+  if (!is.null(x$studies)) {
+    cat("per study:\n")
+    print(x$studies[, c("study", "originalStudyNo", "subjects", "cores")],
+      row.names = FALSE)
+  }
   if (!is.null(x$trials)) {
     cat("trials:\n")
     print(x$trials, row.names = FALSE)
@@ -312,4 +318,66 @@ print.ctmaCoreSelection <- function(x, ...) {
   n <- suppressWarnings(as.numeric(unlist(sampleSizes)))
   n <- n[is.finite(n) & n > 0]
   if (!length(n)) NULL else as.integer(max(n))
+}
+
+# Per-study choice for ctmaInit(). Studies are fitted one after another, so
+# each study gets the heuristic choice for its own subject count once its
+# raw or pseudo-raw data are known. `n_units` is one subject count per study
+# (NA when unknown). Returns the updated selection: `chosen` is the largest
+# per-study choice (the width a Julia session needs), `studies` holds one row
+# per study. The heuristic per study is the one described above.
+.ctmaAutoCoresPerStudy <- function(selection, n_units, study_numbers = NULL,
+    backend = "ctsemjulia", chains = 1L, workflow = "ctmaInit",
+    announce = TRUE) {
+  control <- .ctmaAutoCoresControl()
+  n_units <- suppressWarnings(as.integer(unlist(n_units)))
+  n_studies <- length(n_units)
+  if (is.null(study_numbers)) study_numbers <- seq_len(n_studies)
+  study_numbers <- unlist(study_numbers)
+  available <- selection$available
+  cores <- integer(n_studies)
+  rules <- shown <- character(n_studies)
+  for (i in seq_len(n_studies)) {
+    n_i <- if (is.na(n_units[i]) || n_units[i] < 1L) NULL else n_units[i]
+    h <- .ctmaAutoCoresHeuristic(available, backend = backend,
+      chains = chains, n_units = n_i, control = control)
+    cores[i] <- h$cores
+    rules[i] <- h$rule
+    shown[i] <- if (is.null(h$per_chain)) {
+      paste0(h$cores, " core(s) (", h$rule, ")")
+    } else if (h$cores < chains * h$per_chain) {
+      sprintf("%d chain(s) x %d thread(s), capped at %d available core(s)",
+        as.integer(chains), h$per_chain, h$cores)
+    } else {
+      sprintf("%d chain(s) x %d thread(s) = %d core(s)",
+        as.integer(chains), h$per_chain, h$cores)
+    }
+  }
+  studies <- data.frame(study = seq_len(n_studies),
+    originalStudyNo = study_numbers, subjects = n_units, cores = cores,
+    rule = rules, stringsAsFactors = FALSE)
+  if (isTRUE(announce)) {
+    .ctmaNote("Note: ", workflow, ": coresToUse = \"auto\" - ", available,
+      " cores available (", selection$availableSource, "); cores chosen per ",
+      "study from its subject count (one thread per ",
+      as.integer(control$unitsPerThread), " subjects per chain):")
+    for (i in seq_len(n_studies)) .ctmaNote("Study ", i,
+      " (study no. ", studies$originalStudyNo[i], "): ",
+      if (is.na(n_units[i])) "subject count unknown" else
+        paste0(n_units[i], " subjects"), " -> ", shown[i], ".")
+  }
+  selection$chosen <- if (n_studies) max(cores) else selection$chosen
+  selection$method <- "heuristic per study"
+  selection$rule <- "per study, see $studies"
+  selection$studies <- studies
+  selection
+}
+
+# Evaluate `expr` with options(mc.cores = width): ctsem sizes a Julia session
+# it starts as max(getOption("mc.cores"), cores). NULL leaves options alone.
+.ctmaWithJuliaWidth <- function(width, expr) {
+  if (is.null(width)) return(expr)
+  old <- options(mc.cores = as.integer(width))
+  on.exit(options(old), add = TRUE)
+  expr
 }

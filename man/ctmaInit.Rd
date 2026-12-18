@@ -69,6 +69,11 @@ negative value is subtracted from the available cores (\code{-1} uses all but
 one). \code{"auto"} chooses the number automatically from the available
 cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
 heuristic without test runs and prints the choice; it is stored in \code{$coreSelection}.
+When studies are fitted one after another (\code{doPar = 1}), the choice is
+made per study once all raw and pseudo-raw data are read, from each study's
+own number of subjects, and each study is fitted with its own choice
+(\code{$coreSelection$studies}); a native Julia session is started wide enough
+for the largest choice.
 With the Julia backend the resulting number is translated into an ML or
 Bayesian thread allocation unless an explicit Julia thread control is
 supplied in \code{backendArgs}; explicit controls must remain within the

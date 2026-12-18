@@ -14,6 +14,11 @@
 #'   one). \code{"auto"} chooses the number automatically from the available
 #'   cores (Slurm-aware, see \code{coresToUse} in \code{\link{ctmaFit}}) by a
 #'   heuristic without test runs and prints the choice; it is stored in \code{$coreSelection}.
+#'   When studies are fitted one after another (\code{doPar = 1}), the choice is
+#'   made per study once all raw and pseudo-raw data are read, from each study's
+#'   own number of subjects, and each study is fitted with its own choice
+#'   (\code{$coreSelection$studies}); a native Julia session is started wide enough
+#'   for the largest choice.
 #'   With the Julia backend the resulting number is translated into an ML or
 #'   Bayesian thread allocation unless an explicit Julia thread control is
 #'   supplied in \code{backendArgs}; explicit controls must remain within the
@@ -532,9 +537,14 @@ ctmaInit <- function(
         resolved_backend_args$sampleControl$chains else chains,
       # studies are fitted one at a time, so the largest study sets the need
       n_units = .ctmaAutoCoresMaxSample(primaryStudies$sampleSizes),
-      task_count = if (.ctmaIsAutoCores(coresToUse) && doPar > 1) doPar else NULL
+      task_count = if (.ctmaIsAutoCores(coresToUse) && doPar > 1) doPar else NULL,
+      # with sequential study fits the choice is made per study once the
+      # data are read (see below), so the provisional choice stays silent
+      announce = !(.ctmaIsAutoCores(coresToUse) && doPar < 2 && isTRUE(fit))
     )
+    autoCoresPerStudy <- .ctmaIsAutoCores(coresToUse) && doPar < 2 && isTRUE(fit)
     coresToUse <- resource_resolution$resolved
+    base_backend_args <- resolved_backend_args
 
     if (identical(backend, "julia")) {
       julia_resources <- .ctmaInitJuliaResources(
@@ -968,6 +978,39 @@ ctmaInit <- function(
       tmp2 <- unlist(primaryStudies$sampleSizes); tmp2
     }
   } ### END Read user provided data and create list with all study information ###
+
+  # coresToUse = "auto": all raw and pseudo-raw data are known now and no
+  # study has been fitted yet. Each study gets the heuristic choice for its
+  # own subject count (raw-data files often have no sampleSize in the prep
+  # file). The largest choice is the width of the Julia session (see below).
+  studyCores <- rep(coresToUse, n.studies)
+  juliaWidth <- NULL
+  if (autoCoresPerStudy) {
+    study_units <- vapply(seq_len(n.studies), function(i) {
+      n <- .ctmaAutoCoresUnits(emprawLong[[i]])
+      if (is.null(n)) n <- suppressWarnings(as.integer(studyList[[i]]$sampleSize)[1L])
+      if (length(n) != 1L || is.na(n) || n < 1L) NA_integer_ else as.integer(n)
+    }, integer(1))
+    resource_resolution$selection <- .ctmaAutoCoresPerStudy(
+      resource_resolution$selection, study_units,
+      study_numbers = vapply(studyList, function(x) {
+        v <- x$originalStudyNo; if (length(v)) as.character(v[1L]) else NA_character_
+      }, character(1)),
+      backend = backend,
+      chains = .ctmaAutoCoresChains(requested_estimation,
+        if (!is.null(resolved_backend_args$sampleControl$chains))
+          resolved_backend_args$sampleControl$chains else chains),
+      workflow = "ctmaInit")
+    studyCores <- resource_resolution$selection$studies$cores
+    coresToUse <- resource_resolution$selection$chosen
+    resource_resolution$resolved <- coresToUse
+    # ctsem fixes Julia's thread count when the session starts, sized
+    # max(getOption("mc.cores"), cores) of the first fit; later fits only
+    # cap the threads they use via `cores`. Each native study fit therefore
+    # runs with mc.cores set to the largest per-study choice, so a session
+    # started by any study is wide enough for all of them.
+    if (identical(backend, "ctsemjulia")) juliaWidth <- coresToUse
+  }
 
 
   #######################################################################################################################
@@ -1804,6 +1847,14 @@ ctmaInit <- function(
             hessianWarning[[i]] <- FALSE
 
             if (identical(backend, "julia")) {
+              if (autoCoresPerStudy) resolved_backend_args <- .ctmaInitJuliaResources(
+                cores = studyCores[i],
+                estimation = requested_estimation,
+                backendArgs = backendArgs,
+                resolved_backend_args = base_backend_args,
+                announce = FALSE,
+                workflow = "ctmaInit"
+              )$backend_args
               results <- .ctmaWithInitStudyWarnings(.ctmaInitJuliaStudyFit(
                 datalong = emprawLong[[i]],
                 model = currentModel,
@@ -1825,14 +1876,14 @@ ctmaInit <- function(
                 start_values = inits,
                 priors = priors,
                 finishsamples = finishsamples,
-                cores = coresToUse,
+                cores = studyCores[i],
                 verbose = verbose,
                 digits = digits,
                 estimation = requested_estimation
                 )
                 next
               }
-              results <- .ctmaWithInitStudyWarnings(.ctmaInitCtsemJuliaStudyFit(
+              results <- .ctmaWithInitStudyWarnings(.ctmaWithJuliaWidth(juliaWidth, .ctmaInitCtsemJuliaStudyFit(
                 datalong = emprawLong[[i]],
                 model = currentModel,
                 same_initial_times = sameInitialTimes,
@@ -1840,11 +1891,11 @@ ctmaInit <- function(
                 start_values = inits,
                 priors = priors,
                 finishsamples = finishsamples,
-                cores = coresToUse,
+                cores = studyCores[i],
                 verbose = verbose,
                 digits = digits,
                 estimation = requested_estimation
-              ), i, n.studies, studyList[[i]])
+              )), i, n.studies, studyList[[i]])
               results_summary <- results$resultsSummary
             } else {
             #results <- suppressMessages(ctsem::ctStanFit(
@@ -1877,7 +1928,7 @@ ctmaInit <- function(
               vb = CoTiMAStanctArgs$vb,
               #warmup=CoTiMAStanctArgs$warmup,
               verbose=verbose,
-              cores=coresToUse), i, n.studies, studyList[[i]])
+              cores=studyCores[i]), i, n.studies, studyList[[i]])
 
             #hessianWarning[[i]] <- list(warn_hessinv = results$warn_hessinv,
             #                            warnings = results$warnings,

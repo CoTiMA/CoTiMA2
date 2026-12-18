@@ -181,3 +181,86 @@ test_that("ctmaFit(model = ...) runs the trial for a Bayesian native fit", {
   expect_identical(fit$coreSelection$method, "trial")
   expect_identical(fit$coreSelection$trials$cores, c(2L, 4L, 8L))
 })
+
+test_that("ctmaInit's per-study choice follows each study's subject count", {
+  base <- .ctmaCoreSelection("auto", 16L, 128L, "SLURM_CPUS_PER_TASK",
+    "heuristic", rule = "provisional", backend = "ctsemjulia")
+  msgs <- character()
+  sel <- withCallingHandlers(
+    .ctmaAutoCoresPerStudy(base, c(148L, NA, 127810L),
+      study_numbers = c("1", "4", "313"), backend = "ctsemjulia", chains = 4L),
+    message = function(m) {
+      msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage")
+    })
+  expect_s3_class(sel, "ctmaCoreSelection")
+  expect_identical(sel$studies$cores, c(16L, 16L, 128L))
+  expect_identical(sel$studies$subjects, c(148L, NA, 127810L))
+  expect_identical(sel$studies$originalStudyNo, c("1", "4", "313"))
+  expect_identical(sel$chosen, 128L)
+  expect_identical(sel$method, "heuristic per study")
+  # the previous fields stay in place
+  expect_identical(sel$requested, "auto")
+  expect_identical(sel$available, 128L)
+  out <- gsub("\\s+", " ", paste(msgs, collapse = " "))
+  expect_match(out, "Study 1 (study no. 1): 148 subjects -> 4 chain(s) x 4 thread(s) = 16 core(s)", fixed = TRUE)
+  expect_match(out, "Study 2 (study no. 4): subject count unknown -> 4 chain(s) x 4 thread(s) = 16 core(s)", fixed = TRUE)
+  expect_match(out, "Study 3 (study no. 313): 127810 subjects -> 4 chain(s) x 3994 thread(s), capped at 128 available core(s)", fixed = TRUE)
+  expect_output(print(sel), "per study")
+})
+
+test_that("ctmaInit(coresToUse = 'auto') chooses cores per study after reading raw data", {
+  e <- new.env(); utils::data("CoTiMAstudyList_3", package = "CoTiMA2", envir = e)
+  ps <- e$CoTiMAstudyList_3
+  dir <- withr::local_tempdir()
+  # study 2 (study no. 4) becomes a raw-data study without a sample size
+  set.seed(1)
+  raw <- cbind(matrix(round(stats::rnorm(200 * 4), 3), 200, 4), 3)
+  f <- file.path(dir, "raw4.dat")
+  utils::write.table(raw, f, row.names = FALSE, col.names = FALSE, sep = " ")
+  ps$sampleSizes[[2]] <- NA
+  ps$rawData[[2]]$fileName <- f
+  ps$rawData[[2]]$studyNumbers <- 4
+  seen <- NULL
+  local_mocked_bindings(
+    .ctmaAutoAvailableCores = function() list(cores = 128L, source = "SLURM_CPUS_PER_TASK"),
+    .ctmaRequireCtsemJuliaLaplace = function() list(available = TRUE),
+    # record the first study fit and stop before the engine would run
+    .ctmaInitCtsemJuliaStudyFit = function(..., cores) {
+      seen <<- list(cores = cores, width = getOption("mc.cores"))
+      stop("recorded")
+    })
+  withr::local_options(mc.cores = NULL)
+  run <- function(cores) {
+    msgs <- character()
+    err <- tryCatch(withCallingHandlers(
+      suppressWarnings(ctmaInit(primaryStudies = ps, n.latent = 2,
+        coresToUse = cores, backend = "ctsemjulia", optimize = FALSE,
+        priors = TRUE, chains = 4, activeDirectory = paste0(dir, "/"),
+        silentOverwrite = TRUE)),
+      message = function(m) {
+        msgs <<- c(msgs, conditionMessage(m)); invokeRestart("muffleMessage")
+      }), error = function(e) conditionMessage(e))
+    list(error = err, out = gsub("\\s+", " ", paste(msgs, collapse = " ")))
+  }
+
+  r <- run("auto")
+  expect_identical(r$error, "recorded")
+  expect_match(r$out, "128 cores available (SLURM_CPUS_PER_TASK); cores chosen per study", fixed = TRUE)
+  expect_match(r$out, "Study 1 (study no. 1): 148 subjects -> 4 chain(s) x 4 thread(s) = 16 core(s)", fixed = TRUE)
+  # the raw-data study is counted from its data, not from the prep file
+  expect_match(r$out, "Study 2 (study no. 4): 200 subjects -> 4 chain(s) x 6 thread(s) = 24 core(s)", fixed = TRUE)
+  expect_match(r$out, "Study 3 (study no. 313): 335 subjects -> 4 chain(s) x 10 thread(s) = 40 core(s)", fixed = TRUE)
+  expect_false(grepl("subject count unknown", r$out, fixed = TRUE))
+  # study 1 is fitted with its own choice in a Julia session sized for all
+  expect_identical(seen$cores, 16L)
+  expect_identical(seen$width, 40L)
+  expect_null(getOption("mc.cores"))
+
+  # numeric coresToUse is unchanged and leaves the session width alone
+  seen <- NULL
+  r <- run(2)
+  expect_identical(r$error, "recorded")
+  expect_identical(seen$cores, 2L)
+  expect_null(seen$width)
+  expect_false(grepl("cores chosen per study", r$out, fixed = TRUE))
+})

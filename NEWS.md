@@ -1,3 +1,25 @@
+# CoTiMA2 0.19.1
+
+## Number of cores
+
+- `ctmaInit(coresToUse = "auto")` now chooses the number of cores per study.
+  Before, it was chosen once from the sample sizes in the prep file, so a
+  study whose raw data file had no sample size there fell back to
+  4 chains x 4 threads = 16 cores even on a 128-core node. All raw and
+  pseudo-raw data are read before the first study is fitted, so each study
+  now gets the heuristic choice for the number of subjects in its own data,
+  and is fitted with it. The console lists the choice per study, e.g.
+  `Study 1 (study no. 1): 127810 subjects -> 4 chain(s) x 3994 thread(s),
+  capped at 128 available core(s).` `$coreSelection$studies` holds one row per
+  study (study, originalStudyNo, subjects, cores, rule); `$coreSelection$chosen`
+  is the largest per-study choice. The other fields are unchanged.
+- ctsem fixes Julia's thread count when its session starts and later fits
+  only cap the threads they use. Each native study fit therefore starts the
+  session (if needed) wide enough for the largest per-study choice; an
+  already running session is kept as before.
+- This applies to `coresToUse = "auto"` with sequential study fits
+  (`doPar = 1`) only. Numeric `coresToUse` is unchanged; the default stays 2.
+
 # CoTiMA2 0.19.0
 
 `coresToUse` accepts `"auto"` (the default stays 2).
