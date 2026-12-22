@@ -1,3 +1,18 @@
+# CoTiMA2 0.19.2
+
+## Compatibility with current ctsem
+
+- The native Julia backend accepts current ctsem 4.0.0 after the removal of
+  the public `ctLaplaceCheck()` function. The availability guard checks the
+  fitting, uncertainty and setup interfaces actually used, rather than an
+  obsolete diagnostic entry point or its private replacement. Missing or
+  incompatible required interfaces still produce an informative error.
+- Saved native ML and Bayes fits remain readable. A separate synthetic ML
+  model with study-level drift random effects, manifest random intercepts,
+  measurement error and determined diffusion completes. Boundary and
+  identification warnings remain visible; compatibility does not certify
+  uncertainty estimates.
+
 # CoTiMA2 0.19.1
 
 ## Number of cores
