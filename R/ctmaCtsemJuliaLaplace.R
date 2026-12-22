@@ -7,15 +7,42 @@
   if (exists("ctLaplaceCorrect", envir = namespace, inherits = FALSE)) {
     return("separate")
   }
-  if (!exists("ctLaplaceCheck", envir = namespace, inherits = FALSE)) {
-    return("missing")
+  if (exists("ctLaplaceCheck", envir = namespace, inherits = FALSE)) {
+    check <- get("ctLaplaceCheck", envir = namespace, inherits = FALSE)
+    if (is.function(check) &&
+        all(c("correction", "refine") %in% names(formals(check)))) {
+      return("integrated")
+    }
   }
-  check <- get("ctLaplaceCheck", envir = namespace, inherits = FALSE)
-  arguments <- names(formals(check))
-  if (all(c("correction", "refine") %in% arguments)) {
-    return("integrated")
+  # Current ctsem owns these checks inside fitting and uncertainty updates.
+  # Describe that route without depending on its private quadrature helper.
+  api <- .ctmaCtsemJuliaFitAPI(namespace)
+  if (isTRUE(api[["ctFit"]]) && isTRUE(api[["ctFitUncertainty"]])) {
+    return("native")
   }
   "missing"
+}
+
+.ctmaCtsemJuliaFitAPI <- function(namespace) {
+  has <- function(name) {
+    !is.null(namespace) &&
+      exists(name, envir = namespace, inherits = FALSE) &&
+      is.function(get(name, envir = namespace, inherits = FALSE))
+  }
+  accepts <- function(name, arguments) {
+    has(name) && all(arguments %in% names(formals(get(name, envir = namespace,
+      inherits = FALSE))))
+  }
+  c(
+    ctFit = accepts("ctFit", c("datalong", "model", "backend", "fit",
+      "optimize", "priors", "intoverpop", "optimcontrol", "sampleControl",
+      "stationary", "cores", "inits", "verbose")),
+    ctFitUncertainty = accepts("ctFitUncertainty",
+      c("fit", "method", "intoverpop", "control", "cores")),
+    ctJuliaStatus = has("ctJuliaStatus"),
+    ctJuliaSetup = accepts("ctJuliaSetup", c("project", "threads")),
+    outerLevelOnly = has(".ctAnyVarying") && has(".ctOuterVaryingColumns")
+  )
 }
 
 .ctmaCtsemJuliaLaplaceStatus <- function() {
@@ -27,20 +54,7 @@
   }
   namespace <- if (ctsem_available) asNamespace("ctsem") else NULL
   correction_mode <- .ctmaCtsemJuliaCorrectionMode(namespace)
-  api <- c(
-    ctLaplaceCheck = !is.null(namespace) &&
-      exists("ctLaplaceCheck", envir = namespace, inherits = FALSE),
-    # ctsem <= 3.12 exported ctLaplaceCorrect(). In ctsem 4.0 its correction
-    # and optional refinement are integrated into ctLaplaceCheck().
-    ctLaplaceCorrect = correction_mode != "missing",
-    ctJuliaStatus = !is.null(namespace) &&
-      exists("ctJuliaStatus", envir = namespace, inherits = FALSE),
-    ctJuliaSetup = !is.null(namespace) &&
-      exists("ctJuliaSetup", envir = namespace, inherits = FALSE),
-    outerLevelOnly = !is.null(namespace) &&
-      exists(".ctAnyVarying", envir = namespace, inherits = FALSE) &&
-      exists(".ctOuterVaryingColumns", envir = namespace, inherits = FALSE)
-  )
+  api <- .ctmaCtsemJuliaFitAPI(namespace)
   connector_available <- requireNamespace("JuliaConnectoR", quietly = TRUE)
   available <- ctsem_available && all(api) && connector_available
   reason <- if (!ctsem_available) {
@@ -48,7 +62,7 @@
   } else if (!all(api)) {
     paste0(
       "The installed ctsem ", version,
-      " does not provide the complete native Julia/Laplace API (missing: ",
+      " does not provide the complete native Julia fitting API (missing or incompatible: ",
       paste(names(api)[!api], collapse = ", "), ")."
     )
   } else if (!connector_available) {

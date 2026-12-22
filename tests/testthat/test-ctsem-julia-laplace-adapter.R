@@ -7,14 +7,14 @@ test_that("native ctsem Julia/Laplace capability detection is structured", {
   expect_named(
     status$api,
     c(
-      "ctLaplaceCheck", "ctLaplaceCorrect", "ctJuliaStatus", "ctJuliaSetup",
+      "ctFit", "ctFitUncertainty", "ctJuliaStatus", "ctJuliaSetup",
       "outerLevelOnly"
     )
   )
   expect_identical(status$available, all(status$api) && status$JuliaConnectoR)
   expect_match(
     status$laplace_correction,
-    "^(separate|integrated|missing)$"
+    "^(separate|integrated|native|missing)$"
   )
   if (!status$available) expect_type(status$reason, "character")
 })
