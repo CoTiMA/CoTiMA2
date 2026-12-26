@@ -26,6 +26,8 @@
 #' \code{c(.005, .025, .100, .200, .500, 1)}.
 #' @param selectionWeights named list with one vector of positive weights per selection model and one weight per p value interval. The
 #' default (NULL) is the set of weights used by Guthier, Dormann, and Voelkle (2020). Required if \code{selectionCuts} is changed.
+#' @param lagAdjustment if TRUE, Egger's tests and PET-PEESE corrections of the continuous time effects are additionally reported with the
+#' logarithm of the mean time lag of each study as a covariate. default=FALSE
 #'
 #' @details The selection models assign a weight to each study that depends on the interval of its one-tailed p value and
 #' estimate the mean effect by maximum likelihood under this assumed selection. The weights are fixed a priori and not estimated, so the
@@ -36,6 +38,11 @@
 #' DerSimonian-Laird estimate, so both can differ without selection, too. If \code{dt} is specified, the selection models are also applied to the
 #' discrete time effects. Because the expected sign of an auto-regressive effect differs between continuous and discrete time, directions specified for
 #' auto effects refer to continuous time only; in discrete time, the sign of the common effect is used for them.
+#'
+#' Short time lags can make both a drift coefficient and its standard error large. Egger's test and PET-PEESE can then
+#' indicate small-study effects without any publication bias. With \code{lagAdjustment = TRUE}, the regressions are repeated with log(mean lag) as a
+#' covariate, centred at its precision-weighted mean, so that the corrected effects refer to a study with a typical lag. If an effect of the
+#' standard errors disappears in this analysis, the lags are a plausible alternative explanation. The results without adjustment are always reported.
 #'
 #' @references
 #' Guthier, C., Dormann, C., & Voelkle, M. C. (2020). Reciprocal effects between job stressors and burnout: A continuous time
@@ -82,9 +89,11 @@
 #' as the list element "summary", which is printed if the summary function is applied to the returned object. The summary list element
 #' comprises a title (model='Analysis of Publication Bias & Generalizability') and "estimates", which is another list comprising
 #' "Fixed Effects of Drift Coefficients", "Heterogeneity", "Random Effects of Drift Coefficients", "PET-PEESE corrections",
+#' "PET-PEESE selected estimator" (whether PET or PEESE was selected, with the p value of the PET estimate that decides on it),
 #' "Egger's tests" (constant of the WLS regression of drift coefficients on their standard errors (SE) with 1/SE^2 as weights),
 #' "Egger's tests Alt. Version" (constant of the OLS regression of the standard normal deviates of the drift coefficients on their
-#' precision), and "Z-Curve 2.0 Results". With \code{selection = TRUE}, "Selection models" is added. Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
+#' precision), and "Z-Curve 2.0 Results". With \code{selection = TRUE}, "Selection models" is added. With \code{lagAdjustment = TRUE},
+#' "Egger's tests and PET-PEESE adjusted for time lags" and the estimator selected there are added. Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
 #'
 #' @param ... Reserved. Unknown arguments are rejected with a migration hint where applicable.
 ctmaBiG <- function(
@@ -101,7 +110,8 @@ ctmaBiG <- function(
     selection=FALSE,
     selectionDirection=NULL,
     selectionCuts=NULL,
-    selectionWeights=NULL, ...)
+    selectionWeights=NULL,
+    lagAdjustment=FALSE, ...)
 
 
 {  # begin function definition (until end of file)
@@ -120,24 +130,27 @@ ctmaBiG <- function(
   if (!is.logical(selection) || length(selection) != 1L || is.na(selection)) {
     stop("'selection' must be TRUE or FALSE.", call. = FALSE)
   }
+  if (!is.logical(lagAdjustment) || length(lagAdjustment) != 1L || is.na(lagAdjustment)) {
+    stop("'lagAdjustment' must be TRUE or FALSE.", call. = FALSE)
+  }
 
   if (ctmaInitFit$model.type == "mx") {
     if (selection) {
       warning("Selection models are not available for OpenMx-fitted Init fits.",
               call. = FALSE)
     }
+    if (lagAdjustment) {
+      warning("The lag adjustment is not available for OpenMx-fitted Init fits.",
+              call. = FALSE)
+    }
 
     Msg <- "I found old OpenMx-fitted Init fits. Will try ctmaBiGOMX! \n"
     message(Msg)
-    result <- ctmaBiGOMX(ctmaInitFit=ctmaInitFit,
-                         activeDirectory=activeDirectory,
-                         PETPEESEalpha=PETPEESEalpha,
-
-                         digits=digits)
-
-    class(results) <- "CoTiMAFit"
-
-    return(result)
+    # ctmaBiGOMX() returns a complete object of class CoTiMAFit.
+    return(ctmaBiGOMX(ctmaInitFit=ctmaInitFit,
+                      activeDirectory=activeDirectory,
+                      PETPEESEalpha=PETPEESEalpha,
+                      digits=digits))
     #stop("Please check results carefully")
   }
 
@@ -447,6 +460,20 @@ ctmaBiG <- function(
     }
 
 
+    # Report which estimator the PET-PEESE rule selected
+    PET_p <- function(fits) {
+      stats::setNames(vapply(fits, function(fit) summary(fit)$coefficients[1,4], numeric(1)), names1)
+    }
+    PET_PEESE_choice <- .ctmaBiGPETPEESEChoice(PET_p(PETDrift_fit), PETPEESEalpha)
+    if (!(is.null(dt))) PET_PEESE_choice_dt <- .ctmaBiGPETPEESEChoice(PET_p(PETDrift_fit_dt), PETPEESEalpha)
+
+    # Optional control for the time lags of the primary studies
+    lag_results <- NULL
+    if (lagAdjustment) {
+      lag_results <- .ctmaBiGLagAdjusted(DRIFTCoeff, DRIFTSE,
+                                         .ctmaBiGMeanLags(ctmaInitFit, n.studies), PETPEESEalpha)
+    }
+
     ############################################## zcurve Analysis ###################################################
     zFit <- zFit_dt <- "Set zcurve=TRUE for z-curve analysis results"
     if (zcurve == TRUE) {
@@ -576,6 +603,7 @@ ctmaBiG <- function(
                                          "Tau2 message" = tau2DriftMessage,
                                          "Random Effects of Drift Coefficients"=round(RandomEffectDriftResults, digits),
                                          "PET-PEESE corrections"=round(PET_PEESE_DRIFTresults, digits),
+                                         "PET-PEESE selected estimator"=.ctmaBiGRoundChoice(PET_PEESE_choice, digits),
                                          "Egger's tests"=round(eggerTest, digits),
                                          #"Egger's tests Alt. Version"= FREAResults,
                                          "Z-Curve 2.0 Results:"=zFit))
@@ -594,6 +622,7 @@ ctmaBiG <- function(
                                          "Tau2 message" = tau2DriftMessage,
                                          "Random Effects of Drift Coefficients"=round(RandomEffectDriftResults, digits),
                                          "PET-PEESE corrections"=round(PET_PEESE_DRIFTresults, digits),
+                                         "PET-PEESE selected estimator"=.ctmaBiGRoundChoice(PET_PEESE_choice, digits),
                                          "Egger's tests"=round(eggerTest, digits),
                                          #"Egger's tests Alt. Version"= FREAResults,
                                          "Z-Curve 2.0 Results:"=zFit,
@@ -602,10 +631,17 @@ ctmaBiG <- function(
                                          "Heterogeneity in DISCRETE TIME "=round(heterogeneity_dt, digits),
                                          "Random Effects of DISCRETE TIME Drift Coefficients"=round(RandomEffectDriftResults_dt, digits),
                                          "PET-PEESE corrections IN DISCRETE TIME"=round(PET_PEESE_DRIFTresults_dt, digits),
+                                         "PET-PEESE selected estimator IN DISCRETE TIME"=.ctmaBiGRoundChoice(PET_PEESE_choice_dt, digits),
                                          "Egger's tests"=round(eggerTest_dt, digits),
                                          "Z-Curve 2.0 Results in DISCRTE TIME:"=zFit_dt))
     }
 
+    if (!is.null(lag_results)) {
+      summaryList$estimates <- c(summaryList$estimates,
+                                 list("Egger's tests and PET-PEESE adjusted for time lags"=round(lag_results$results, digits),
+                                      "PET-PEESE selected estimator adjusted for time lags"=
+                                        .ctmaBiGRoundChoice(lag_results$selection, digits)))
+    }
     if (selection) {
       summaryList$estimates <- c(summaryList$estimates,
                                  .ctmaBiGSelectionSummary(selection_results, digits))

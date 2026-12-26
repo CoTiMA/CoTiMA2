@@ -17,7 +17,8 @@ ctmaBiG(
   selection = FALSE,
   selectionDirection = NULL,
   selectionCuts = NULL,
-  selectionWeights = NULL, ...
+  selectionWeights = NULL,
+  lagAdjustment = FALSE, ...
 )
 }
 \arguments{
@@ -56,6 +57,9 @@ sign of the common effect is used. The directions used are part of the results.}
 
 \item{selectionWeights}{named list with one vector of positive weights per selection model and one weight per p value interval. The
 default (NULL) is the set of weights used by Guthier, Dormann, and Voelkle (2020). Required if \code{selectionCuts} is changed.}
+
+\item{lagAdjustment}{if TRUE, Egger's tests and PET-PEESE corrections of the continuous time effects are additionally reported with the
+logarithm of the mean time lag of each study as a covariate. default=FALSE}
 }
 \value{
 ctmaBiG returns a list containing some arguments supplied, the results of analyses of publication bias and generalizability,
@@ -65,9 +69,11 @@ statisticsList, modelResults (all parameter estimates and their standard error),
 as the list element "summary", which is printed if the summary function is applied to the returned object. The summary list element
 comprises a title (model='Analysis of Publication Bias & Generalizability') and "estimates", which is another list comprising
 "Fixed Effects of Drift Coefficients", "Heterogeneity", "Random Effects of Drift Coefficients", "PET-PEESE corrections",
+"PET-PEESE selected estimator" (whether PET or PEESE was selected, with the p value of the PET estimate that decides on it),
 "Egger's tests" (constant of the WLS regression of drift coefficients on their standard errors (SE) with 1/SE^2 as weights),
 "Egger's tests Alt. Version" (constant of the OLS regression of the standard normal deviates of the drift coefficients on their
-precision), and "Z-Curve 2.0 Results". With \code{selection = TRUE}, "Selection models" is added. Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
+precision), and "Z-Curve 2.0 Results". With \code{selection = TRUE}, "Selection models" is added. With \code{lagAdjustment = TRUE},
+"Egger's tests and PET-PEESE adjusted for time lags" and the estimator selected there are added. Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
 }
 \description{
 Analysis of publication bias and generalizability. The function takes a CoTiMA fit object (created with \code{\link{ctmaInit}})
@@ -85,6 +91,11 @@ predicts a direction. The random effects use a maximum likelihood estimate of ta
 DerSimonian-Laird estimate, so both can differ without selection, too. If \code{dt} is specified, the selection models are also applied to the
 discrete time effects. Because the expected sign of an auto-regressive effect differs between continuous and discrete time, directions specified for
 auto effects refer to continuous time only; in discrete time, the sign of the common effect is used for them.
+
+Short time lags can make both a drift coefficient and its standard error large. Egger's test and PET-PEESE can then
+indicate small-study effects without any publication bias. With \code{lagAdjustment = TRUE}, the regressions are repeated with log(mean lag) as a
+covariate, centred at its precision-weighted mean, so that the corrected effects refer to a study with a typical lag. If an effect of the
+standard errors disappears in this analysis, the lags are a plausible alternative explanation. The results without adjustment are always reported.
 }
 \examples{
 \dontrun{

@@ -18,3 +18,18 @@
 - The random effects use a maximum likelihood estimate of tau2, whereas the
   established random effects use the DerSimonian-Laird estimate. Both can
   therefore differ without selection.
+
+## Egger's tests, PET-PEESE and funnel plots
+
+- `ctmaBiG()` reports which estimator the PET-PEESE rule selected for each
+  effect, with the p value of the PET estimate that decides on it.
+- `ctmaBiG(lagAdjustment = TRUE)` additionally reports Egger's tests and
+  PET-PEESE corrections of the continuous time effects with the logarithm of
+  the mean time lag of each study as a covariate. Short lags can make both a
+  drift coefficient and its standard error large, which looks like publication
+  bias.
+- `ctmaPlot(funnelMaxSE = )` limits the standard error axis of funnel plots to
+  a value or, with `"auto"`, omits studies with an extreme standard error. The
+  omitted studies are named. The default shows all studies as before.
+- Fixed: `ctmaBiG()` stopped with an error for OpenMx-fitted Init fits after
+  the analysis had been completed.
