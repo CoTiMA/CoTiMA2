@@ -1864,6 +1864,8 @@ p           0.0000 0.0152 0.0031  0.0000
 
 \noindent \emph{Figure }\emph{49}\emph{.} Part 2 of the Results of \code{ctmaBiG}
 
+Selection models (Vevea \& Woods, 2005) are a further way to examine publication bias. They are requested with \code{selection = TRUE} and answer the question of how much an effect would change if studies had been selected by their \emph{p} values. Each study is weighted by the interval of its one-tailed \emph{p} value, and the mean effect is estimated under this assumed selection. The weights are fixed a priori, so this is a sensitivity analysis and not a test of publication bias. By default, the weights used by Guthier et al. (2020) for moderate and severe one-tailed and two-tailed selection are compared with no selection, for both common and random effects. One-tailed selection requires an expected direction of each effect, which is specified with, for example, \code{selectionDirection = c(V1toV2 = 1, V2toV1 = 1)}. For effects that are not specified, the sign of the common effect is used. The directions used are reported together with the number of studies in each \emph{p} value interval. Results should be interpreted with caution if intervals contain three or fewer studies.
+
 Funnel plots and forest plots could be obtained with \code{plot(CoTiMABiG\_D\_BO, activeDirectory}\code{ }\code{=}\code{ }\code{activeDirectory)}. Before plotting, define the \code{activeDirectory} (where to save results), which could then be used in all subsequent function calls. Funnel plots represent the graphical counterpart of Egger's tests, and they plot standard error of effects (an indicator of small-\emph{N} bias; y-axis; large at the bottom \& low at the top) against the effect size (x-axis). Without small-\emph{N} bias, funnel plots would be symmetric. Conversely, funnel plot asymmetry indicates small-\emph{N} bias. The funnel plot of \emph{V1toV2}, for which Eggers's test and PET-PEESE indicated large bias, is shown in Figure 50. Effect sizes are clearly asymmetrically distributed on the right-hand side, particularly at the bottom where effect sizes of small-\emph{N} studies (with large \emph{SE}) are located.
 
 \begin{center}
@@ -3297,6 +3299,8 @@ Sterne, J. A., \& Egger, M. (2001). Funnel plots for detecting bias in meta-anal
 
 Venables W. N., \& Ripley, B. D. (2002). \emph{Modern Applied Statistics with S, Fourth edition.} Springer. http://www.stats.ox.ac.uk/pub/MASS4/
 
+Vevea, J. L., \& Woods, C. M. (2005). Publication bias in research synthesis: Sensitivity analysis using a priori weight functions. \emph{Psychological Methods, 10}(4), 428--443.
+
 Voelkle, M. C., \& Oud, J. H. L. (2015). Relating latent change score and continuous time models. \emph{Structural Equation Modeling: A Multidisciplinary Journal, 22}, 366--381. DOI: 10.1080/10705511.2014.935918
 
 Voelkle, M. C., Oud, J. H., Davidov, E., \& Schmidt, P. (2012). An SEM approach to continuous time modeling of panel data: Relating authoritarianism and anomia. \emph{Psychological Methods, 17,} 176--192. http://dx.doi.org/10.1037/a0027543
@@ -3338,6 +3342,10 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \code{undoTimeScaling} & \code{TRUE} & \code{FALSE/TRUE} & Uses the time scale used in the Extract-Step (i.e., as defined in the \code{delta\_t}\code{i} objects when \code{TRUE}\code{)}. \\
 \code{zcurve} & \code{FALSE} & \code{FALSE/TRUE} & Performs z-curve analysis. Could fail if too few studies (e.g., around 10) are supplied. \\
 \code{dT} & \code{NULL} & value > 0 & Performs all analyses for one discrete time interval, too, using the interval assigned to \code{dT}. \\
+\code{selection} & \code{FALSE} & \code{FALSE/TRUE} & Estimates common and random effects under assumed selection by one-tailed \emph{p} values (Vevea \& Woods, 2005). \\
+\code{selection\-Direction} & \code{NULL} & named vector with 1 or -1 & Expected direction of drift effects, e.g., \code{c(V1toV2 = 1)}. The sign of the common effect is used for effects that are not specified. \\
+\code{selectionCuts} & \code{NULL} & increasing values ending with 1 & Upper limits of the one-tailed \emph{p} value intervals. The default is .005, .025, .100, .200, .500, and 1. \\
+\code{selection\-Weights} & \code{NULL} & named list & One vector of positive weights per selection model. The default is the set of weights used by Guthier et al. (2020). \\
 \bottomrule
 \end{longtable}
 \normalsize

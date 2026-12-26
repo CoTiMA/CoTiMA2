@@ -3,6 +3,7 @@
 #' @description Analysis of publication bias and generalizability. The function takes a CoTiMA fit object (created with \code{\link{ctmaInit}})
 #' and estimates common- and random-effects meta-analyses of individual drift coefficients, heterogeneity (Q, I square, H square, tau square),
 #' PET-PEESE corrections, Egger's tests, and z-curve analysis yielding expected replication and detection rates (ERR, EDR).
+#' Optionally, selection models with a priori weights (Vevea & Woods, 2005) show how sensitive the effects are to publication bias.
 #'
 #'
 #' @param ctmaInitFit fit object created with \code{\link{ctmaInit}} containing
@@ -16,6 +17,32 @@
 #' @param undoTimeScaling if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )
 #' @param dt A scalar indicating a time interval across which discrete time effects should be estimated and then used for ctmaBiG.
 #' @param excludeStudies vector with studies to be excluded from ctmaBiG.
+#' @param selection if TRUE, the common and the random effect of each drift coefficient are also estimated under assumed selection of
+#' studies by their one-tailed p values (sensitivity analysis with a priori weight functions; Vevea & Woods, 2005). default=FALSE
+#' @param selectionDirection expected direction of the drift coefficients, which one-tailed selection favours. A named vector with
+#' 1 (positive) or -1 (negative), e.g., \code{c(V1toV2 = 1, V2toV1 = -1)}. For coefficients that are not specified (default = NULL: all), the
+#' sign of the common effect is used. The directions used are part of the results.
+#' @param selectionCuts upper limits of the one-tailed p value intervals, ending with 1. The default (NULL) is
+#' \code{c(.005, .025, .100, .200, .500, 1)}.
+#' @param selectionWeights named list with one vector of positive weights per selection model and one weight per p value interval. The
+#' default (NULL) is the set of weights used by Guthier, Dormann, and Voelkle (2020). Required if \code{selectionCuts} is changed.
+#'
+#' @details The selection models assign a weight to each study that depends on the interval of its one-tailed p value and
+#' estimate the mean effect by maximum likelihood under this assumed selection. The weights are fixed a priori and not estimated, so the
+#' results answer the question of how much an effect would change if selection of this severity had occurred. They do not test whether it did.
+#' By default, moderate and severe one-tailed and two-tailed selection are compared with no selection. One-tailed selection requires an expected
+#' direction. If it is taken from the sign of the common effect, it depends on the same data, so specify \code{selectionDirection} if theory
+#' predicts a direction. The random effects use a maximum likelihood estimate of tau square, whereas "Random Effects of Drift Coefficients" uses the
+#' DerSimonian-Laird estimate, so both can differ without selection, too. If \code{dt} is specified, the selection models are also applied to the
+#' discrete time effects. Because the expected sign of an auto-regressive effect differs between continuous and discrete time, directions specified for
+#' auto effects refer to continuous time only; in discrete time, the sign of the common effect is used for them.
+#'
+#' @references
+#' Guthier, C., Dormann, C., & Voelkle, M. C. (2020). Reciprocal effects between job stressors and burnout: A continuous time
+#' meta-analysis of longitudinal studies. \emph{Psychological Bulletin}, \emph{146}(12), 1146--1173.
+#'
+#' Vevea, J. L., & Woods, C. M. (2005). Publication bias in research synthesis: Sensitivity analysis using a priori weight functions.
+#' \emph{Psychological Methods}, \emph{10}(4), 428--443.
 #'
 #' @importFrom stats var lm pnorm
 #' @importFrom zcurve zcurve
@@ -28,6 +55,10 @@
 #' # perform analyses of publication bias and generalizability
 #' CoTiMAInitFit_D_BO$activeDirectory <- "/Users/tmp/" # adapt!
 #' CoTiMABiG_D_BO <- ctmaBiG(ctmaInitFit=CoTiMAInitFit_D_BO, zcurve=FALSE)
+#'
+#' # selection models with an expected positive effect of V1 on V2
+#' CoTiMABiG_D_BO <- ctmaBiG(ctmaInitFit=CoTiMAInitFit_D_BO, selection=TRUE,
+#'                           selectionDirection=c(V1toV2 = 1))
 #' }
 #'
 #' @examples
@@ -53,7 +84,7 @@
 #' "Fixed Effects of Drift Coefficients", "Heterogeneity", "Random Effects of Drift Coefficients", "PET-PEESE corrections",
 #' "Egger's tests" (constant of the WLS regression of drift coefficients on their standard errors (SE) with 1/SE^2 as weights),
 #' "Egger's tests Alt. Version" (constant of the OLS regression of the standard normal deviates of the drift coefficients on their
-#' precision), and "Z-Curve 2.0 Results". Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
+#' precision), and "Z-Curve 2.0 Results". With \code{selection = TRUE}, "Selection models" is added. Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
 #'
 #' @param ... Reserved. Unknown arguments are rejected with a migration hint where applicable.
 ctmaBiG <- function(
@@ -66,7 +97,11 @@ ctmaBiG <- function(
     zcurve=FALSE,
     undoTimeScaling=TRUE,
     dt=NULL,   # try BiG with dt effects. Specify the Time for which dT effects should analyzed. Always does it with original time scale
-    excludeStudies=c(), ...)
+    excludeStudies=c(),
+    selection=FALSE,
+    selectionDirection=NULL,
+    selectionCuts=NULL,
+    selectionWeights=NULL, ...)
 
 
 {  # begin function definition (until end of file)
@@ -82,7 +117,15 @@ ctmaBiG <- function(
     stop(ErrorMsg)
   }
 
+  if (!is.logical(selection) || length(selection) != 1L || is.na(selection)) {
+    stop("'selection' must be TRUE or FALSE.", call. = FALSE)
+  }
+
   if (ctmaInitFit$model.type == "mx") {
+    if (selection) {
+      warning("Selection models are not available for OpenMx-fitted Init fits.",
+              call. = FALSE)
+    }
 
     Msg <- "I found old OpenMx-fitted Init fits. Will try ctmaBiGOMX! \n"
     message(Msg)
@@ -124,6 +167,11 @@ ctmaBiG <- function(
       n.studies <- nrow(all_Coeff); n.studies
       names1 <- colnames(all_Coeff)[seq_len(n.latent^2)]
       excludeStudies <- extracted_studies$excluded_studies
+      if (selection) {
+        selection_settings <- .ctmaSelectionSettings(
+          cuts=selectionCuts, weights=selectionWeights,
+          direction=selectionDirection, parameter_names=names1)
+      }
       backend_counts <- table(
         extracted_studies$backends[extracted_studies$included_studies])
       message(
@@ -279,6 +327,22 @@ ctmaBiG <- function(
       heterogeneity_dt <- meta_results_dt$heterogeneity
       RandomEffectDriftResults_dt <- meta_results_dt$random
       FixedEffect_Drift_dt <- fixedEffectDriftResults_dt["FixedEffect_Drift", ]
+    }
+
+    # SELECTION MODELS (sensitivity analysis with a priori weights) #########################################
+
+    if (selection) {
+      .ctmaSay("Selection models with a priori weights", level = "section")
+      selection_results <- .ctmaBiGSelection(DRIFTCoeff, DRIFTSE, selection_settings)
+      .ctmaBiGSelectionWarn(selection_results)
+      if (!(is.null(dt))) {
+        # A specified direction of an auto effect refers to continuous time only.
+        auto_names <- names1[seq(1, n.latent^2, by=n.latent + 1)]
+        direction_dt <- selectionDirection[!(names(selectionDirection) %in% auto_names)]
+        selection_results_dt <- .ctmaBiGSelection(drift_Coeff_dt, drift_SE_dt, selection_settings,
+                                                  direction=direction_dt)
+        .ctmaBiGSelectionWarn(selection_results_dt, " in discrete time")
+      }
     }
 
     # RANDOM EFFECTS ANALYSIS ###############################################################################
@@ -540,6 +604,15 @@ ctmaBiG <- function(
                                          "PET-PEESE corrections IN DISCRETE TIME"=round(PET_PEESE_DRIFTresults_dt, digits),
                                          "Egger's tests"=round(eggerTest_dt, digits),
                                          "Z-Curve 2.0 Results in DISCRTE TIME:"=zFit_dt))
+    }
+
+    if (selection) {
+      summaryList$estimates <- c(summaryList$estimates,
+                                 .ctmaBiGSelectionSummary(selection_results, digits))
+      if (!(is.null(dt))) {
+        summaryList$estimates <- c(summaryList$estimates,
+                                   .ctmaBiGSelectionSummary(selection_results_dt, digits, " in DISCRETE TIME"))
+      }
     }
 
     summaryList <- c(summaryList, "Supplied Studies"=n.studies)
