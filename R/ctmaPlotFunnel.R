@@ -36,9 +36,9 @@
   omitted <- paste0(study_numbers[!shown], " (", signif(se[!shown], 2), ")")
   message("Funnel plot for ", effect, ". Not shown, study (SE): ",
     paste(omitted, collapse = ", "))
-  # Keep the label in the plot short; the message above names all studies.
-  if (length(omitted) > 10L) {
-    omitted <- c(omitted[1:10], paste("and", length(omitted) - 10L, "more"))
+  # Keep the label in the plot on one line; the message above names all studies.
+  if (length(omitted) > 5L) {
+    omitted <- c(omitted[1:5], paste("and", length(omitted) - 5L, "more"))
   }
   label <- paste0("Not shown, study (SE): ", paste(omitted, collapse = ", "))
   list(shown = shown, label = label)

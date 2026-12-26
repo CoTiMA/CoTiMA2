@@ -136,7 +136,7 @@ test_that("funnel plots omit and name studies above the SE limit", {
   }
   expect_null(.ctmaFunnelStudies(se[1:4], "auto", 1:4, "V1toV2")$label)
   many <- suppressMessages(.ctmaFunnelStudies(c(.1, 1:15), .5, 1:16, "V1toV2"))
-  expect_match(many$label, "and 5 more$")
+  expect_match(many$label, "and 10 more$")
   expect_error(.ctmaFunnelStudies(se, .01, 1:5, "V1toV2"), "No study")
   for (bad in list("all", -1, c(1, 2), NA_real_)) {
     expect_error(.ctmaCheckFunnelLimit(bad), "funnelMaxSE")
