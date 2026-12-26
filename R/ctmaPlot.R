@@ -454,7 +454,7 @@ ctmaPlot <- function(
         # Add labels and title
         graphics::title(main = paste0("Funnel Plot for the Effect of ", figureContent))
         if (!is.null(funnel$label)) {
-          graphics::mtext(paste(strwrap(funnel$label, 90), collapse="\n"), side=3, line=.2, cex=.7)
+          graphics::mtext(paste(strwrap(funnel$label, 90), collapse="\n"), side=1, line=4.2, cex=.7)
         }
         figureName[i] <- file.path(activeDirectory, paste0(saveFilePrefix,
           if (n.fitted.obj > 1L) paste0("_fit", k) else "", "_Funnel Plot for ", figureContent, ".png"))
