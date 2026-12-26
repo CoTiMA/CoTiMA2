@@ -154,7 +154,7 @@ test_that("funnelMaxSE reaches the drawn axis", {
     invisible(path)
   })
   grDevices::pdf(NULL)
-  on.exit(grDevices::dev.off())
+  on.exit(grDevices::dev.off(), add = TRUE) # keep the mock clean-up
   quiet(ctmaPlot(big))
   quiet(ctmaPlot(big, funnelMaxSE = "auto"))
   expect_length(limits, 8L)
