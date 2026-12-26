@@ -33,3 +33,6 @@
   omitted studies are named. The default shows all studies as before.
 - Fixed: `ctmaBiG()` stopped with an error for OpenMx-fitted Init fits after
   the analysis had been completed.
+- Fixed: `plot()` stopped with "The DRIFT/SE dimensions do not match the stored
+  study count" for results of `ctmaBiG(excludeStudies = )`. Funnel and forest
+  plots now show the analysed studies only.

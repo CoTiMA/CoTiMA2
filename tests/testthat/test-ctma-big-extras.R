@@ -162,3 +162,35 @@ test_that("funnelMaxSE reaches the drawn axis", {
   expect_lt(max(limits[[5]]), 1)
   expect_error(quiet(ctmaPlot(big, funnelMaxSE = "x")), "funnelMaxSE")
 })
+
+test_that("excluded studies are left out of funnel and forest plots", {
+  d <- lag_data()
+  init <- make_big_init(d)
+  init$statisticsList$allSampleSizes <- 100 * seq_len(12)
+  big <- quiet(ctmaBiG(init, excludeStudies = c(2, 5)))
+  dropped <- .ctmaPlotDropExcluded(big)
+  keep <- setdiff(1:12, c(2, 5))
+  expect_equal(unname(dropped$modelResults$DRIFT[, "V2toV1"]),
+    d$effect[keep, 2])
+  expect_equal(vapply(dropped$studyList, `[[`, numeric(1), "originalStudyNo"),
+    100 + keep)
+  expect_equal(dropped$statisticsList$allSampleSizes, 100 * keep)
+  # Without exclusions the object is untouched.
+  complete <- quiet(ctmaBiG(init))
+  expect_identical(.ctmaPlotDropExcluded(complete), complete)
+
+  for (excluded in list(c(2, 5), 12)) {
+    fit <- quiet(ctmaBiG(init, excludeStudies = excluded))
+    files <- character()
+    local({
+      local_mocked_bindings(.ctmaPlotSave = function(path) {
+        files <<- c(files, path)
+        invisible(path)
+      }, .package = "CoTiMA2")
+      grDevices::pdf(NULL)
+      on.exit(grDevices::dev.off(), add = TRUE)
+      quiet(ctmaPlot(fit))
+    })
+    expect_length(files, 8L)
+  }
+})

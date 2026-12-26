@@ -1394,12 +1394,35 @@ ctmaPlot <- function(
   FALSE
 }
 
+# ctmaBiG(excludeStudies = ) keeps empty rows for the excluded studies, whereas
+# n.studies counts the analysed studies only. Drop these studies from the
+# plotting copy, so that effects, study numbers and sample sizes stay aligned.
+.ctmaPlotDropExcluded <- function(x) {
+  excluded <- unique(as.integer(x$excludeStudies))
+  supplied <- as.integer(x$supplied.studies)
+  if (!identical(x$model.type, "BiG") || !length(excluded) ||
+      length(supplied) != 1L) return(x)
+  x$modelResults <- lapply(x$modelResults, function(value) {
+    if (is.matrix(value) && nrow(value) == supplied) {
+      value[-excluded, , drop = FALSE]
+    } else value
+  })
+  if (length(x$studyList) >= supplied) x$studyList <- x$studyList[-excluded]
+  for (key in c("allSampleSizes", "originalStudyNumbers")) {
+    if (length(x$statisticsList[[key]]) >= supplied) {
+      x$statisticsList[[key]] <- x$statisticsList[[key]][-excluded]
+    }
+  }
+  x
+}
+
 .ctmaPlotCompatible <- function(x) {
   # Native pooled fits are recognised by shape, not only by class: a fit that
   # lost its class attribute (rebuilt by a caller, stored and reloaded, or
   # returned by a wrapper) must not fall into the legacy DRIFT recovery, which
   # cannot read the native estimate table.
   if (.ctmaPlotIsNativePooled(x)) x <- .ctmaPlotNativePooled(x)
+  x <- .ctmaPlotDropExcluded(x)
   n <- as.integer(x$n.studies)[1]; nl <- as.integer(x$n.latent)[1]
   if (!is.finite(n) || n < 1 || !is.finite(nl) || nl < 1) stop(
     "The fitted object must supply positive n.studies and n.latent.", call. = FALSE)
