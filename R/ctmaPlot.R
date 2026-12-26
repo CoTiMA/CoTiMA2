@@ -23,6 +23,7 @@
 #' @param lwd Line width(s) of the curves, recycled like \code{col}. Overrides \code{fit\$lwd}. Also styles the funnel polygon and the forest intervals.
 #' @param type Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid. Funnel plots draw with it directly; power plots use it when the fit carries no pow.type. A forest plot keeps a type = "n" canvas because it draws rectangles and intervals.
 #' @param pch Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}. Funnel plots use it for the study points.
+#' @param funnelMaxSE Upper limit of the standard error axis of funnel plots. \code{NULL} (default) shows all studies. A positive number omits studies with a larger SE, and \code{"auto"} omits studies whose SE exceeds the third quartile by more than three interquartile ranges, separately for each effect. The omitted studies are named with their SE in the plot and in a message. The aggregated effect shown is still based on all studies.
 #' @param ... further arguments; currently not used for the plots (use the named plotting arguments above)
 #'
 #' @importFrom crayon red
@@ -75,11 +76,13 @@ ctmaPlot <- function(
     lwd=NULL,
     type=NULL,
     pch=NULL,
+    funnelMaxSE=NULL,
     ...
 )
 {  # begin function definition (until end of file)
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaPlot", allow_other = TRUE)
   style <- match.arg(style)
+  .ctmaCheckFunnelLimit(funnelMaxSE)
 
   par.original <- par("new"); par.original
   on.exit(par(new=par.original))
@@ -413,17 +416,19 @@ ctmaPlot <- function(
       figureName <- c()
       for (i in 1:(n.latent[k]^2)) {
         # Determine range of X- and Y-axes
-        pairs <- cbind(DRIFTCoeff[[k]][,i], DRIFTSE[[k]][,i]); pairs
-        minX <- min(DRIFTCoeff[[k]][,i]); minX
-        maxX <- max(DRIFTCoeff[[k]][,i]); maxX
+        funnel <- .ctmaFunnelStudies(DRIFTSE[[k]][,i], funnelMaxSE,
+                                     study.numbers[[k]], driftNames[[k]][i])
+        pairs <- cbind(DRIFTCoeff[[k]][,i], DRIFTSE[[k]][,i])[funnel$shown, , drop=FALSE]; pairs
+        minX <- min(pairs[,1]); minX
+        maxX <- max(pairs[,1]); maxX
         maxAbsX <- max(abs(c(minX, maxX))); maxAbsX
         avgX <-FixedEffect_Drift[[k]][i]; avgX
-        yMax2 <- stretch * max(DRIFTSE[[k]][,i]); yMax2
+        yMax2 <- stretch * max(pairs[,2]); yMax2
         # Determine pseudo confidence intervals (http://www.metafor-project.org/doku.php/plots:funnel_plot_variations)
         lowLeft <- FixedEffect_Drift[[k]][i] - 1.96 * yMax2; lowLeft
         lowRight <- FixedEffect_Drift[[k]][i] + 1.96 * yMax2; lowRight
-        xMin2 <- 0 - max(abs(lowLeft), abs(lowRight), abs(DRIFTCoeff[[k]][,i])); xMin2
-        xMax2 <- 0 + max(abs(lowLeft), abs(lowRight), abs(DRIFTCoeff[[k]][,i])); xMax2
+        xMin2 <- 0 - max(abs(lowLeft), abs(lowRight), abs(pairs[,1])); xMin2
+        xMax2 <- 0 + max(abs(lowLeft), abs(lowRight), abs(pairs[,1])); xMax2
 
         # Plot parameters (col/lty/lwd/type/pch) reach the fit as $col etc.
         # through .ctmaPlotStyleArgs(); NULL keeps the historical appearance.
@@ -448,6 +453,9 @@ ctmaPlot <- function(
         if (is.null(figureContent) || is.na(figureContent)) figureContent <- driftNames[[k]][i]
         # Add labels and title
         graphics::title(main = paste0("Funnel Plot for the Effect of ", figureContent))
+        if (!is.null(funnel$label)) {
+          graphics::mtext(funnel$label, side=1, line=4.1, cex=.7)
+        }
         figureName[i] <- file.path(activeDirectory, paste0(saveFilePrefix,
           if (n.fitted.obj > 1L) paste0("_fit", k) else "", "_Funnel Plot for ", figureContent, ".png"))
         .ctmaPlotSave(figureName[i])
@@ -1386,12 +1394,35 @@ ctmaPlot <- function(
   FALSE
 }
 
+# ctmaBiG(excludeStudies = ) keeps empty rows for the excluded studies, whereas
+# n.studies counts the analysed studies only. Drop these studies from the
+# plotting copy, so that effects, study numbers and sample sizes stay aligned.
+.ctmaPlotDropExcluded <- function(x) {
+  excluded <- unique(as.integer(x$excludeStudies))
+  supplied <- as.integer(x$supplied.studies)
+  if (!identical(x$model.type, "BiG") || !length(excluded) ||
+      length(supplied) != 1L) return(x)
+  x$modelResults <- lapply(x$modelResults, function(value) {
+    if (is.matrix(value) && nrow(value) == supplied) {
+      value[-excluded, , drop = FALSE]
+    } else value
+  })
+  if (length(x$studyList) >= supplied) x$studyList <- x$studyList[-excluded]
+  for (key in c("allSampleSizes", "originalStudyNumbers")) {
+    if (length(x$statisticsList[[key]]) >= supplied) {
+      x$statisticsList[[key]] <- x$statisticsList[[key]][-excluded]
+    }
+  }
+  x
+}
+
 .ctmaPlotCompatible <- function(x) {
   # Native pooled fits are recognised by shape, not only by class: a fit that
   # lost its class attribute (rebuilt by a caller, stored and reloaded, or
   # returned by a wrapper) must not fall into the legacy DRIFT recovery, which
   # cannot read the native estimate table.
   if (.ctmaPlotIsNativePooled(x)) x <- .ctmaPlotNativePooled(x)
+  x <- .ctmaPlotDropExcluded(x)
   n <- as.integer(x$n.studies)[1]; nl <- as.integer(x$n.latent)[1]
   if (!is.finite(n) || n < 1 || !is.finite(nl) || nl < 1) stop(
     "The fitted object must supply positive n.studies and n.latent.", call. = FALSE)

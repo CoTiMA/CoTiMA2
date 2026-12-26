@@ -25,6 +25,7 @@ ctmaPlot(
   lwd = NULL,
   type = NULL,
   pch = NULL,
+  funnelMaxSE = NULL,
   ...
 )
 }
@@ -67,6 +68,8 @@ ctmaPlot(
 \item{type}{Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid. Funnel plots draw with it directly; power plots use it when the fit carries no pow.type. A forest plot keeps a type = "n" canvas because it draws rectangles and intervals.}
 
 \item{pch}{Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}. Funnel plots use it for the study points.}
+
+\item{funnelMaxSE}{Upper limit of the standard error axis of funnel plots. \code{NULL} (default) shows all studies. A positive number omits studies with a larger SE, and \code{"auto"} omits studies whose SE exceeds the third quartile by more than three interquartile ranges, separately for each effect. The omitted studies are named with their SE in the plot and in a message. The aggregated effect shown is still based on all studies.}
 
 \item{...}{further arguments; currently not used for the plots (use the named plotting arguments above)}
 }

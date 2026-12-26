@@ -13,7 +13,12 @@ ctmaBiG(
   zcurve = FALSE,
   undoTimeScaling = TRUE,
   dt = NULL,
-  excludeStudies = c(), ...
+  excludeStudies = c(),
+  selection = FALSE,
+  selectionDirection = NULL,
+  selectionCuts = NULL,
+  selectionWeights = NULL,
+  lagAdjustment = FALSE, ...
 )
 }
 \arguments{
@@ -39,6 +44,22 @@ must retain transformed ctsem draws.}
 \item{dt}{A scalar indicating a time interval across which discrete time effects should be estimated and then used for ctmaBiG.}
 
 \item{excludeStudies}{vector with studies to be excluded from ctmaBiG.}
+
+\item{selection}{if TRUE, the common and the random effect of each drift coefficient are also estimated under assumed selection of
+studies by their one-tailed p values (sensitivity analysis with a priori weight functions; Vevea & Woods, 2005). default=FALSE}
+
+\item{selectionDirection}{expected direction of the drift coefficients, which one-tailed selection favours. A named vector with
+1 (positive) or -1 (negative), e.g., \code{c(V1toV2 = 1, V2toV1 = -1)}. For coefficients that are not specified (default = NULL: all), the
+sign of the common effect is used. The directions used are part of the results.}
+
+\item{selectionCuts}{upper limits of the one-tailed p value intervals, ending with 1. The default (NULL) is
+\code{c(.005, .025, .100, .200, .500, 1)}.}
+
+\item{selectionWeights}{named list with one vector of positive weights per selection model and one weight per p value interval. The
+default (NULL) is the set of weights used by Guthier, Dormann, and Voelkle (2020). Required if \code{selectionCuts} is changed.}
+
+\item{lagAdjustment}{if TRUE, Egger's tests and PET-PEESE corrections of the continuous time effects are additionally reported with the
+logarithm of the mean time lag of each study as a covariate. default=FALSE}
 }
 \value{
 ctmaBiG returns a list containing some arguments supplied, the results of analyses of publication bias and generalizability,
@@ -48,20 +69,43 @@ statisticsList, modelResults (all parameter estimates and their standard error),
 as the list element "summary", which is printed if the summary function is applied to the returned object. The summary list element
 comprises a title (model='Analysis of Publication Bias & Generalizability') and "estimates", which is another list comprising
 "Fixed Effects of Drift Coefficients", "Heterogeneity", "Random Effects of Drift Coefficients", "PET-PEESE corrections",
+"PET-PEESE selected estimator" (whether PET or PEESE was selected, with the p value of the PET estimate that decides on it),
 "Egger's tests" (constant of the WLS regression of drift coefficients on their standard errors (SE) with 1/SE^2 as weights),
 "Egger's tests Alt. Version" (constant of the OLS regression of the standard normal deviates of the drift coefficients on their
-precision), and "Z-Curve 2.0 Results". Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
+precision), and "Z-Curve 2.0 Results". With \code{selection = TRUE}, "Selection models" is added. With \code{lagAdjustment = TRUE},
+"Egger's tests and PET-PEESE adjusted for time lags" and the estimator selected there are added. Plot type is plot.type=c("funnel", "forest") and model.type="BiG".
 }
 \description{
 Analysis of publication bias and generalizability. The function takes a CoTiMA fit object (created with \code{\link{ctmaInit}})
 and estimates common- and random-effects meta-analyses of individual drift coefficients, heterogeneity (Q, I square, H square, tau square),
 PET-PEESE corrections, Egger's tests, and z-curve analysis yielding expected replication and detection rates (ERR, EDR).
+Optionally, selection models with a priori weights (Vevea & Woods, 2005) show how sensitive the effects are to publication bias.
+}
+\details{
+The selection models assign a weight to each study that depends on the interval of its one-tailed p value and
+estimate the mean effect by maximum likelihood under this assumed selection. The weights are fixed a priori and not estimated, so the
+results answer the question of how much an effect would change if selection of this severity had occurred. They do not test whether it did.
+By default, moderate and severe one-tailed and two-tailed selection are compared with no selection. One-tailed selection requires an expected
+direction. If it is taken from the sign of the common effect, it depends on the same data, so specify \code{selectionDirection} if theory
+predicts a direction. The random effects use a maximum likelihood estimate of tau square, whereas "Random Effects of Drift Coefficients" uses the
+DerSimonian-Laird estimate, so both can differ without selection, too. If \code{dt} is specified, the selection models are also applied to the
+discrete time effects. Because the expected sign of an auto-regressive effect differs between continuous and discrete time, directions specified for
+auto effects refer to continuous time only; in discrete time, the sign of the common effect is used for them.
+
+Short time lags can make both a drift coefficient and its standard error large. Egger's test and PET-PEESE can then
+indicate small-study effects without any publication bias. With \code{lagAdjustment = TRUE}, the regressions are repeated with log(mean lag) as a
+covariate, centred at its precision-weighted mean, so that the corrected effects refer to a study with a typical lag. If an effect of the
+standard errors disappears in this analysis, the lags are a plausible alternative explanation. The results without adjustment are always reported.
 }
 \examples{
 \dontrun{
 # perform analyses of publication bias and generalizability
 CoTiMAInitFit_D_BO$activeDirectory <- "/Users/tmp/" # adapt!
 CoTiMABiG_D_BO <- ctmaBiG(ctmaInitFit=CoTiMAInitFit_D_BO, zcurve=FALSE)
+
+# selection models with an expected positive effect of V1 on V2
+CoTiMABiG_D_BO <- ctmaBiG(ctmaInitFit=CoTiMAInitFit_D_BO, selection=TRUE,
+                          selectionDirection=c(V1toV2 = 1))
 }
 
 # display results
@@ -76,4 +120,11 @@ ctmaUnloadExamples("CoTiMABiG_D_BO")
 CoTiMABiG_D_BO$activeDirectory <- "/Users/tmp/" # adapt!
 plot(CoTiMABiG_D_BO)
 }
+}
+\references{
+Guthier, C., Dormann, C., & Voelkle, M. C. (2020). Reciprocal effects between job stressors and burnout: A continuous time
+meta-analysis of longitudinal studies. \emph{Psychological Bulletin}, \emph{146}(12), 1146--1173.
+
+Vevea, J. L., & Woods, C. M. (2005). Publication bias in research synthesis: Sensitivity analysis using a priori weight functions.
+\emph{Psychological Methods}, \emph{10}(4), 428--443.
 }
