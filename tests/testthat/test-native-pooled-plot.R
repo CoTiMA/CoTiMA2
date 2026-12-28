@@ -70,9 +70,13 @@ test_that('categorical mod.values are translated to the centred dummy coding',{
  # Continuous moderators keep their fitted-unit values.
  expect_null(.ctmaPlotNativeTranslator(
    list(list(predictors='TI1',center=0,categories=NULL)),'TI1'))
- # Two dummies would need a profile grid rather than a single curve.
- expect_null(.ctmaPlotNativeTranslator(
-   list(list(predictors=c('TI1','TI2'),center=c(0,0),categories=c(1,2,3))),'TI1'))
+ # Three categories set both dummies of the moderator together.
+ three <- list(list(predictors=c('TI1','TI2'),center=c(.2,.3),categories=c(1,2,3)))
+ translate <- .ctmaPlotNativeTranslator(three,c('TI1','TI2'))
+ expect_equal(translate(1),c(-.2,-.3))
+ expect_equal(translate(3),c(-.2,.7))
+ # A single dummy of that moderator does not identify a category.
+ expect_null(.ctmaPlotNativeTranslator(three,'TI1'))
 })
 
 test_that('a native categorical fit does not extrapolate its default mod.values',{

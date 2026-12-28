@@ -167,11 +167,11 @@ nonzero baseline log odds with centered initial latent means.}
 
 \item{mod.number}{which in the vector of moderator values shall be used (e.g., 2 for a single moderator or 1:3 for 3 moderators simultaneously)}
 
-\item{mod.type}{'cont' or 'cat' (mixing them in a single model not yet possible)}
+\item{mod.type}{'cont' (continuous) or 'cat' (categorical). One value applies to all moderators; a vector with one type per moderator, in the order of \code{mod.number}, combines both types in a single model, e.g. \code{mod.number = c(1, 2), mod.type = c("cat", "cont")}.}
 
 \item{moderatedDrift}{labels for drift effects that are moderated (default = all drift effects)}
 
-\item{modsToCompare}{when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used}
+\item{modsToCompare}{when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used. The default is the first categorical moderator.}
 
 \item{optimize}{TRUE (default) optimizes the model; FALSE requests Bayesian sampling from the selected backend. Priors and uncertainty controls determine ML/MAP and interval calculation.}
 
