@@ -1,3 +1,23 @@
+# CoTiMA2 0.22.0
+
+## Save and continue long fits
+
+- `ctmaFit()` and `ctmaInit()` have the new argument `checkpoint`: a long fit
+  with `backend = "ctsemjulia"` and `optimize = TRUE` saves its state while it
+  runs, and the same call continues from it after an interruption. `NULL`
+  (default) saves automatically in `activeDirectory` and removes the file once
+  the fit is complete, `"new"` starts afresh and renames an earlier checkpoint,
+  a file path uses and keeps exactly that file, and `FALSE` saves nothing.
+  Messages name the file, report when a fit continues from it, and say where a
+  requested checkpoint has no effect (Stan, legacy Julia, sampling, distributed
+  computation).
+- A file is checked against data and model before it is used, and `ctmaInit()`
+  uses one file per primary study. A file set in
+  `backendArgs$optimcontrol$checkpoint` is taken over by the argument and no
+  longer shared by all primary studies.
+- Refits in `ctmaOptimizeFit()` and `ctmaOptimizeInit()` never save or use
+  checkpoints, because they compare start values.
+
 # CoTiMA2 0.21.0
 
 ## Continuous and categorical moderators in one model
