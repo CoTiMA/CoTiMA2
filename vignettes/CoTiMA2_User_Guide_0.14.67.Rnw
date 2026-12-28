@@ -1750,6 +1750,36 @@ The plot function shown in Figure 44 yields the plot shown in Figure 45. Across 
 
 \noindent \emph{Figure }\emph{45}\emph{.} The Cross-Lagged Effect \emph{V2toV1} Moderated (not Significantly) by Control at Work from 1 to 36 Quarters. The Lines show the Effect of \emph{V2toV1} for Control at -2\emph{SD} Below the Mean of Control (-2), -1\emph{SD} Below the Mean of Control (-1), at the Mean of Control (0), +1\emph{SD} above the Mean of Control (1), and +2\emph{SD} Above the Mean of Control (2). The Horizontal Location of the \emph{SD} Values has no Inherent Meaning.
 
+\paragraph{Combining categorical and continuous moderators.} Several moderators can be analyzed in a single model, and they do not have to be of the same type. The argument \code{mod.number} selects the moderators, and \code{mod.type} and \code{mod.names} provide the type and the name of each of them in the same order. The following example combines the categorical moderator from Figure 40 with the continuous moderator from Figure 44.
+
+% GUIDE_AUDIT_KIND: user-template; requires the study list from Figure 44
+\begin{lstlisting}[language=R]
+CoTiMAMod12onFullFit <- ctmaFit(ctmaInitFit = CoTiMAInitFit_6_new,
+    primaryStudyList = tmpStudyList,
+    mod.number = c(1, 2),
+    mod.type = c("cat", "cont"),
+    mod.names = c("Burnout Measure", "Control"),
+    coresToUse = 2)
+summary(CoTiMAMod12onFullFit)
+\end{lstlisting}
+
+A continuous moderator adds one predictor to the model and a categorical moderator adds one dummy variable less than it has categories. The effect of each moderator is estimated while controlling for the other moderators. The number of primary studies limits how many moderators can be analyzed simultaneously, and moderators that are strongly related across primary studies cannot be separated.
+
+Plots show one moderator at a time. The argument \code{mod.number} of the plot function selects it by its position in the \code{mod.number} argument of \code{ctmaFit}:
+
+% GUIDE_AUDIT_KIND: user-template; requires a fitted model with two moderators
+\begin{lstlisting}[language=R]
+# Burnout Measure: one curve per category
+plot(CoTiMAMod12onFullFit, mod.number = 1, timeRange = c(1, 36, 1))
+# Control: one curve per moderator value
+plot(CoTiMAMod12onFullFit, mod.number = 2, mod.values = c(-1, 0, 1),
+    timeRange = c(1, 36, 1))
+\end{lstlisting}
+
+The moderators that are not plotted stay at zero on the scale used for fitting. With \code{scaleMod = TRUE}, this is their average across the analyzed cases. With \code{scaleMod = FALSE}, it is the reference category of a categorical moderator and the value 0 of a continuous moderator, which could be outside the range of the observed values.
+
+Categories can be compared in models with several moderators, too. The argument \code{modsToCompare} selects the categorical moderator by its position in \code{mod.number}, and \code{catsToCompare} selects its categories. For example, \code{modsToCompare = 1} with \code{catsToCompare = c(1, 2)} sets the effects of the two burnout measures equal and leaves the effects of control unchanged. Without \code{modsToCompare}, the first categorical moderator is used. Continuous moderators cannot be selected.
+
 \section{Bias \& Generalizability (\code{ctmaBiG})}
 
 After finishing the EPIC part of the EPIC-BiG-Power workflow, we can now turn to the first part of the \textbf{BiG} workflow, which is done by using \code{ctmaBiG}. It performs Egger's tests for drift coefficients (e.g., Sterne \& Egger, 2001) and provides PET-PEESE corrections of fixed effect estimates (Stanley \& Doucouliagos, 2014). Random effect estimates are also computed. Various measures of heterogeneity (cf. Borenstein et al., 2009) as well as measures of expected replications rates (ERR) and expected discovery rates (EDR; Bartoš \& Schimmack, 2022; Brunner \& Schimmack, 2020) are also provided by \code{ctmaBiG}. The return object of \code{ctmaBiG} can be used to plot funnel plots and forest plots.
@@ -3499,7 +3529,7 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \code{mod.number} & \code{NULL} & vector of positions of moderators & The position(s) of the moderator(s) in the vector of moderator values compiled with \code{ctmaPrep}, which should be used in a moderated CoTiMA, e.g., \code{c(1, 3)}. \\
 \code{mod.ty}\code{pe} & \code{"}\code{c}\code{ont}\code{"} & \code{"}\code{con}\code{t}\code{"} or \code{"}\code{cat}\code{"} & Type of moderator(s). A single value applies to all moderators. A vector with one type per moderator, in the order of \code{mod.number}, combines categorical and continuous moderators, e.g., \code{c("cat", "cont")}. \\
 \code{moderatedDrift} & \code{NULL} \newline{}(= all) & vector of drift effects & Labels for drift effects that should be moderated. Have to be of the type \emph{V1toV2}, e.g., \code{c(}\code{"}\code{V2t}\code{o}\code{V1}\code{"}\code{)}. Is only used if moderators are specified. \\
-\code{modsToCompare} & \code{NULL} & vector of positions of selected (!) moderators & This argument is the 1st out of 3 used to specify contrast among categorical moderators. The values define the position(s) of the moderator(s) in the vector of moderator values selected with the \code{mod.number} argument (see above). For example, if \code{mod.number = c(1, 4, 6)} was specified before, \code{modsToCompare = 2} specifies that subsequent contrasts will be performed for the moderator at the 4th position of the moderator(s) in the vector of moderator values compiled with \code{ctmaPrep}. \\
+\code{modsToCompare} & \code{NULL} & vector of positions of selected (!) moderators & This argument is the 1st out of 3 used to specify contrast among categorical moderators. The values define the position(s) of the moderator(s) in the vector of moderator values selected with the \code{mod.number} argument (see above). For example, if \code{mod.number = c(1, 4, 6)} was specified before, \code{modsToCompare = 2} specifies that subsequent contrasts will be performed for the moderator at the 4th position of the moderator(s) in the vector of moderator values compiled with \code{ctmaPrep}. The default is the first categorical moderator. \\
 \code{nopriors} & \code{TRUE} & \code{FALSE/TRUE} & Deprecated \\
 \code{optimize} & \code{TRUE} & \code{FALSE/TRUE} & The \code{optimize} argument is passed to \code{ctStanFit}. If \code{FALSE}, Bayesian estimations is used. The chosen sampler is conditional on the \code{priors} argument. Note that this works differently than the \code{optimi}\code{se} argument of \code{ctStanFit}. \\
 \code{primaryStudyList} & \code{NULL} & list of primary studies & A preparation object selecting studies and their exact order by original study ID. The corrected development source aligns initialization fits, cached data and metadata in that order. Raw starting values must match the same model, order and parameter layout. \\
@@ -3952,7 +3982,7 @@ Argument & Default & Possible \newline{}Values & Explanation \\
 \code{timeRange} & \code{c()}\par = 0 to 1.5 times the longest interval used in primary studies & vector with 3 \newline{}values: \newline{}c(xMin, xMax, stepwidth) & Affects plotting of \code{ctmaInit} or \code{ctmaFit} fit-objects only. The range across which discrete time effects are plotted, e.g., \code{c(10,}\code{ }\code{20, .01)} would plot effects from 10 units of time to 20 using steps of .01. Note that a stepwidth < 1 could be specified to obtain more fine-grained figures. \\
 \code{yLimits}\par \code{ForEffects} & values slightly exceeding min and max empirical effect sizes & vector with 2 \newline{}values: \newline{}c(yMin, yMax) & Affects plotting of \code{ctmaInit} or \code{ctmaFit} fit-objects only. The min and max values for the y-axis. Setting explicit values could be better than relying on the automatically determined range, for example, to ensure identical y-axis across a larger set of plots. \\
 \code{mod.values} & \code{-2}\code{:2} & vector with \newline{}numbers & Affects plotting of \code{ctmaFit} fit-objects only. The moderator values for which plots of continuous moderators should be generated. Corresponds to the standard deviations below and above the mean value if the continuous moderator was standardized with \code{scaleMod}\code{ }\code{=}\code{ }\code{TRUE}. Does not affect plotting of categorical moderators. \\
-\code{mod.number} & \code{1} & value > 0 & The number of the moderator effect that is plotted if more than a single moderator is included in the fit-object created with \code{ctmaFit}. Note that \code{mod.number} does not select the dummies used for categorical moderators (all dummy effects are plotted); rather it refers to the 1st, 2nd etc. continuous or categorical moderator of an analysis. \\
+\code{mod.number} & \code{1} & value > 0 & The number of the moderator effect that is plotted if more than a single moderator is included in the fit-object created with \code{ctmaFit}. Note that \code{mod.number} does not select the dummies used for categorical moderators (all dummy effects are plotted); rather it refers to the 1st, 2nd etc. continuous or categorical moderator of an analysis, i.e., the position in the \code{mod.number} argument of \code{ctmaFit}. The other moderators stay at zero on the scale used for fitting. \\
 \code{aggregateLabel} & \code{""} (= nothing) & character(s) & Affects plotting of \code{ctmaFit} fit-objects only. Symbol to be attached to the discrete time plot of a \code{ctmaFit} fit-object. In the case of \code{ctmaInit} fit-objects, each study is usually identified in the plot with a dot inside which the study number is shown. In the case of a \code{ctmaFit} fit-object with aggregated effects, one could use a symbol, e.g., \code{aggregateLabel}\code{ }\code{=}\code{ }\code{"}\(\Sigma\)\code{"}. \\
 \code{xLabels} & \code{NULL} & vector with \newline{}numbers & Affects plotting of \code{ctmaFit} fit-objects only. The numbers indicating the time intervals on the x-axis are usually determined automatically. They could also be directly defined, and the values provided are equally distributed across the time range used to plot the discrete time effects, e.g., \code{c(1, 3, 5, 7, 9)}. \\
 \code{undoTimeScaling} & \code{TRUE} & \code{FALSE/TRUE} & Undoes possible time scaling achieve in \code{ctmaInit} or \code{ctmaFit} by setting the argument \code{scaleTime}. \\
