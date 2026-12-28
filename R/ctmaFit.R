@@ -1396,7 +1396,10 @@ ctmaFit <- function(
                    T0VAR = T0VARParams,
                    type = type,
                    n.TIpred = n.TIpred,
-                   TIpredNames = paste0("TI", 1:n.TIpred))
+                   TIpredNames = paste0("TI", 1:n.TIpred),
+                   # ctsem 4.0.0 changed this default to FALSE. The code below only switches
+                   # effects off, so every free parameter has to start with TI effects.
+                   tipredDefault = TRUE)
   )
 
   if ( (indVarying != "CINT") & (indVarying != "MANIFEST") ) {
@@ -1571,7 +1574,10 @@ ctmaFit <- function(
                      T0VAR = T0VARtmp,
                      type = type,
                      n.TIpred = n.TIpred,
-                     TIpredNames = paste0("TI", 1:n.TIpred))
+                     TIpredNames = paste0("TI", 1:n.TIpred),
+                     # ctsem 4.0.0 changed this default to FALSE. The code below only switches
+                     # effects off, so every free parameter has to start with TI effects.
+                     tipredDefault = TRUE)
     )
     stanctModel$pars$indvarying <- FALSE
     # general setting for params
