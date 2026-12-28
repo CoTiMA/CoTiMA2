@@ -67,19 +67,20 @@ ctmaCombPRaw <- function(listOfStudyFits=NULL, moderatorValues=NULL) {
     groups <- c(groups, rep(i, dim(tmp)[1]))
     #moderatorValues[i]
     if (!(is.null(moderatorValues))) {
-      if (!(is.na(moderatorValues[i]))) {
+      # A study dropped by ctmaFit() has no row in moderatorValues.
+      if (i <= nrow(moderatorValues) && !anyNA(moderatorValues[i, ])) {
       moderatorGroups <- rbind(moderatorGroups, (matrix(rep(unlist(moderatorValues[i, ]), dim(tmp2)[1]), nrow=dim(tmp2)[1], byrow=T)))
       } else {
-        moderatorGroups <- rbind(moderatorGroups, (matrix(rep(NA, dim(tmp2)[1]), nrow=dim(tmp2)[1], byrow=T)))
+        moderatorGroups <- rbind(moderatorGroups, matrix(NA, nrow=dim(tmp2)[1], ncol=ncol(moderatorValues)))
       }
     }
   }
   casesToDelete <- c()
   if(exists("moderatorGroups")) {
     if (any(is.na(moderatorGroups))) {
-      casesToDelete <- which(is.na(moderatorGroups)); casesToDelete
-      alldata <- alldata[-casesToDelete]
-      moderatorGroups <- moderatorGroups[-casesToDelete]
+      # Row numbers. The caller removes these rows from alldata and groups.
+      casesToDelete <- which(rowSums(is.na(moderatorGroups)) > 0); casesToDelete
+      moderatorGroups <- moderatorGroups[-casesToDelete, , drop = FALSE]
     }
   }
 

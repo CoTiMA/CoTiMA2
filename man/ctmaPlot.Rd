@@ -48,7 +48,7 @@ ctmaPlot(
 
 \item{yLimitsForEffects}{range for y-axis}
 
-\item{mod.number}{moderator number that should be used for plots}
+\item{mod.number}{moderator number that should be used for plots, i.e. the position in the \code{mod.number} argument of \code{ctmaFit()}. The other moderators of the fit stay at zero on the fitted scale, which is their average with the default \code{scaleMod = TRUE}.}
 
 \item{mod.values}{moderator values that should be used for plots}
 

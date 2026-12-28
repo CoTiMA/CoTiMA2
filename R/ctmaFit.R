@@ -77,9 +77,9 @@
 #' @param manifestVars define the error variances (default = 0) of the manifests with a single time point using R-type lower triangular matrix with nrow=n.manifest & ncol=n.manifest.
 #' @param mod.names vector of names for moderators used in output
 #' @param mod.number which in the vector of moderator values shall be used (e.g., 2 for a single moderator or 1:3 for 3 moderators simultaneously)
-#' @param mod.type 'cont' or 'cat' (mixing them in a single model not yet possible)
+#' @param mod.type 'cont' (continuous) or 'cat' (categorical). One value applies to all moderators; a vector with one type per moderator, in the order of \code{mod.number}, combines both types in a single model, e.g. \code{mod.number = c(1, 2), mod.type = c("cat", "cont")}.
 #' @param moderatedDrift labels for drift effects that are moderated (default = all drift effects)
-#' @param modsToCompare when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used
+#' @param modsToCompare when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used. The default is the first categorical moderator.
 #' @param optimize TRUE (default) optimizes the model; FALSE requests Bayesian sampling from the selected backend. Priors and uncertainty controls determine ML/MAP and interval calculation.
 #' @param referenceStudy Optional reference selection after study exclusions. NULL
 #'   preserves input order. Case-insensitive N, T and NT select the largest sample
@@ -667,17 +667,6 @@ ctmaFit <- function(
       }
     }
 
-    { # check of catsToCompare or catsToCompare is used only with mod.type = "cat"
-      if ( ((!(is.null(modsToCompare))) & (mod.type != "cat")) |
-           ((!(is.null(catsToCompare))) & (mod.type != "cat")) ) {
-
-        ErrorMsg <- "The arguments modsToCompare or catsToCompare are only allowed for mod.typ=\"cat\" "
-        stop(ErrorMsg)
-      }
-    }
-    if ( (!(is.null(catsToCompare))) & (is.null(modsToCompare)) ) modsToCompare <- 1
-
-
     { # check if scaleMod is not used in combination with transfMod
       if ( (scaleMod==TRUE) & (!(is.null(transfMod))) ) {
         Msg <- "The arguments scaleMod (default = TRUE) and transfMod cannot be used in combination. ScaleMod was set to FALSE."
@@ -810,6 +799,16 @@ ctmaFit <- function(
         mod.type=ind.mod.type
         mod.names <- NULL
       }
+      # One type per moderator; a scalar mod.type applies to all of them.
+      mod.types <- .ctmaModeratorTypes(mod.type, max(1L, length(mod.number)),
+        if (n.ind.moderators > 0) "ind.mod.type" else "mod.type")
+      mod.type <- if (length(unique(mod.types)) == 1L) mod.types[1L] else mod.types
+      if (n.ind.moderators > 0) mod.types <- rep_len(mod.types, n.ind.moderators)
+      if (!is.null(modsToCompare) || !is.null(catsToCompare)) {
+        if (!any(mod.types == "cat")) stop(
+          "The arguments modsToCompare or catsToCompare are only allowed for mod.type=\"cat\" ")
+        modsToCompare <- .ctmaModeratorsToCompare(modsToCompare, mod.types)
+      }
 
       if (n.ind.moderators == 0) { # proceed if only moderators at the study level are used
         n.moderators <- length(mod.number); n.moderators
@@ -823,23 +822,25 @@ ctmaFit <- function(
           }
         }
         if (n.moderators > 0) {
-          currentModerators <- matrix(as.numeric(unlist(lapply(ctmaInitFit$studyList, function(extract) extract$moderators[mod.number]))), ncol=n.moderators); currentModerators
+          currentModerators <- matrix(as.numeric(unlist(lapply(ctmaInitFit$studyList, function(extract) extract$moderators[mod.number]))), ncol=n.moderators, byrow=TRUE); currentModerators
           if (!(is.null(primaryStudyList))) currentModerators <- matrix(as.numeric(unlist(lapply(primaryStudyList$moderators, function(extract) extract[mod.number]))), ncol=n.moderators, byrow=TRUE)
-          if (is.na((currentModerators[length(currentModerators)])[[1]][1])) currentModerators <- currentModerators[-dim(currentModerators)[1],]; currentModerators
-          if (is.null(dim(currentModerators)[1])) currentModerators <- matrix(currentModerators, ncol=1); currentModerators
+          # A last study without a valid value in any requested moderator is dropped.
+          if (anyNA(currentModerators[nrow(currentModerators), ])) currentModerators <- currentModerators[-nrow(currentModerators), , drop = FALSE]
 
           if (any(is.na(currentModerators)) == TRUE) {
 
             ErrorMsg <- "\nAt least one of the primary studies does not have a valid value for the requested moderator. \nGood luck for the next try!"
             stop(ErrorMsg)
           }
-          if (var(currentModerators) == 0) {
+          # Check each moderator on its own: var() of several columns is a matrix.
+          if (any(apply(currentModerators, 2L, stats::var) == 0)) {
 
             ErrorMsg <- "\nModerator is constant across cases.\nGood luck for the next try!"
             stop(ErrorMsg)
           }
           # CHD ADDED 14. Jan 2025 (prevent error when plotting moderator effects)
-          if (is.null(mod.names)) mod.names <- "unnamed moderator"
+          if (is.null(mod.names)) mod.names <- if (n.moderators == 1L) "unnamed moderator" else
+            paste("unnamed moderator", seq_len(n.moderators))
         }
       }
 
@@ -960,7 +961,7 @@ ctmaFit <- function(
       # change category values for making specific contrasts
       if (!(is.null(catsToCompare))) { # change category values to make the cats to compare the largest ones
         ### check if comparison of requested categories is possible
-        tmp1 <- as.numeric(names(table(moderatorGroups))); tmp1
+        tmp1 <- as.numeric(names(table(moderatorGroups[, modsToCompare]))); tmp1
         counter <- 0
         for (c1 in catsToCompare) if (c1 %in% tmp1) counter <- counter + 1
         if (counter < length(catsToCompare)){
@@ -981,7 +982,8 @@ ctmaFit <- function(
             minAbsModeratorGroups <- min(abs(moderatorGroups[, c1])) ; minAbsModeratorGroups
             moderatorGroupsOffset <- maxAbsModeratorGroups + minAbsModeratorGroups; moderatorGroupsOffset
             for (c2 in catsToCompare) {
-              moderatorGroups[moderatorGroups[ ,c1] == c2] <- moderatorGroups[moderatorGroups[ ,c1] == c2] - moderatorGroupsOffset
+              targetRows <- which(moderatorGroups[ ,c1] == c2)
+              moderatorGroups[targetRows, c1] <- moderatorGroups[targetRows, c1] - moderatorGroupsOffset
             }
           }
         }
@@ -1029,110 +1031,16 @@ ctmaFit <- function(
     # make TI out of moderators
     modTIstartNum <- n.studies; modTIstartNum
     if (n.moderators > 0) {
-      # make TI predictors as replacements for each moderator
-      if (mod.type=="cont") {
-        tmp1 <- paste0("mod", 1:n.moderators); tmp1
-        if (length(tmp1) == 1) tmp <- matrix(dataTmp[ , tmp1], ncol=length(tmp1)) else tmp <- dataTmp[ , tmp1]
-        raw_moderators <- as.matrix(tmp)
-        if (scaleMod == TRUE) tmp[ , 1:ncol(tmp)] <- scale(tmp[ , 1:ncol(tmp)])
-        if (!(is.null(transfMod))) {
-          tmp2 <- tmp #[ , 1:ncol(tmp)]
-          for (t in 1:length(transfMod)) {
-            x <- tmp2[, t]
-            tmp2[, t] <- as.numeric(eval(parse(text=transfMod[t])))
-          }
-          tmp[ , 1:ncol(tmp)] <- tmp2
-        }
-        currentStartNumber <- modTIstartNum; currentStartNumber
-        currentEndNumber <- currentStartNumber + n.moderators-1; currentEndNumber
-        colnames(tmp) <- paste0("TI", currentStartNumber:currentEndNumber); tmp
-        if (is.null(transfMod)) {
-          centers <- if (scaleMod) colMeans(raw_moderators) else rep(0, ncol(tmp))
-          spreads <- if (scaleMod) apply(raw_moderators, 2L, stats::sd) else rep(1, ncol(tmp))
-          moderatorCoding <- .ctmaModeratorCoding(raw_moderators, as.list(colnames(tmp)),
-            groups, mod.names, as.list(centers), as.list(spreads))
-        } else {
-          # transfMod replaces the standardisation (scaleMod is switched off
-          # above), so the predictor enters the model on the transformed scale.
-          # The coding therefore records the transformed values with center 0
-          # and scale 1, and mod.values are expressed on that fitted scale. The
-          # map keeps the input values reachable for plotting and tables.
-          moderatorCoding <- .ctmaModeratorCoding(tmp, as.list(colnames(tmp)),
-            groups, mod.names, as.list(rep(0, ncol(tmp))),
-            as.list(rep(1, ncol(tmp))),
-            categoryMap = .ctmaModeratorCategoryMap(moderatorInputValues, tmp))
-        }
-        dataTmp <- cbind(dataTmp, tmp); dim(dataTmp)
-        dataTmp <- dataTmp[ ,-grep("mod", colnames(dataTmp))]
-      }
-      if ((mod.type=="cat") | (ind.mod.type=="cat")) {
-        tmp1 <- paste0("mod", 1:n.moderators); tmp1
-        if (length(tmp1) == 1) tmp <- matrix(dataTmp[ , tmp1], ncol=length(tmp1)) else tmp <- dataTmp[ , tmp1]
-
-        # CHD 13.5.24
-        if (!(is.null(transfMod))) {
-          tmp2 <- tmp #[ , 1:ncol(tmp)]
-          for (t in 1:length(transfMod)) {
-            x <- tmp2[, t]
-            tmp2[, t] <- as.numeric(eval(parse(text=transfMod[t])))
-          }
-          tmp[ , 1:ncol(tmp)] <- tmp2
-        }
-
-        if (n.moderators > 1) {
-          unique.mod <- list()
-          for (i in 1:n.moderators) unique.mod[[i]] <- sort(c(unique(tmp[,i])))
-        } else {
-          unique.mod <- sort(c(unique(tmp)))
-        }
-
-        # determine number of required dummies
-        if (n.moderators > 1) {
-          catCounter <- 0
-          for (i in 1:length(unique.mod)) catCounter <- catCounter + length(unique.mod[[i]]) -1
-        } else {
-          catCounter <- length(unique.mod) -1
-        }
-
-        # create dummies
-        tmpTI <- matrix(0, dim(tmp)[1], catCounter)
-        counter <- 0
-        if (n.moderators > 1) {
-          for (i in 1:n.moderators) {
-            for (j in 2:length(unique.mod[[i]])) {
-              counter <- counter + 1
-              tmp2 <- which(tmp[, i] == unique.mod[[i]][j]); tmp2
-              tmpTI[tmp2, counter] <- 1
-            }
-          }
-        } else {
-          for (i in 2:length(unique.mod)) {
-            counter <- counter + 1; counter
-            tmp2 <- which(tmp == unique.mod[i]); tmp2
-            tmpTI[tmp2, counter] <- 1
-          }
-        }
-
-        centers <- if (scaleMod) colMeans(tmpTI) else rep(0, ncol(tmpTI))
-        if (scaleMod == TRUE) tmpTI[ , 1:ncol(tmpTI)] <- scale(tmpTI[ , 1:ncol(tmpTI)], scale=FALSE)
-        currentStartNumber <- modTIstartNum; currentStartNumber
-        currentEndNumber <- currentStartNumber + ncol(tmpTI)-1; currentEndNumber
-        colnames(tmpTI) <- paste0("TI", currentStartNumber:currentEndNumber)
-        # The dummies are built from the values in tmp, which catsToCompare and
-        # transfMod may have changed, so the coding always describes what the
-        # model sees. The category map keeps the input values reachable for
-        # plotting and for ctmaTables(moderatorProfiles = ...).
-        levels <- if (n.moderators == 1L) list(unique.mod) else unique.mod
-        moderator_index <- rep(seq_along(levels), lengths(levels)-1L)
-        predictor_groups <- split(colnames(tmpTI), factor(moderator_index, levels=seq_along(levels)))
-        center_groups <- split(centers, factor(moderator_index, levels=seq_along(levels)))
-        moderatorCoding <- .ctmaModeratorCoding(as.matrix(tmp), predictor_groups,
-          groups, mod.names, center_groups, as.list(rep(1, length(levels))), levels,
-          categoryMap = .ctmaModeratorCategoryMap(moderatorInputValues, tmp))
-
-        dataTmp <- cbind(dataTmp, tmpTI); dim(dataTmp)
-        dataTmp <- dataTmp[ ,-grep("mod", colnames(dataTmp))]
-      }
+      # Replace each moderator by its TI predictors: one for a continuous
+      # moderator, one dummy per category except the lowest otherwise.
+      tmp1 <- paste0("mod", seq_len(n.moderators))
+      tmp <- .ctmaModeratorPredictors(as.matrix(dataTmp[ , tmp1, drop = FALSE]),
+        moderatorInputValues, mod.types, groups, mod.names, modTIstartNum,
+        scaleMod, transfMod)
+      moderatorCoding <- tmp$coding
+      n.mod.predictors <- ncol(tmp$data)
+      dataTmp <- cbind(dataTmp, tmp$data); dim(dataTmp)
+      dataTmp <- dataTmp[ ,-grep("mod", colnames(dataTmp))]
     } # END if (n.moderators > 0)
 
     # add clusters as dummy moderators
@@ -1179,8 +1087,7 @@ ctmaFit <- function(
       tmp1 <- 0
       n.all.moderators <- 0
       if (n.moderators > 0) {
-        if (mod.type == "cont") tmp1 <- n.moderators
-        if (mod.type == "cat") tmp1 <- catCounter
+        tmp1 <- n.mod.predictors
         n.all.moderators <- tmp1
       }
       if (!(is.null(cluster))) tmp1 <- tmp1 + clusCounter
@@ -1451,22 +1358,9 @@ ctmaFit <- function(
     stanctModel$pars[tmp1[tmp2] , paste0(stanctModel$TIpredNames[targetCols],'_effect')] <- TRUE
     # change model to allow for comparison of categories (-2ll is the only important result)
     if (!(is.null(catsToCompare))) {
-      currentStartNumber <- modTIstartNum; currentStartNumber
-      for (c1 in 1:modsToCompare) {
-        if (n.moderators > 1) {
-          targetCols2 <- c()
-          for (c3 in 1:length(unique.mod)) {
-            targetCols2 <- c(targetCols2, currentStartNumber:(currentStartNumber+length(catsToCompare)-2))
-            currentStartNumber <- currentStartNumber + length(unique.mod[[c3]]) - 1
-          }
-        } else {
-          targetCols2 <- currentStartNumber:(currentStartNumber+length(catsToCompare)-2); targetCols2
-        }
-      }
       if (is.null(driftsToCompare)) driftsToCompare <- driftFullNames
       targetRows2 <- which(stanctModel$pars[, "param"] %in% driftsToCompare); targetRows2
-      targetCols3 <- c()
-      for (c4 in targetCols2) targetCols3 <- c(targetCols3, grep(c4, colnames(stanctModel$pars)))
+      targetCols3 <- .ctmaContrastEffectColumns(moderatorCoding, modsToCompare, catsToCompare)
       stanctModel$pars[targetRows2, targetCols3] <- FALSE
     }
   }
@@ -1610,22 +1504,9 @@ ctmaFit <- function(
 
       # change model to allow for comparison of categories (-2ll is the only important result)
       if (!(is.null(catsToCompare))) {
-        currentStartNumber <- modTIstartNum; currentStartNumber
-        for (c1 in 1:modsToCompare) {
-          if (n.moderators > 1) {
-            targetCols2 <- c()
-            for (c3 in 1:length(unique.mod)) {
-              targetCols2 <- c(targetCols2, currentStartNumber:(currentStartNumber+length(catsToCompare)-2))
-              currentStartNumber <- currentStartNumber + length(unique.mod[[c3]]) - 1
-            }
-          } else {
-            targetCols2 <- currentStartNumber:(currentStartNumber+length(catsToCompare)-2); targetCols2
-          }
-        }
         if (is.null(driftsToCompare)) driftsToCompare <- driftFullNames
         targetRows2 <- which(stanctModel$pars[, "param"] %in% driftsToCompare); targetRows2
-        targetCols3 <- c()
-        for (c4 in targetCols2) targetCols3 <- c(targetCols3, grep(c4, colnames(stanctModel$pars)))
+        targetCols3 <- .ctmaContrastEffectColumns(moderatorCoding, modsToCompare, catsToCompare)
         stanctModel$pars[targetRows2, targetCols3] <- FALSE
       }
     }
@@ -2021,39 +1902,8 @@ ctmaFit <- function(
       # re-label
       # CHD 13.1.2025
       if(is.null(mod.names)) mod.names <- "unnamed moderator"
-      if (mod.type == "cont") {
-        counter <- 0
-        for (i in modTIs) {
-          counter <- counter + 1
-          targetNamePart <- paste0("^tip_", modTIs[counter], "(?=_)")
-          rownames(modTI_Coeff) <- sub(targetNamePart, paste0(mod.names[counter], "_on_"),
-                                       rownames(modTI_Coeff), perl = TRUE)
-        }
-      }
-
-      if (mod.type == "cat") {
-        counter <- 0
-        modNameCounter <- 1
-        for (j in modTIs) {
-          if (n.moderators == 1) unique.mod.tmp <- unique.mod else unique.mod.tmp <- unique.mod[[counter+1]]
-          if (!(is.null(catsToCompare))) {
-            origCats <- c(unique.mod.tmp[1:2] + moderatorGroupsOffset, unique.mod.tmp[-c(1:2)]); origCats
-          } else {
-            origCats <- unique.mod.tmp
-          }
-          for (i in 1:(length(unique.mod.tmp)-1)) {
-            counter <- counter + 1; counter
-            current.mod.names <- mod.names[modNameCounter]; current.mod.names
-            targetNamePart <- paste0("^tip_", modTIs[i], "(?=_)")
-            rownames(modTI_Coeff) <- sub(targetNamePart,
-              paste0(origCats[counter+1], "  (category value) of ", mod.names[modNameCounter], "_on"),
-              rownames(modTI_Coeff), perl = TRUE)
-          }
-          counter <- 0
-          modNameCounter <- modNameCounter + 1
-        }
-      }
-      #}
+      rownames(modTI_Coeff) <- .ctmaModeratorEffectLabels(rownames(modTI_Coeff),
+        moderatorCoding, mod.names)
       # eliminate z
       modTI_Coeff[, "z"] <- NULL; modTI_Coeff
     }

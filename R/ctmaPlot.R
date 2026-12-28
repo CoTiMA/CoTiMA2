@@ -13,7 +13,7 @@
 #' @param timeRange Numeric start/end/positive-step vector (e.g., c(1, 144, 1)); start must be nonnegative and end at least start. Power plots retain all available time lags within these bounds, including fractional lags.
 #' @param yLimitsForEffects range for y-axis
 #' @param mod.values moderator values that should be used for plots
-#' @param mod.number moderator number that should be used for plots
+#' @param mod.number moderator number that should be used for plots, i.e. the position in the \code{mod.number} argument of \code{ctmaFit()}. The other moderators of the fit stay at zero on the fitted scale, which is their average with the default \code{scaleMod = TRUE}.
 #' @param aggregateLabel label to indicate aggregated discrete time effects
 #' @param xLabels Optional finite numeric tick positions on the time axis; labels show these actual time values.
 #' @param undoTimeScaling if TRUE, the original time scale is used (timeScale argument possibly used in \code{\link{ctmaInit}} is undone )
@@ -109,7 +109,7 @@ ctmaPlot <- function(
     if (!is.list(ctmaFitObject) || !length(ctmaFitObject) ||
         !all(vapply(ctmaFitObject, function(x) inherits(x, "CoTiMAFit"), logical(1)))) stop(
       "Supply a CoTiMAFit object or a nonempty list of CoTiMAFit objects.", call. = FALSE)
-    ctmaFitObject <- lapply(ctmaFitObject, .ctmaPlotCompatible)
+    ctmaFitObject <- lapply(ctmaFitObject, .ctmaPlotCompatible, mod.number = mod.number)
     if (length(timeRange)) .ctmaPlotTimeRange(timeRange, numeric())
     if (length(yLimitsForEffects) && (length(yLimitsForEffects) != 2L ||
         any(!is.finite(yLimitsForEffects)) || yLimitsForEffects[1] >= yLimitsForEffects[2])) stop(
@@ -237,13 +237,16 @@ ctmaPlot <- function(
       if (!(is.null(ctmaFitObject[[i]]$argumentList$mod.type))) ctmaFitObject[[i]]$mod.type <- ctmaFitObject[[i]]$argumentList$mod.type
       #
       if (!(is.null(ctmaFitObject[[i]]$mod.type))) {
+        # A fit with both moderator types stores one type per moderator.
+        ctmaFitObject[[i]]$mod.type <- .ctmaPlotModeratorType(ctmaFitObject[[i]]$mod.type, mod.number)
         if (ctmaFitObject[[i]]$mod.type == "cat") {
-          categories <- .ctmaPlotCategories(rownames(ctmaFitObject[[i]]$summary$mod.effects))
+          native <- is.function(ctmaFitObject[[i]]$modelResults$MODconditional)
+          categories <- if (native) numeric() else .ctmaPlotStanCategories(ctmaFitObject[[i]], mod.number)
           if (length(categories)) {
             # Stan summaries label the comparison group with the -999 sentinel.
             mod.values[[i]] <- c(-999, categories)
           } else {
-            # Native fits carry no summary$mod.effects. Their curves are
+            # The curves of native fits are
             # evaluated by the engine, which needs real category values and must
             # never see the -999 sentinel, so the default uses the fitted
             # categories instead of extrapolating over -2:2.
@@ -650,10 +653,12 @@ ctmaPlot <- function(
                 #                                                                                 ((n.TIpreds+1):(n.TIpreds+mod.number))]; tmp2
                 effects <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull$TIPREDEFFECT
                 if (is.null(effects)) effects <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedpars$TIPREDEFFECT
-                if (length(dim(effects)) != 3L || n.TIpreds + mod.number > dim(effects)[3]) stop(
+                effectIndex <- .ctmaPlotPredictorIndex(ctmaFitObject[[g]], mod.number)
+                if (is.null(effectIndex)) effectIndex <- n.TIpreds + mod.number
+                if (length(dim(effects)) != 3L || effectIndex > dim(effects)[3]) stop(
                   "The requested moderator has no retained TIPREDEFFECT draws.", call. = FALSE)
-                tmp2 <- apply(effects[, tmp1c, n.TIpreds + mod.number, drop = FALSE], 2L, mean)
-                tmp3 <- rownames(ctmaFitObject[[g]]$modelResults$MOD); tmp3
+                tmp2 <- apply(effects[, tmp1c, effectIndex, drop = FALSE], 2L, mean)
+                tmp3 <- .ctmaPlotModeratorRows(ctmaFitObject[[g]], mod.number); tmp3
                 tmp4 <- c()
                 for (l in 1:length(driftNames[[g]])) {
                   tmp5 <- grep(unlist(driftNames[[g]][l]), tmp3); tmp5
@@ -693,12 +698,15 @@ ctmaPlot <- function(
                   #                                                                               n.TIpreds+(n.mod.tmp*(mod.number-1)+counter)-1]; tmp2
                   #}
                   # CHD changed 10 Nov 2022
+                  effectIndex <- .ctmaPlotPredictorIndex(ctmaFitObject[[g]], mod.number)
+                  effectIndex <- if (is.null(effectIndex)) n.TIpreds+(n.mod.tmp*(mod.number-1)+counter)-1 else
+                    effectIndex[counter-1]
                   if (!(is.null(ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull))) {
                     tmp2 <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull$TIPREDEFFECT[,(offset+1):(offset+nlatent^2),
-                                                                                                     n.TIpreds+(n.mod.tmp*(mod.number-1)+counter)-1]; tmp2
+                                                                                                     effectIndex]; tmp2
                   } else {
                     tmp2 <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedpars$TIPREDEFFECT[,(offset+1):(offset+nlatent^2),
-                                                                                                 n.TIpreds+(n.mod.tmp*(mod.number-1)+counter)-1]; tmp2
+                                                                                                 effectIndex]; tmp2
                   }
 
                   if (!(is.matrix(tmp2))) { # 29. Aug. 2022
@@ -1335,6 +1343,50 @@ ctmaPlot <- function(
   unique(value)
 }
 
+# Type of the plotted moderator. `mod.type` is a single value unless the fit
+# combines continuous and categorical moderators.
+.ctmaPlotModeratorType <- function(mod.type, mod.number) {
+  if (length(mod.type) == 1L) return(mod.type)
+  if (!is.numeric(mod.number) || length(mod.number) != 1L ||
+      !mod.number %in% seq_along(mod.type)) stop(
+    "mod.number must select one of the ", length(mod.type),
+    " fitted moderators.", call. = FALSE)
+  mod.type[mod.number]
+}
+
+# Stored coding of the plotted moderator, or NULL for fits without coding and
+# for fits with a single moderator, which keep the established route.
+.ctmaPlotModeratorEntry <- function(fit, mod.number) {
+  coding <- fit[["moderatorCoding"]]
+  if (length(coding) < 2L || !mod.number %in% seq_along(coding)) return(NULL)
+  coding[[mod.number]]
+}
+
+# Position of the plotted moderator's predictors among all TI predictors.
+.ctmaPlotPredictorIndex <- function(fit, mod.number) {
+  entry <- .ctmaPlotModeratorEntry(fit, mod.number)
+  index <- match(entry$predictors, fit$studyFitList$ctstanmodelbase$TIpredNames)
+  if (!length(index) || anyNA(index)) NULL else index
+}
+
+# Labels of the stored moderator table that belong to the plotted continuous
+# moderator. With several moderators a DRIFT label occurs once per predictor.
+.ctmaPlotModeratorRows <- function(fit, mod.number) {
+  labels <- rownames(fit$modelResults$MOD)
+  entry <- .ctmaPlotModeratorEntry(fit, mod.number)
+  own <- startsWith(as.character(labels), paste0(entry$name, "_on_"))
+  if (is.null(entry) || !any(own)) labels else labels[own]
+}
+
+# Categories other than the comparison group in a Stan summary.
+.ctmaPlotStanCategories <- function(fit, mod.number) {
+  entry <- .ctmaPlotModeratorEntry(fit, mod.number)
+  if (is.null(entry)) return(.ctmaPlotCategories(rownames(fit$summary$mod.effects)))
+  # In the order of the dummies, which contrasts can change.
+  vapply(entry$categories[-1L], .ctmaNativeCategoryLabel, numeric(1),
+    map = entry$categoryMap)
+}
+
 .ctmaPlotAverageLags <- function(x, n) {
   values <- .ctmaPlotIntervals(x, n)
   vapply(values, function(v) mean(v[is.finite(v) & v > 0]), numeric(1))
@@ -1416,12 +1468,12 @@ ctmaPlot <- function(
   x
 }
 
-.ctmaPlotCompatible <- function(x) {
+.ctmaPlotCompatible <- function(x, mod.number = 1L) {
   # Native pooled fits are recognised by shape, not only by class: a fit that
   # lost its class attribute (rebuilt by a caller, stored and reloaded, or
   # returned by a wrapper) must not fall into the legacy DRIFT recovery, which
   # cannot read the native estimate table.
-  if (.ctmaPlotIsNativePooled(x)) x <- .ctmaPlotNativePooled(x)
+  if (.ctmaPlotIsNativePooled(x)) x <- .ctmaPlotNativePooled(x, mod.number)
   x <- .ctmaPlotDropExcluded(x)
   n <- as.integer(x$n.studies)[1]; nl <- as.integer(x$n.latent)[1]
   if (!is.finite(n) || n < 1 || !is.finite(nl) || nl < 1) stop(
@@ -1525,7 +1577,7 @@ ctmaPlot <- function(
 
 
 # Adapt only on the plotting copy; the retained engine fit remains unchanged.
-.ctmaPlotNativePooled <- function(x) {
+.ctmaPlotNativePooled <- function(x, mod.number = 1L) {
   if (!is.null(x$plot.type) && !identical(x$plot.type, "drift")) stop(
     "Native pooled plots currently support drift point curves only.", call.=FALSE)
   native <- .ctmaPooledJuliaNative(x)
@@ -1559,10 +1611,10 @@ ctmaPlot <- function(
     method <- tryCatch(.ctmaPointMethod(x), error = function(e) NULL)
     conditional <- .ctmaPlotNativeConditional(native, pars, relevant,
       coding = x$moderatorCoding, pointEstimate = x$argumentList$pointEstimate,
-      method = method)
+      method = method, mod.number = mod.number)
   }
   if (varying_fit && !is.function(conditional)) stop(
-    "Native pooled drift plots need explicit conditional curves. Study/predictor or random DRIFT effects are supported only with a single fitted moderator; a reference curve is not substituted.",
+    "Native pooled drift plots need explicit conditional curves. Study/predictor or random DRIFT effects are supported only for the moderators of the fit; a reference curve is not substituted.",
     call. = FALSE)
   matrices <- native$ctsemjulia_diagnostics$population_matrices
   if (is.null(matrices$DRIFT)) matrices <-

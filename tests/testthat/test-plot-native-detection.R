@@ -48,7 +48,7 @@ test_that("a native pooled fit is routed to the native adapter without its class
   x <- plotFixture()
   seen <- FALSE
   local_mocked_bindings(
-    .ctmaPlotNativePooled = function(z) {
+    .ctmaPlotNativePooled = function(z, ...) {
       seen <<- TRUE
       z$modelResults <- list(DRIFT = c(1, 2, 3, 4))
       z$parameterNames <- list(DRIFT = c("V1toV1", "V2toV1", "V1toV2", "V2toV2"))
@@ -65,7 +65,7 @@ test_that("the backend argument alone identifies a pooled native fit", {
                    argumentList = list(scaleTime = 1, backend = "ctsemjulia"))
   seen <- FALSE
   local_mocked_bindings(
-    .ctmaPlotNativePooled = function(z) {
+    .ctmaPlotNativePooled = function(z, ...) {
       seen <<- TRUE
       z$modelResults <- list(DRIFT = c(1, 2, 3, 4))
       z
@@ -87,7 +87,7 @@ test_that("a per-study native init fit is not routed to the pooled adapter", {
   class(x) <- "CoTiMAFit"
   expect_false(.ctmaPlotIsNativePooled(x))
   local_mocked_bindings(
-    .ctmaPlotNativePooled = function(z) stop("the pooled adapter must not run"),
+    .ctmaPlotNativePooled = function(z, ...) stop("the pooled adapter must not run"),
     .package = "CoTiMA2")
   # It stays on the legacy path, which cannot read this fixture and says so.
   expect_error(.ctmaPlotCompatible(x), "branch legacy")
@@ -122,7 +122,7 @@ test_that("the reported MANIFEST fit shape is routed to the native adapter", {
   class(x) <- c("CoTiMAPooledJuliaFit", "CoTiMAFit")
   seen <- FALSE
   local_mocked_bindings(
-    .ctmaPlotNativePooled = function(z) {
+    .ctmaPlotNativePooled = function(z, ...) {
       seen <<- TRUE
       z$modelResults <- list(DRIFT = c(1, 2, 3, 4))
       z
@@ -141,7 +141,7 @@ test_that("an object with usable modelResults keeps its own plot branch", {
                    argumentList = list(scaleTime = 1, backend = "ctsemjulia"))
   expect_false(.ctmaPlotIsNativePooled(x))
   local_mocked_bindings(
-    .ctmaPlotNativePooled = function(z) stop("the pooled adapter must not run"),
+    .ctmaPlotNativePooled = function(z, ...) stop("the pooled adapter must not run"),
     .package = "CoTiMA2")
   out <- .ctmaPlotCompatible(x)
   expect_equal(out$modelResults$DRIFT, c(1, 2, 3, 4))

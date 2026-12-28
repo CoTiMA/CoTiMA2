@@ -34,10 +34,23 @@
 # the mean of the DRIFT matrices over the stored raw draws. Before 0.17.3 the
 # draws were always averaged, so moderated curves did not match the tables.
 .ctmaPlotNativeConditional <- function(native, pars, relevant, coding = NULL,
-    pointEstimate = "auto", method = NULL) {
+    pointEstimate = "auto", method = NULL, mod.number = 1L) {
   moderators <- .ctmaPlotNativeModerators(native, pars, relevant)
-  # A single moderator defines a curve; two or more would need a grid.
-  if (length(moderators) != 1L) return(NULL)
+  if (!length(moderators)) return(NULL)
+  coded_predictors <- lapply(coding, `[[`, "predictors")
+  if (all(moderators %in% unlist(coded_predictors))) {
+    # The curve varies the moderator selected by mod.number; the others stay at
+    # zero on the fitted scale.
+    if (!is.numeric(mod.number) || length(mod.number) != 1L ||
+        !mod.number %in% seq_along(coding)) stop(
+      "mod.number must select one of the ", length(coding),
+      " fitted moderators.", call. = FALSE)
+    moderators <- as.character(coded_predictors[[mod.number]])
+  } else if (length(moderators) != 1L) {
+    # Without a stored coding, or with study or cluster effects on DRIFT, the
+    # predictors cannot be assigned to a single moderator.
+    return(NULL)
+  }
   predictors <- native$model_spec$model$TIpredNames
   raw <- native$estimate$rawposterior
   if (!is.matrix(raw) || !nrow(raw)) raw <- matrix(native$estimate$raw, nrow = 1L)
@@ -82,9 +95,8 @@
   evaluate
 }
 
-# Original category values of a fitted categorical moderator. Native fits carry
-# no `summary$mod.effects`, so ctmaPlot() cannot read the categories from the
-# Stan-style moderator table; the stored moderator coding has them.
+# Original category values of a fitted categorical moderator, read from the
+# stored moderator coding.
 #
 # `categories` holds the fitted values, i.e. what the engine saw. When
 # catsToCompare or transfMod changed the values, the coding also stores a
@@ -107,23 +119,22 @@
   values[is.finite(values)]
 }
 
-# Map original category values onto the coded TI predictor of a categorical
-# moderator. Returns NULL for continuous moderators, whose mod.values are
+# Map original category values onto the coded TI predictors (one dummy per
+# category except the lowest) of a categorical moderator. Returns NULL for continuous moderators, whose mod.values are
 # already expressed in fitted (standardized) units.
 .ctmaPlotNativeTranslator <- function(coding, moderator) {
-  if (!length(coding) || length(moderator) != 1L) return(NULL)
+  if (!length(coding) || !length(moderator)) return(NULL)
   candidates <- Filter(function(entry) {
     !is.null(entry[["categories"]]) &&
-      length(entry[["predictors"]]) == 1L &&
       identical(as.character(entry[["predictors"]]), as.character(moderator))
   }, coding)
-  # More than one dummy would need a profile grid, not a single curve.
   if (length(candidates) != 1L) return(NULL)
   entry <- candidates[[1L]]
   categories <- suppressWarnings(as.numeric(entry[["categories"]]))
   center <- entry[["center"]]
   if (length(categories) < 2L || any(!is.finite(categories)) ||
-      !is.numeric(center) || length(center) != 1L || !is.finite(center))
+      !is.numeric(center) || length(center) != length(categories) - 1L ||
+      any(!is.finite(center)))
     return(NULL)
   # catsToCompare and transfMod change the values the engine sees, so the coding
   # may carry the input-to-fitted pairs. Both scales are accepted below.
