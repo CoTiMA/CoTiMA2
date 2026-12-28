@@ -823,17 +823,18 @@ ctmaFit <- function(
           }
         }
         if (n.moderators > 0) {
-          currentModerators <- matrix(as.numeric(unlist(lapply(ctmaInitFit$studyList, function(extract) extract$moderators[mod.number]))), ncol=n.moderators); currentModerators
+          currentModerators <- matrix(as.numeric(unlist(lapply(ctmaInitFit$studyList, function(extract) extract$moderators[mod.number]))), ncol=n.moderators, byrow=TRUE); currentModerators
           if (!(is.null(primaryStudyList))) currentModerators <- matrix(as.numeric(unlist(lapply(primaryStudyList$moderators, function(extract) extract[mod.number]))), ncol=n.moderators, byrow=TRUE)
-          if (is.na((currentModerators[length(currentModerators)])[[1]][1])) currentModerators <- currentModerators[-dim(currentModerators)[1],]; currentModerators
-          if (is.null(dim(currentModerators)[1])) currentModerators <- matrix(currentModerators, ncol=1); currentModerators
+          # A last study without a valid value in any requested moderator is dropped.
+          if (anyNA(currentModerators[nrow(currentModerators), ])) currentModerators <- currentModerators[-nrow(currentModerators), , drop = FALSE]
 
           if (any(is.na(currentModerators)) == TRUE) {
 
             ErrorMsg <- "\nAt least one of the primary studies does not have a valid value for the requested moderator. \nGood luck for the next try!"
             stop(ErrorMsg)
           }
-          if (var(currentModerators) == 0) {
+          # Check each moderator on its own: var() of several columns is a matrix.
+          if (any(apply(currentModerators, 2L, stats::var) == 0)) {
 
             ErrorMsg <- "\nModerator is constant across cases.\nGood luck for the next try!"
             stop(ErrorMsg)
