@@ -1,3 +1,38 @@
+# CoTiMA2 0.21.0
+
+## Continuous and categorical moderators in one model
+
+- `ctmaFit()` combines continuous and categorical study-level moderators in one
+  model. `mod.type` takes one type per moderator in the order of `mod.number`,
+  e.g. `mod.number = c(1, 2), mod.type = c("cat", "cont")`. A single value
+  applies to all moderators, as before.
+- Category contrasts (`catsToCompare`) with several moderators change only the
+  moderators selected by `modsToCompare`. Before, they also altered the values
+  and effects of the other moderators. The default is the first categorical
+  moderator.
+- The moderator effects of a Stan summary are labelled correctly for several
+  categorical moderators.
+- `ctmaPlot()` draws native fits with several moderators and categorical
+  moderators with more than two categories. `mod.number` selects the moderator;
+  the others stay at zero on the fitted scale.
+- `ctmaPlot()` uses the fitted categories for native fits with a categorical
+  moderator again. It passed the internal value -999 to the engine and stopped.
+
+## Several study-level moderators
+
+- `ctmaFit()` accepts two or more study-level moderators again. It stopped with
+  "the condition has length > 1" because the check for constant moderators
+  compared a whole variance matrix with zero. Each moderator is now checked on
+  its own.
+- `ctmaFit()` assigned the values of two or more study-level moderators to the
+  wrong studies and moderators when they were taken from `ctmaInitFit`: the
+  values were filled by column instead of by row. Models with a single
+  moderator and calls with `primaryStudyList` were not affected. The fault dates
+  back to 2021. Since R 4.2.0 the error above stopped such models; results
+  obtained with older versions of R should be computed again.
+- With two or more moderators, a last study without a valid value in any of
+  them is dropped, as it already was with a single moderator.
+
 # CoTiMA2 0.20.1
 
 ## Study effects under ctsem 4.0.0
