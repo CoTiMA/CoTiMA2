@@ -307,7 +307,7 @@ test_that("ctmaInit native ctsem Julia dispatcher preserves ctFit compatibility"
   captured <- NULL
   testthat::local_mocked_bindings(
     .ctmaRequireCtsemJuliaLaplace = function() list(available = TRUE),
-    .ctmaNativeCtsemJuliaFit = function(args) {
+    .ctmaNativeCtsemJuliaFit = function(args, ...) {
       captured <<- args
       list(
         pars = data.frame(),

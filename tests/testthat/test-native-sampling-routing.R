@@ -21,7 +21,7 @@ test_that("initial study sampling passes through binary models and explicit targ
   captured <- NULL
   local_mocked_bindings(
     .ctmaRequireCtsemJuliaLaplace = function() NULL,
-    .ctmaNativeCtsemJuliaFit = function(args) {
+    .ctmaNativeCtsemJuliaFit = function(args, ...) {
       captured <<- args
       list(args = list(resolved = list(intoverpop = args$intoverpop)))
     },
