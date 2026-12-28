@@ -101,7 +101,7 @@ test_that("native primary-study dispatcher forwards stationary", {
   seen<-NULL
   local_mocked_bindings(
     .ctmaRequireCtsemJuliaLaplace=function()list(available=TRUE),
-    .ctmaNativeCtsemJuliaFit=function(args){seen<<-args;list()},
+    .ctmaNativeCtsemJuliaFit=function(args,...){seen<<-args;list()},
     .ctmaNativeCtsemJuliaSummary=function(...)list(),
     .ctmaCtsemJuliaMode=function(...)"direct",
     .ctmaAnnotateCtsemJuliaResult=function(result,...)result

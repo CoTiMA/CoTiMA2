@@ -65,6 +65,7 @@ ctmaFit(
   model = NULL,
   pointEstimate = "auto",
   referenceStudy = NULL,
+  checkpoint = NULL,
   ...
 )
 }
@@ -352,6 +353,20 @@ determinedDiffusions=TRUE. Set to 1 for a unit-variance
 process. Study-specific DRIFT is supported; diffusion is derived as
 Q=-2*DRIFT*stationaryVariance. This is distinct from the default estimated
 stationary covariance. Do not select separate DIFFUSION/T0VAR study effects.}
+
+\item{checkpoint}{Saves the state of a long fit while it runs, so that an
+interrupted fit can be continued. Only with \code{backend="ctsemjulia"}
+and \code{optimize=TRUE}; a requested checkpoint is otherwise ignored with
+a message. \code{NULL} (default) saves automatically in
+\code{activeDirectory} if that directory exists, and continues from a
+checkpoint of the same data, model, start values and ctsem version. The
+file is removed once the fit is complete. \code{"new"} starts afresh and
+saves; an earlier automatic checkpoint is renamed, not deleted. A file
+path uses exactly this file, continues from it if it exists, and keeps
+it; the fit stops if the file belongs to other data or another model.
+\code{FALSE} starts afresh and saves nothing. The state is saved every 60
+seconds; change this with
+\code{backendArgs = list(optimcontrol = list(checkpoint_every = 300))}.}
 
 \item{compute}{Optional execution plan from \code{ctmaCompute()}.}
 

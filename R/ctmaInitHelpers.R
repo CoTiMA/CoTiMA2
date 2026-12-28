@@ -732,12 +732,12 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
   })
 }
 
-.ctmaNativeCtsemJuliaFit <- function(args) {
+.ctmaNativeCtsemJuliaFit <- function(args, checkpoint = NULL, study = NULL) {
   .ctmaSay("ctsemjulia: estimation started (backend progress follows)",
     level = "progress")
   started <- Sys.time()
   result <- .ctmaWithNativeNotices(
-    do.call(ctsem::ctFit, .ctmaBoundCtFitResources(args)))
+    .ctmaCheckpointFit(.ctmaBoundCtFitResources(args), checkpoint, study))
   .ctmaSay(sprintf("ctsemjulia: estimation finished in %.1f s",
     as.numeric(difftime(Sys.time(), started, units = "secs"))),
     level = "progress")
@@ -755,7 +755,8 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
 .ctmaInitCtsemJuliaStudyFit <- function(
     datalong, model, same_initial_times, backend_args,
     start_values = NULL, priors = FALSE, finishsamples = NULL,
-    cores = 1L, verbose = 0, digits = 4L, estimation = "ML") {
+    cores = 1L, verbose = 0, digits = 4L, estimation = "ML",
+    checkpoint = NULL, study = NULL) {
   .ctmaRequireCtsemJuliaLaplace()
   cores <- as.integer(cores)[1L]
   if (is.na(cores) || cores < 1L) stop(
@@ -803,7 +804,7 @@ ctmaMergeStanctArgs <- function(defaults, overrides = NULL) {
     fit_args$sampleControl <- backend_args$sampleControl
   }
 
-  result <- .ctmaNativeCtsemJuliaFit(fit_args)
+  result <- .ctmaNativeCtsemJuliaFit(fit_args, checkpoint, study)
   result$resultsSummary <- .ctmaNativeCtsemJuliaSummary(result, digits)
   # ctmaInit's legacy extraction restores `currentModel` from this field.
   # Native ctsem Julia fits retain the model under `$model`, so expose the

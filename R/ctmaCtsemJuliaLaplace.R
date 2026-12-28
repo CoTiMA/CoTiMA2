@@ -525,7 +525,8 @@
 
 .ctmaFitCtsemJuliaBackend <- function(
     setup, backend_args, cores, cotima_call = NULL,
-    inits = NULL, priors = FALSE, verbose = 0, estimation = "ML", compute = NULL, fit = TRUE) {
+    inits = NULL, priors = FALSE, verbose = 0, estimation = "ML", compute = NULL, fit = TRUE,
+    checkpoint = NULL) {
   study_covariance <- backend_args$study_covariance
   if (is.null(study_covariance)) study_covariance <- "full"
   study_covariance <- match.arg(study_covariance, c("full", "independent"))
@@ -590,7 +591,7 @@
     }
     result <- do.call(
       .ctmaFitCtsemJuliaLaplace,
-      c(list(prepared = prepared, cores = cores), fit_args)
+      c(list(prepared = prepared, cores = cores, checkpoint = checkpoint), fit_args)
     )
   } else {
     if (identical(study_covariance, "independent")) stop(
@@ -598,7 +599,7 @@
     prepared <- NULL
     result <- do.call(
       .ctmaFitCtsemJuliaDirect,
-      c(list(setup = setup, cores = cores), fit_args)
+      c(list(setup = setup, cores = cores, checkpoint = checkpoint), fit_args)
     )
   }
   if (!isTRUE(fit)) {
@@ -626,7 +627,7 @@
 }
 
 .ctmaFitCtsemJuliaDirect <- function(
-    setup, cores = 1L, intoverpop = "auto", compute = NULL, ...) {
+    setup, cores = 1L, intoverpop = "auto", compute = NULL, checkpoint = NULL, ...) {
   .ctmaRequireCtsemJuliaLaplace()
   if (!.ctma_is_unfitted_cotima(setup)) stop(
     "setup must be returned by ctmaFit(..., fit = FALSE).",
@@ -640,11 +641,11 @@
     datalong = setup$data, model = setup$ctModel, backend = "julia",
     intoverpop = intoverpop, cores = cores), list(...))
   if (!is.null(compute)) return(.ctmaNativeLikelihoodFit(args, compute))
-  .ctmaNativeCtsemJuliaFit(args)
+  .ctmaNativeCtsemJuliaFit(args, checkpoint)
 }
 
 .ctmaFitCtsemJuliaLaplace <- function(
-    prepared, cores = 1L, intoverpop = "laplace", compute = NULL, ...) {
+    prepared, cores = 1L, intoverpop = "laplace", compute = NULL, checkpoint = NULL, ...) {
   .ctmaRequireCtsemJuliaLaplace()
   if (!inherits(prepared, "ctmaCtsemJuliaLaplacePrep")) stop(
     "prepared must be returned by .ctmaPrepareCtsemJuliaLaplace().",
@@ -658,5 +659,5 @@
     datalong = prepared$data, model = prepared$model, backend = "julia",
     intoverpop = intoverpop, cores = cores), list(...))
   if (!is.null(compute)) return(.ctmaNativeLikelihoodFit(args, compute))
-  .ctmaNativeCtsemJuliaFit(args)
+  .ctmaNativeCtsemJuliaFit(args, checkpoint)
 }

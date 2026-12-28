@@ -159,7 +159,9 @@ ctmaOptimizeInit <- function(primaryStudies=NULL,
   # parallel re-fitting of problem study
   allfits <- .ctmaOptimizeInitApply(seq_len(reFits), function(i) {
     scaleTime <- round(stats::runif(1, min=randomScaleTime[1], max=randomScaleTime[2]), 2)
+    # Refits compare starts, so none may continue from another one.
     fits <- ctmaInit(primaryStudies=newStudyList,
+                     checkpoint = FALSE,
                      coresToUse = 1, n.latent=n.latent,
                      indVarying = indVarying,
                      scaleTime = scaleTime,

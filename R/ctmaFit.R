@@ -135,6 +135,19 @@
 #'   Set \code{backendArgs$intoverpop} to \code{"auto"} (default),
 #'   \code{"none"} (joint), \code{"laplace"}, or \code{"augmented"}. This route
 #'   requires the compatible ctsem API detected by CoTiMA2 at run time.
+#' @param checkpoint Saves the state of a long fit while it runs, so that an
+#'   interrupted fit can be continued. Only with \code{backend="ctsemjulia"}
+#'   and \code{optimize=TRUE}; a requested checkpoint is otherwise ignored with
+#'   a message. \code{NULL} (default) saves automatically in
+#'   \code{activeDirectory} if that directory exists, and continues from a
+#'   checkpoint of the same data, model, start values and ctsem version. The
+#'   file is removed once the fit is complete. \code{"new"} starts afresh and
+#'   saves; an earlier automatic checkpoint is renamed, not deleted. A file
+#'   path uses exactly this file, continues from it if it exists, and keeps
+#'   it; the fit stops if the file belongs to other data or another model.
+#'   \code{FALSE} starts afresh and saves nothing. The state is saved every 60
+#'   seconds; change this with
+#'   \code{backendArgs = list(optimcontrol = list(checkpoint_every = 300))}.
 #' @param compute Optional execution plan from \code{ctmaCompute()}.
 #' @param model A reusable model from \code{ctmaFitToModel()}, or an existing pooled model, supplied as a list with
 #'   \code{data} (the pooled long-format data) and \code{ctModel} (the ctsem
@@ -414,8 +427,11 @@ ctmaFit <- function(
     stationary=FALSE,
     determinedDiffusions=FALSE,
     stationaryVariance=NULL,
-    compute=NULL, model=NULL, pointEstimate="auto", referenceStudy=NULL, ...)
+    compute=NULL, model=NULL, pointEstimate="auto", referenceStudy=NULL,
+    checkpoint=NULL, ...)
 {  # begin function definition (until end of file)
+  checkpoint_label <- .ctmaCheckpointLabel(
+    if (is.null(model)) substitute(ctmaInitFit) else substitute(model), "fit")
   if (!is.null(model) && missing(pointEstimate) && !is.null(model$argumentList$pointEstimate))
     pointEstimate <- model$argumentList$pointEstimate
   pointEstimate <- .ctmaPointChoice(pointEstimate)
@@ -425,7 +441,8 @@ ctmaFit <- function(
   if (!is.null(model) && !is.null(referenceStudy)) stop("referenceStudy requires a ctmaInitFit or a converted data workflow; it cannot reorder an existing pooled model.",call.=FALSE)
   if (!is.null(model)) return(.ctmaFitExistingModel(
     model, match.call(expand.dots = FALSE), backend, backendArgs,
-    optimize, priors, fit, coresToUse, chains, iter, inits, verbose, pointEstimate))
+    optimize, priors, fit, coresToUse, chains, iter, inits, verbose, pointEstimate,
+    checkpoint, checkpoint_label))
   re_backend_args <- NULL
   re_selectors <- c("study_random_effects", "study_parameters", "reDRIFT", "reDIFFUSION", "reT0VAR")
   if (!identical(tolower(backend[1L]), "ctsemjulia") &&
@@ -443,6 +460,10 @@ ctmaFit <- function(
   backendArgs <- .ctmaComputeBind(compute, backend, backendArgs, "ctmaFit")
   if (!is.null(backendArgs) && !is.list(backendArgs)) stop(
     "backendArgs must be a fully named list.",call.=FALSE)
+  checkpoint_request <- .ctmaCheckpointRequest(checkpoint, backend, backendArgs,
+    optimize = optimize, fit = fit, compute = compute, label = checkpoint_label)
+  backendArgs <- checkpoint_request$backendArgs
+  checkpoint_request <- checkpoint_request$request
   .ctma_stationary <- .ctmaStationaryOptions(
     stationary, determinedDiffusions, missing(stationary),
     backend_stationary = if (!is.null(backendArgs$stationary)) backendArgs$stationary else
@@ -2610,6 +2631,7 @@ ctmaFit <- function(
       }
       coresToUse <- core_selection$chosen
     }
+    checkpoint_request$directory <- activeDirectory
     native_result <- .ctmaFitCtsemJuliaBackend(
       setup = results,
       backend_args = resolved_backend_args,
@@ -2619,10 +2641,12 @@ ctmaFit <- function(
       priors = priors,
       verbose = verbose,
       estimation = requested_estimation,
-      compute = compute
+      compute = compute,
+      checkpoint = checkpoint_request
     )
     native_result <- .ctmaWrapPooledJuliaFit(native_result, results)
     native_result$coreSelection <- core_selection
+    .ctmaCheckpointDone(checkpoint_request)
     return(invisible(.ctmaStationaryResult(native_result, stationary, determinedDiffusions, stationaryVariance)))
   }
 

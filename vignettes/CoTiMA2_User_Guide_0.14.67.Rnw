@@ -4338,6 +4338,51 @@ latent names for \code{T0means} and \code{cint}. Name each variable in
 the corresponding matrix. Check the binary coding and variable order
 before using the example with another dataset.
 
+\section{Save and continue long fits}
+\label{sec:checkpoints}
+
+A fit with many persons can run for hours or days. If it is interrupted,
+for example by the time limit of a computing cluster, the argument
+\code{checkpoint} of \code{ctmaFit()} and \code{ctmaInit()} lets it continue
+from its last saved state. This works with \code{backend = "ctsemjulia"} and
+\code{optimize = TRUE}. Sampling and the other backends cannot be continued.
+A message says so if you request a checkpoint there.
+
+\begin{description}[style=nextline]
+\item[\code{checkpoint = NULL} (default)]
+Saves the state in \code{activeDirectory} every 60 seconds, in a file such as
+\code{checkpoint\_initFit\_a3f9c21b07.rds}. The first part is the name of the
+object supplied as \code{ctmaInitFit} or \code{primaryStudies}. The last part
+identifies the data, the model, the start values and the ctsem version. Running
+the same call again therefore finds its own file and continues from it, and
+a changed call starts afresh. The file is removed once the fit is complete.
+Nothing is saved if \code{activeDirectory} does not exist on the computer
+that runs the fit. A message reports this.
+\item[\code{checkpoint = "new"}]
+Starts afresh and saves. An earlier automatic checkpoint is renamed, not
+deleted.
+\item[\code{checkpoint = "/full/path/file.rds"}]
+Uses exactly this file, continues from it if it exists, and keeps it after the
+fit. The fit stops if the file was saved for other data or another model.
+\item[\code{checkpoint = FALSE}]
+Starts afresh and saves nothing.
+\end{description}
+
+\begin{lstlisting}[language=R]
+initFit <- readRDS(file.path(activeDirectory, "initFit.rds"))
+fit <- ctmaFit(ctmaInitFit = initFit, activeDirectory = activeDirectory,
+  backendArgs = list(optimcontrol = list(checkpoint_every = 300)))
+saveRDS(fit, file.path(activeDirectory, "fit.rds"))
+\end{lstlisting}
+
+After an interruption, run the same script again. \code{checkpoint\_every} is
+the number of seconds between two saved states.
+
+\code{ctmaInit()} saves one file for each primary study. Pseudo raw data are
+drawn at random from the reported correlations. Call \code{set.seed()} with the
+same value before each \code{ctmaInit()}. Otherwise the restarted call has
+other pseudo raw data and cannot find its automatic checkpoints.
+
 \section{Fit primary studies in parallel across computers}
 \label{sec:parallel-primary-studies}
 
@@ -5228,6 +5273,15 @@ to group people by study. This also applies to scaled study contrasts.
 \item[Resolved cores or effective Julia resource configuration]
 Reports how requested cores were allocated. Threads within a fit and
 parallel chains or fits describe different kinds of parallel work.
+\item[The state of this fit is saved regularly while it runs]
+Names the file from which the same call continues after an interruption. See
+Section~\ref{sec:checkpoints}.
+\item[Checkpoint found. The fit continues from the state saved on]
+An earlier run of the same fit was interrupted, and this run continues from
+its saved state. Set \code{checkpoint = "new"} to start afresh.
+\item[This fit is not saved while it runs]
+\code{activeDirectory} does not exist or is not writable. The fit runs as
+usual, but cannot be continued after an interruption.
 \item[Total wall-clock execution time]
 Elapsed time for the whole CoTiMA2 call, including setup and any
 postprocessing. It can also print when the call ends with an error.

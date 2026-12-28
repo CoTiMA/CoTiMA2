@@ -589,7 +589,9 @@ ctmaOptimizeFit <- function(
       problem <- FALSE
       #print(randomIntercepts)
       #print(indVarying)
+      # Refits compare starts, so none may continue from another one.
       fit <- tryCatch(ctmaInit(primaryStudies=newStudyList,
+                               checkpoint = FALSE,
                                coresToUse = coresToUse, # changed Aug 2023
                                scaleTime = scaleTime,
                                scaleTI=scaleTI,
@@ -783,7 +785,9 @@ ctmaOptimizeFit <- function(
       if (is.null(iter)) iter <- 5000
 
       fit <- tryCatch(withCallingHandlers(
+        # Refits compare starts, so none may continue from another one.
         expr = ctmaFit(ctmaInitFit=ctmaInitFit,
+                       checkpoint=FALSE,
                        primaryStudyList=ctmaInitFit$primaryStudyList,
                        cluster=ctmaFitFit$argumentList$cluster,
                        activeDirectory=activeDirectory,

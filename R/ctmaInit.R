@@ -94,6 +94,23 @@
 #' @param backend Estimation backend: ctsem's native \code{"ctsemjulia"}
 #'   backend (the default) for ML or Bayesian estimation, \code{"stan"}
 #'   (explicit opt-in), or CoTiMA2's experimental \code{"julia"} backend.
+#' @param checkpoint Saves the state of a long fit while it runs, so that an
+#'   interrupted fit can be continued. Only with \code{backend="ctsemjulia"}
+#'   and \code{optimize=TRUE}; a requested checkpoint is otherwise ignored with
+#'   a message. \code{NULL} (default) saves automatically in
+#'   \code{activeDirectory} if that directory exists, and continues from a
+#'   checkpoint of the same data, model, start values and ctsem version. The
+#'   file is removed once the fit is complete. \code{"new"} starts afresh and
+#'   saves; an earlier automatic checkpoint is renamed, not deleted. A file
+#'   path uses exactly this file, continues from it if it exists, and keeps
+#'   it; the fit stops if the file belongs to other data or another model.
+#'   \code{FALSE} starts afresh and saves nothing. The state is saved every 60
+#'   seconds; change this with
+#'   \code{backendArgs = list(optimcontrol = list(checkpoint_every = 300))}.
+#'   Each primary study has its own file; \code{_study} and the study number
+#'   are added to a file path. Pseudo raw data are drawn at random, so call
+#'   \code{set.seed()} with the same value before each \code{ctmaInit()}.
+#'   Otherwise a restart cannot find its automatic checkpoints.
 #' @param compute Optional execution plan from \code{ctmaCompute()}.
 #' @param backendArgs Named list of controls for the selected backend. CoTiMA2
 #'   Julia controls follow \code{\link{ctmaJuliaFit}}. For
@@ -271,9 +288,10 @@ ctmaInit <- function(
     stationary=FALSE,
     determinedDiffusions=FALSE,
     stationaryVariance=NULL,
-    compute=NULL, model=NULL, pointEstimate="auto", ...)
+    compute=NULL, model=NULL, pointEstimate="auto", checkpoint=NULL, ...)
 
 {  # begin function definition (until end of file)
+  checkpoint_label <- .ctmaCheckpointLabel(substitute(primaryStudies), "init")
   pointEstimate <- .ctmaPointChoice(pointEstimate)
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaInit")
   if (!is.null(model)) return(.ctmaRunConvertedModel(model,
@@ -283,6 +301,10 @@ ctmaInit <- function(
   backendArgs <- .ctmaComputeBind(compute, backend, backendArgs, "ctmaInit")
   if (!is.null(backendArgs) && !is.list(backendArgs)) stop(
     "backendArgs must be a fully named list.",call.=FALSE)
+  checkpoint_request <- .ctmaCheckpointRequest(checkpoint, backend, backendArgs,
+    optimize = optimize, fit = fit, compute = compute, label = checkpoint_label)
+  backendArgs <- checkpoint_request$backendArgs
+  checkpoint_request <- checkpoint_request$request
   .ctma_stationary <- .ctmaStationaryOptions(
     stationary, determinedDiffusions, missing(stationary),
     backend_stationary = if (!is.null(backendArgs$stationary)) backendArgs$stationary else
@@ -1191,6 +1213,7 @@ ctmaInit <- function(
     hessianWarning <- list()
 
     studyCompute <- identical(compute$tasks, "studies") && isTRUE(fit)
+    checkpoint_request$directory <- activeDirectory
     studyRequests <- vector("list", n.studies)
     loadedStudy <- logical(n.studies)
     collectStudy <- quote({
@@ -1894,7 +1917,10 @@ ctmaInit <- function(
                 cores = studyCores[i],
                 verbose = verbose,
                 digits = digits,
-                estimation = requested_estimation
+                estimation = requested_estimation,
+                checkpoint = checkpoint_request,
+                study = if (length(studyList[[i]]$originalStudyNo))
+                  studyList[[i]]$originalStudyNo else i
               )), i, n.studies, studyList[[i]])
               results_summary <- results$resultsSummary
             } else {
@@ -2533,6 +2559,7 @@ ctmaInit <- function(
     results <- .ctmaRefreshInitUncertainty(results)
     results <- .ctmaStoreOriginalTime(results, "initialization")
   }
+  .ctmaCheckpointDone(checkpoint_request)
   invisible(.ctmaStationaryResult(results, stationary, determinedDiffusions, stationaryVariance))
 
 }   # end function definition

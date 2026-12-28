@@ -1,8 +1,10 @@
 # Public ctmaFit(model=...) entry, sharing the standard native backend route.
 .ctmaFitExistingModel <- function(model, call, backend, backendArgs,
-    optimize, priors, fit, cores, chains, iter, inits, verbose, pointEstimate="auto") {
+    optimize, priors, fit, cores, chains, iter, inits, verbose, pointEstimate="auto",
+    checkpoint = NULL, checkpoint_label = "fit") {
   allowed <- c("model", "backend", "backendArgs", "optimize", "priors", "fit",
-               "coresToUse", "chains", "iter", "inits", "verbose", "pointEstimate")
+               "coresToUse", "chains", "iter", "inits", "verbose", "pointEstimate",
+               "checkpoint")
   supplied <- setdiff(names(as.list(call)[-1L]), allowed)
   if (length(supplied)) stop(
     "With model=, construction settings come from the stored model. Remove: ",
@@ -22,6 +24,11 @@
   class(setup) <- "CoTiMAFit"
   if (is.null(setup$argumentList)) setup$argumentList <- list()
   setup$argumentList$pointEstimate <- .ctmaPointChoice(pointEstimate)
+  checkpoint_request <- .ctmaCheckpointRequest(checkpoint, backend, backendArgs,
+    optimize = optimize, fit = fit, label = checkpoint_label)
+  backendArgs <- checkpoint_request$backendArgs
+  checkpoint_request <- checkpoint_request$request
+  checkpoint_request$directory <- setup$argumentList$activeDirectory
   if (!identical(backend, "ctsemjulia")) return(.ctmaFitExistingOtherBackend(
     setup, model$initialFit, backend, backendArgs, optimize, priors,
     fit, cores, chains, iter, inits, verbose, call))
@@ -61,7 +68,8 @@
   }
   result <- .ctmaFitCtsemJuliaBackend(setup, args, cores = cores,
     cotima_call = call, inits = inits, priors = priors, verbose = verbose,
-    estimation = estimation, fit = fit)
+    estimation = estimation, fit = fit, checkpoint = checkpoint_request)
+  .ctmaCheckpointDone(checkpoint_request)
   if (!is.null(core_selection)) result$coreSelection <- core_selection
   result
 }

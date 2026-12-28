@@ -224,10 +224,14 @@ ctmaFitToModel <- function(ctmaFitObject, model = NULL,
       studyList = model$studyList, emprawList = model$emprawList,
       n.latent=model$argumentList$n.latent)
     setup$argumentList$scaleTime <- scale
+    # An explicit activeDirectory also decides where checkpoints are saved.
+    if (!is.null(args$activeDirectory))
+      setup$argumentList$activeDirectory <- args$activeDirectory
     if (is.list(setup$argumentList$CoTiMAStanctArgs))
       setup$argumentList$CoTiMAStanctArgs$scaleTime <- scale
     controls <- intersect(names(args), c("backend", "backendArgs", "optimize", "priors",
-      "fit", "coresToUse", "chains", "iter", "inits", "verbose", "pointEstimate"))
+      "fit", "coresToUse", "chains", "iter", "inits", "verbose", "pointEstimate",
+      "checkpoint"))
     args <- c(list(model = setup), args[controls])
     result <- do.call(ctmaFit, args)
     if (isFALSE(args$fit)) return(result)

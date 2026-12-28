@@ -17,6 +17,8 @@
   args<-a[!duplicated(names(a)) & names(a)%in%names(formals(ctmaFit))]
   args$ctmaInitFit<-init
   args$backend<-backend
+  # Attempts compare starts, so none may continue from another one.
+  args$checkpoint<-FALSE
   saved<-if(identical(backend,a$backend)) a$backendArgs else NULL
   args$backendArgs<-if(length(backendArgs))utils::modifyList(if(is.null(saved))list()else saved,backendArgs) else if(is.null(saved))list()else saved
   args$CoTiMAStanctArgs<-if(backend=="stan")legacyArgs else NULL
