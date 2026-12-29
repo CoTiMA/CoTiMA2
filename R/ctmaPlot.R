@@ -24,6 +24,7 @@
 #' @param type Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid. Funnel plots draw with it directly; power plots use it when the fit carries no pow.type. A forest plot keeps a type = "n" canvas because it draws rectangles and intervals.
 #' @param pch Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}. Funnel plots use it for the study points.
 #' @param funnelMaxSE Upper limit of the standard error axis of funnel plots. \code{NULL} (default) shows all studies. A positive number omits studies with a larger SE, and \code{"auto"} omits studies whose SE exceeds the third quartile by more than three interquartile ranges, separately for each effect. The omitted studies are named with their SE in the plot and in a message. The aggregated effect shown is still based on all studies.
+#' @param plotTiming If \code{TRUE}, every plotted cross-effect is marked with its optimal time lag (OTL, dashed vertical line), its half-time of emergence (HTE, dotted) and the lag OTL + HTD at which it has decayed to half (dot-dashed), with a horizontal line at half of the signed maximum effect and a point on the curve at each lag. The values are those of \code{\link{ctmaOTL}}; moderated fits get one set per moderator value. Curves of single primary studies are not marked, and lags beyond the plotted time range are named in a message. Default \code{FALSE}. Drift plots only.
 #' @param ... further arguments; currently not used for the plots (use the named plotting arguments above)
 #'
 #' @importFrom crayon red
@@ -77,12 +78,15 @@ ctmaPlot <- function(
     type=NULL,
     pch=NULL,
     funnelMaxSE=NULL,
+    plotTiming=FALSE,
     ...
 )
 {  # begin function definition (until end of file)
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaPlot", allow_other = TRUE)
   style <- match.arg(style)
   .ctmaCheckFunnelLimit(funnelMaxSE)
+  if (!is.logical(plotTiming) || length(plotTiming) != 1L || is.na(plotTiming)) stop(
+    "plotTiming must be TRUE or FALSE.", call. = FALSE)
 
   par.original <- par("new"); par.original
   on.exit(par(new=par.original))
@@ -929,7 +933,7 @@ ctmaPlot <- function(
           autoCols = autoCols, crossCols = crossCols,
           moderated = vapply(ctmaFitObject, function(x)
             !is.null(x$modelResults$MOD), logical(1)),
-          modValues = mod.values, styleArgs = styleArgs)
+          modValues = mod.values, styleArgs = styleArgs, plotTiming = plotTiming)
       } else {
 
       ## PLOT (auto effects)
@@ -1184,6 +1188,8 @@ ctmaPlot <- function(
           # plot y-axis
           graphics::par(new=T)
           plot(c(0,0), type="l", col="white", lwd=1.5, xlim = c(xMin, xMax), ylim = c(yMinCross, yMaxCross), xaxt='n', ann=FALSE, las=1)
+          if (isTRUE(plotTiming)) .ctmaPlotTimingEffect(DriftForPlot, j, n.latent,
+            ctmaFitObject)
 
           xLabels <- xLabelsBckup; xLabels
           axis <- .ctmaPlotAxis(xLabels, c(xMin, xMax))

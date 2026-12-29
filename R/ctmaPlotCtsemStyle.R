@@ -30,7 +30,8 @@
 .ctmaPlotCtsemDrift <- function(driftForPlot, discreteDrift, n.latent, n.fitted.obj,
     driftNames, usedTimeRange, timeUnit, activeDirectory, saveFilePrefix,
     yLimitsForEffects, plotAutoEffects, plotCrossEffects, autoCols, crossCols,
-    moderated = rep(FALSE, n.fitted.obj), modValues = NULL, styleArgs = list()) {
+    moderated = rep(FALSE, n.fitted.obj), modValues = NULL, styleArgs = list(),
+    plotTiming = FALSE) {
   auto <- if (isTRUE(plotAutoEffects)) autoCols else integer(0)
   cross <- if (isTRUE(plotCrossEffects)) crossCols else integer(0)
   cols <- c(auto, cross)
@@ -53,7 +54,8 @@
     return(.ctmaPlotCtsemSimpleSlopes(driftForPlot[[1L]], discreteDrift,
       n.latent[[1L]], driftNames[[1L]], grid, cols, timeUnit, activeDirectory,
       saveFilePrefix, yLimitsForEffects, unlist(modValues[[1L]]),
-      style = lapply(styleArgs, function(v) if (is.null(v)) NULL else v[[1L]])))
+      style = lapply(styleArgs, function(v) if (is.null(v)) NULL else v[[1L]]),
+      plotTiming = plotTiming))
   }
 
   # One colour per effect, cycling so that two-latent models get the book's
@@ -167,6 +169,8 @@
         graphics::matpoints(grid[marks], curves[[g]][[i]][marks, , drop = FALSE],
           col = lineCol, pch = if (is.null(pchNow)) graphics::par("pch") else pchNow)
       }
+      if (isTRUE(plotTiming) && j %in% cross && profiles[g] == 1L)
+        .ctmaPlotTimingMarks(driftAt(g)(1L), j, n, base, effectLabel(g, j))
     }
     legendCols <- c(legendCols, if (byFitCol) "black" else col)
     legendLty <- c(legendLty, if (markEffects) NA else lty)
@@ -208,7 +212,7 @@
 ## .ctmaPlotNativeConditional()).
 .ctmaPlotCtsemSimpleSlopes <- function(drift, discreteDrift, n, labels, grid,
     cols, timeUnit, activeDirectory, saveFilePrefix, yLimitsForEffects,
-    modValues, style = list()) {
+    modValues, style = list(), plotTiming = FALSE) {
   k <- length(drift)
   if (!k) stop("The moderated fit carries no conditional DRIFT matrices.",
     call. = FALSE)
@@ -268,6 +272,9 @@
       if (lineType[h] %in% c("p", "b", "o")) graphics::matpoints(grid[marks],
         curves[marks, h], col = lineCols[h],
         pch = if (is.null(linePch)) graphics::par("pch") else linePch[h])
+      if (isTRUE(plotTiming) && !auto) .ctmaPlotTimingMarks(
+        .ctmaPlotDriftAt(drift, h, n), j, n, lineCols[h],
+        paste0(shown, ", moderator ", valueLabel[h]))
     }
     points <- lineType %in% c("p", "b", "o")
     graphics::legend("topright", legend = paste0("Moderator = ", valueLabel),

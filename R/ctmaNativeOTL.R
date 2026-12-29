@@ -5,11 +5,13 @@
 # (`if (backend_fit_requested) fit <- FALSE`), so the summary block that
 # computes `opt.lag.orig.time`, `opt.lag.scaled.time` and `max.effects` never
 # runs for native fits and `results$summary` stays the character vector
-# "No model was fitted ...". The algorithm below mirrors that block exactly, so
-# both backends report the same quantities from the same rules.
+# "No model was fitted ...". Both backends call the helper below, so they report
+# the same quantities from the same rules.
 
-# Shared numerical core. `driftMatrix` must be on the time scale of
-# `timeRange`, i.e. the drift the engine estimates multiplied by the time scale.
+# Lag matrices of the established summary fields. `driftMatrix` must be on the
+# time scale in which the lags are to be reported, i.e. the drift the engine
+# estimates multiplied by the time scale. `timeRange` is only checked; it no
+# longer limits the search.
 # The returned matrices carry the latent variable names, so a printed summary
 # and the stored summary agree on which effect a cell describes.
 .ctmaOptimalTimeLag <- function(driftMatrix, timeRange, n.latent, digits = 4,
@@ -38,29 +40,19 @@
 
   optimalCrossLag <- matrix(NA_real_, n.latent, n.latent)
   maxCrossEffect <- matrix(NA_real_, n.latent, n.latent)
-  step <- timeRange[2L] - timeRange[1L]
-
+  # The search itself lives in R/ctmaEffectTiming.R. It covers all lags t >= 0
+  # rather than the supplied grid, so a maximum beyond the grid, an effect that
+  # exists only through other constructs and an unstable system are reported
+  # correctly instead of as the last grid point or as missing.
   for (j in seq_len(n.latent)) {
     for (h in seq_len(n.latent)) {
-      if (j == h || driftMatrix[j, h] == 0) next
-      targetRow <- j
-      targetCol <- h
-      effect <- function(span) {
-        OpenMx::expm(driftMatrix * span)[targetRow, targetCol]
-      }
-      values <- vapply(timeRange, effect, numeric(1))
-      index <- which.max(abs(values))
-      maxCrossEffect[j, h] <- max(abs(values))
-      lag <- timeRange[index]
-      # Refine the grid when the maximum sits at the very beginning, where the
-      # coarse resolution is too wide (same rule as in ctmaFit()).
-      if (index < 5L && index < length(timeRange)) {
-        fine <- seq(0, timeRange[index + 1L], step / 10)
-        fineValues <- vapply(fine, effect, numeric(1))
-        maxCrossEffect[j, h] <- max(abs(fineValues))
-        lag <- fine[which.max(abs(fineValues))]
-      }
-      optimalCrossLag[j, h] <- lag
+      if (j == h) next
+      timing <- .ctmaEffectTiming(driftMatrix, from = h, to = j)
+      if (!identical(timing$status, "ok")) next
+      optimalCrossLag[j, h] <- signif(timing$otl, 6)
+      # This established field holds absolute values; the signed maximum is
+      # part of the effect.timing table.
+      maxCrossEffect[j, h] <- abs(timing$max)
     }
   }
 
@@ -105,10 +97,12 @@
   # `population_matrices` are reported on the fitted time scale, `allDeltas` on
   # the original one. Multiplying by the time scale puts the drift on the
   # original scale, exactly as the Stan block does.
-  point <- .ctmaOptimalTimeLag(drift * scaleTime, seq(0, 3 * maxDelta, 0.1),
-                               nrow(drift), digits,
-                               latentNames = .ctmaNativeLatentNames(fit, setup,
-                                                                    nrow(drift)))
+  latentNames <- .ctmaNativeLatentNames(fit, setup, nrow(drift))
+  point <- .ctmaOptimalTimeLag(drift * scaleTime, seq(0, 3 * maxDelta, length.out = 101L),
+                               nrow(drift), digits, latentNames = latentNames)
+  # Constant states added for random intercepts are not constructs.
+  keep <- seq_len(.ctmaTimingConstructs(latentNames, nrow(drift)))
+  point <- lapply(point, function(x) x[keep, keep, drop = FALSE])
   list(opt.lag.orig.time = point$optimalCrossLag,
        # Mirrors `optimalCrossLag * scaleTime` in ctmaFit().
        opt.lag.scaled.time = point$optimalCrossLag * scaleTime,

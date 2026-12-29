@@ -30,6 +30,11 @@ study-specific parameter within every posterior draw. An interpretation
 note is printed and retained in \code{estimand_interpretation}.
 Julia primary-study fits additionally print separate stored fit checks;
 use \code{ctmaFitDiagnostics(object)} to retrieve these diagnostics.
+Pooled fits that report the optimal time lag (OTL) additionally contain
+\code{effect.timing}, a table of the signed maximum effect, the OTL, the
+half-time of emergence (HTE) and the half-time of decay (HTD) of every
+directed cross-effect, with 95\% intervals when the fit stores drift draws;
+see \code{\link{ctmaOTL}} for the definitions.
 Identification notes are displayed as a compact study table and a single
 explanation per flag. Full messages remain available with
 \code{as.character(object$summary$identification_notes)} or

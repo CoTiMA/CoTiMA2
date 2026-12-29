@@ -404,7 +404,7 @@ CLUS=clusTI_Coeff). Possible invariance constraints are included in invariantDri
 included in ' n.moderators. The most important new results are returned as the list element "summary", which is printed if the summary
 function is applied to the returned object. The summary list element comprises "estimates" (the aggregated effects), possible
 randomEffects (not yet fully working),  the minus2ll value and its n.parameters, the opt.lag sensu Dormann & Griffin (2015) and the
-max.effects that occur at the opt.lag, clus.effects and mod.effects, and possible warning messages (message). Plot type is
+max.effects that occur at the opt.lag (absolute values), clus.effects and mod.effects, and possible warning messages (message). summary() adds the table effect.timing with the half-times of emergence and decay (see \code{\link{ctmaOTL}}). Plot type is
 plot.type=c("drift") and model.type="ct" ("omx" was deprecated, "stanct" was used until ctsem version 3.10.2).
 With \code{fit=FALSE}, \code{ctModelText} contains executable R code that
 reconstructs the returned \code{ctModel}, including its exact parameter
