@@ -12,10 +12,10 @@
 #' @param activeDirectory  defines another active directory than the one used in ctmaInitFit
 #' @param allInvModel estimates a model with all parameters invariant (DRIFT, DIFFUSION, T0VAR) if set TRUE (defautl = FALSE)
 #' @param binaries which manifest is a binary. Still experimental
-#' @param catsToCompare when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal. The compared categories are recoded internally so that they become the most extreme values; the fit's \code{moderatorCoding} records that mapping, so \code{ctmaPlot()} and \code{ctmaTables()} still accept the original category values.
+#' @param catsToCompare when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal. At least two different values are required. The lowest compared category becomes the reference category; category values are not changed.
 #' @param chains number of chains to sample, during HMC or post-optimization importance sampling.
 #' @param cint default 'auto' (= 0). Are set free if random intercepts model with varying cints is requested (by indVarying='cint')
-#' @param cluster  vector with cluster variables (e.g., countries). Has to be set up carfully. Will be included in \code{\link{ctmaPrep}} in later 'CoTiMA' versions.
+#' @param cluster  vector with cluster variables (e.g., countries). Has to be set up carfully. Clusters affect drift effects that are invariant across primary studies; all other differences between clusters are already covered by the study effects. Will be included in \code{\link{ctmaPrep}} in later 'CoTiMA' versions.
 #' @param coresToUse number of cores. A positive value is the number of cores to use, a
 #'   negative value is subtracted from the available cores (\code{-1} uses all but
 #'   one). \code{"auto"} lets CoTiMA2 choose. The available cores are taken from
@@ -78,7 +78,7 @@
 #' @param mod.names vector of names for moderators used in output
 #' @param mod.number which in the vector of moderator values shall be used (e.g., 2 for a single moderator or 1:3 for 3 moderators simultaneously)
 #' @param mod.type 'cont' (continuous) or 'cat' (categorical). One value applies to all moderators; a vector with one type per moderator, in the order of \code{mod.number}, combines both types in a single model, e.g. \code{mod.number = c(1, 2), mod.type = c("cat", "cont")}.
-#' @param moderatedDrift labels for drift effects that are moderated (default = all drift effects)
+#' @param moderatedDrift labels for drift effects that are moderated (default = all drift effects). Study-level moderators cannot affect drift effects that vary freely between studies (see \code{invariantDrift}), because the study dummies already explain all differences; by default these effects are left out, and naming one of them is an error.
 #' @param modsToCompare when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used. The default is the first categorical moderator.
 #' @param optimize TRUE (default) optimizes the model; FALSE requests Bayesian sampling from the selected backend. Priors and uncertainty controls determine ML/MAP and interval calculation.
 #' @param referenceStudy Optional reference selection after study exclusions. NULL
@@ -144,7 +144,8 @@
 #'   file is removed once the fit is complete. \code{"new"} starts afresh and
 #'   saves; an earlier automatic checkpoint is renamed, not deleted. A file
 #'   path uses exactly this file, continues from it if it exists, and keeps
-#'   it; the fit stops if the file belongs to other data or another model.
+#'   it; the fit stops if the file belongs to other data or another model, or
+#'   if its description (the file ending in \code{.info}) is missing.
 #'   \code{FALSE} starts afresh and saves nothing. The state is saved every 60
 #'   seconds; change this with
 #'   \code{backendArgs = list(optimcontrol = list(checkpoint_every = 300))}.
@@ -974,41 +975,14 @@ ctmaFit <- function(
         tmp$moderatorGroups <- moderatorGroups # CHD 31. AUG 2023
       }
 
-      # Keep the moderator values as they entered ctmaFit(). The contrast
-      # recoding below and a transfMod both change them, and the plot and table
-      # layers need the mapping from input values to fitted values.
-      moderatorInputValues <- moderatorGroups
-
-      # change category values for making specific contrasts
-      if (!(is.null(catsToCompare))) { # change category values to make the cats to compare the largest ones
-        ### check if comparison of requested categories is possible
-        tmp1 <- as.numeric(names(table(moderatorGroups[, modsToCompare]))); tmp1
-        counter <- 0
-        for (c1 in catsToCompare) if (c1 %in% tmp1) counter <- counter + 1
-        if (counter < length(catsToCompare)){
-
-          ErrorMsg <- "\nAt least one of the categories that should be compared is not available in the data. \nGood luck for the next try!"
-          stop(ErrorMsg)
-        }
-        # check if each requested moderators is available in more than 1 study
-        for (c1 in catsToCompare) if (!(c1 %in% as.numeric(names(table(currentModerators))))) {
-
-          ErrorMsg <- "\nOne of the categories that should be compared exists in a single primary study only. This model is not identified. Eliminate the primary study and redo ctmaPrep.. \nGood luck for the next try!"
-          stop(ErrorMsg)
-        }
-        #
-        for (c1 in 1:dim(moderatorGroups)[2]) {
-          if (c1 %in% modsToCompare) {
-            maxAbsModeratorGroups <- max(abs(moderatorGroups[, c1])) ; maxAbsModeratorGroups
-            minAbsModeratorGroups <- min(abs(moderatorGroups[, c1])) ; minAbsModeratorGroups
-            moderatorGroupsOffset <- maxAbsModeratorGroups + minAbsModeratorGroups; moderatorGroupsOffset
-            for (c2 in catsToCompare) {
-              targetRows <- which(moderatorGroups[ ,c1] == c2)
-              moderatorGroups[targetRows, c1] <- moderatorGroups[targetRows, c1] - moderatorGroupsOffset
-            }
-          }
-        }
-      }  # END if (!(is.null(catsToCompare)))
+      categoryContrasts <- .ctmaCategoryContrasts(moderatorGroups, modsToCompare, catsToCompare)
+      if (n.ind.moderators == 0) {
+        singleStudy <- .ctmaSingleStudyCategories(moderatorGroups, mod.types, groups, mod.names)
+        if (length(singleStudy)) .ctmaSay(paste0(
+          "Categories found in one primary study only (", paste(singleStudy, collapse = "; "),
+          "): their effects cannot be separated from other characteristics of that study."),
+          level = "note")
+      }
 
     }
 
@@ -1056,8 +1030,8 @@ ctmaFit <- function(
       # moderator, one dummy per category except the lowest otherwise.
       tmp1 <- paste0("mod", seq_len(n.moderators))
       tmp <- .ctmaModeratorPredictors(as.matrix(dataTmp[ , tmp1, drop = FALSE]),
-        moderatorInputValues, mod.types, groups, mod.names, modTIstartNum,
-        scaleMod, transfMod)
+        mod.types, groups, mod.names, modTIstartNum,
+        scaleMod, transfMod, categoryContrasts)
       moderatorCoding <- tmp$coding
       n.mod.predictors <- ncol(tmp$data)
       dataTmp <- cbind(dataTmp, tmp$data); dim(dataTmp)
@@ -1215,6 +1189,20 @@ ctmaFit <- function(
       }
     }
     moderatedDriftNames <- namesAndParams$moderatedDriftNames; moderatedDriftNames
+    # Drift effects with study dummies; study-level predictors cannot affect them.
+    studyDriftParams <- character()
+    if ("DRIFT" %in% studyVarying && !isTRUE(allInvModel)) studyDriftParams <-
+      setdiff(driftParams[is.na(suppressWarnings(as.numeric(driftParams)))], invariantDriftParams)
+    if (n.moderators > 0 && n.ind.moderators == 0) moderatedDriftNames <- .ctmaIdentifiedDrift(
+      moderatedDriftNames, studyDriftParams, explicit = !identical(moderatedDrift, "all"))
+    clusterDriftParams <- character()
+    if (!is.null(cluster) && !isTRUE(allInvModel)) clusterDriftParams <- .ctmaIdentifiedDrift(
+      driftParams[is.na(suppressWarnings(as.numeric(driftParams)))], studyDriftParams, what = "cluster")
+    if (!is.null(catsToCompare) && !is.null(driftsToCompare) &&
+        !any(driftsToCompare %in% moderatedDriftNames)) stop(
+      "None of the drift effects in driftsToCompare is moderated, so the ",
+      "categories cannot be compared. Moderated drift effects are: ",
+      paste(moderatedDriftNames, collapse = ", "), ".", call. = FALSE)
     equalDriftNames <- namesAndParams$equalDriftNames; equalDriftNames
     equalDriftParams <- namesAndParams$equalDriftParams; equalDriftParams
     lambdaParams <- namesAndParams$lambdaParams; lambdaParams
@@ -1367,10 +1355,6 @@ ctmaFit <- function(
     phantom_intercepts = FALSE
   )
 
-  if (!(is.null(cluster))) {
-    stanctModel$pars[stanctModel$pars$matrix %in% 'DRIFT',paste0(stanctModel$TIpredNames[(n.studies++n.all.moderators):(n.studies+n.all.moderators+clusCounter-1)],'_effect')] <- TRUE
-  }
-
   if (n.moderators > 0) {
     tmp1 <- which(stanctModel$pars$matrix == "DRIFT"); tmp1
     tmp2 <- which((stanctModel$pars[tmp1, "param"] %in% moderatedDriftNames)); tmp2
@@ -1422,6 +1406,9 @@ ctmaFit <- function(
     tmp2 <- which(binaries.orig == 1); tmp2
     stanctModel$pars[(stanctModel$pars$matrix %in% 'CINT'), ][tmp2, tmp1] <- TRUE
   }
+
+  if (!is.null(cluster)) stanctModel <- .ctmaApplyClusterEffects(
+    stanctModel, paste0(clusTIs, "_effect"), clusterDriftParams)
 
   #if ((randomIntercepts == TRUE) | (randomIntercepts == "MANIFEST") ) {
   if ((randomIntercepts == "CINT") | (randomIntercepts == "MANIFEST") ) {
@@ -1513,9 +1500,6 @@ ctmaFit <- function(
       phantom_intercepts = TRUE
     )
 
-    if (!(is.null(cluster))) {
-      stanctModel$pars[stanctModel$pars$matrix %in% 'DRIFT',paste0(stanctModel$TIpredNames[(n.studies++n.all.moderators):(n.studies+n.all.moderators+clusCounter-1)],'_effect')] <- TRUE
-    }
     if (n.moderators > 0) {
       tmp1 <- which(stanctModel$pars$matrix == "DRIFT"); tmp1
       tmp2 <- which((stanctModel$pars[tmp1, "param"] %in% moderatedDriftNames)); tmp2
@@ -1558,6 +1542,8 @@ ctmaFit <- function(
       tmp2 <- which(binaries.orig == 1); tmp2
       stanctModel$pars[(stanctModel$pars$matrix %in% 'CINT'), ][tmp2, tmp1] <- TRUE
     }
+    if (!is.null(cluster)) stanctModel <- .ctmaApplyClusterEffects(
+      stanctModel, paste0(clusTIs, "_effect"), clusterDriftParams)
   } # end if ((randomIntercepts == "CINT") | (randomIntercepts == "MANIFEST") )
 
   locationFixed <- stanctModel$pars$matrix %in% c("CINT", "MANIFESTMEANS", "T0MEANS") &

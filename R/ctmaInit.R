@@ -103,7 +103,8 @@
 #'   file is removed once the fit is complete. \code{"new"} starts afresh and
 #'   saves; an earlier automatic checkpoint is renamed, not deleted. A file
 #'   path uses exactly this file, continues from it if it exists, and keeps
-#'   it; the fit stops if the file belongs to other data or another model.
+#'   it; the fit stops if the file belongs to other data or another model, or
+#'   if its description (the file ending in \code{.info}) is missing.
 #'   \code{FALSE} starts afresh and saves nothing. The state is saved every 60
 #'   seconds; change this with
 #'   \code{backendArgs = list(optimcontrol = list(checkpoint_every = 300))}.

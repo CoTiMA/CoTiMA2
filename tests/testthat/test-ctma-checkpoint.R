@@ -135,9 +135,12 @@ test_that("a named file is used as given, kept, and checked against the data", {
   # Other start values are allowed for a file the user names.
   expect_identical(suppressMessages(.ctmaCheckpointFile(ck_request(path),
     ck_args(inits = 1))), path)
-  # Without a description it is used, but not silently.
+  # Without a description it is used only where it is set in backendArgs, and
+  # not silently.
   unlink(paste0(path, ".info"))
-  expect_match(ck_say(.ctmaCheckpointFile(ck_request(path), ck_args(shift = 1))),
+  expect_error(.ctmaCheckpointFile(ck_request(path), ck_args()), "cannot be checked")
+  inner <- ck_request(backendArgs = list(optimcontrol = list(checkpoint = path)))
+  expect_match(ck_say(.ctmaCheckpointFile(inner, ck_args(shift = 1))),
     "could not be checked")
   saveRDS(1, path)
   expect_error(.ctmaCheckpointFile(ck_request(path), ck_args()), "not a checkpoint")
@@ -204,4 +207,47 @@ test_that("only a plain object name labels the file", {
   expect_identical(f(a$b), "fit")
   expect_identical(do.call(f, list(1:3)), "fit")
   expect_identical(f(), "fit")
+})
+
+test_that("only files written by the fit are removed", {
+  local_supported()
+  dir <- withr::local_tempdir()
+  request <- ck_request(directory = dir)
+  suppressMessages(.ctmaCheckpointFit(ck_args(), request, engine = ck_engine()))
+  path <- request$files
+  written <- basename(tempfile(paste0(basename(path), c(".", ".hessian.")), dir))
+  written[!grepl("[a-f][0-9a-f]*$", written)] <- paste0(basename(path), ".1a2b3c4d5e6f")
+  own <- c(".backup", ".notes.txt", ".20261228", ".20261228153000", ".old", " copy")
+  file.create(file.path(dir, written), paste0(path, own))
+  .ctmaCheckpointDone(request)
+  expect_setequal(list.files(dir, all.files = TRUE, no.. = TRUE),
+    paste0(basename(path), own))
+})
+
+test_that("settings that change the likelihood are part of the check", {
+  local_supported()
+  dir <- withr::local_tempdir()
+  with_control <- function(...) {
+    args <- ck_args()
+    args$optimcontrol <- c(args$optimcontrol, list(...))
+    args
+  }
+  auto <- function(args) suppressMessages(
+    .ctmaCheckpointFile(ck_request(directory = dir), args))
+  base <- auto(ck_args())
+  expect_identical(auto(with_control(maxiter = 5)), base)
+  expect_false(auto(with_control(laplace_onestep = TRUE)) == base)
+
+  path <- file.path(dir, "own.rds")
+  suppressMessages(.ctmaCheckpointFit(ck_args(), ck_request(path), engine = ck_engine()))
+  expect_identical(suppressMessages(
+    .ctmaCheckpointFile(ck_request(path), with_control(maxiter = 5))), path)
+  expect_error(.ctmaCheckpointFile(ck_request(path), with_control(laplace_onestep = TRUE)),
+    "change the likelihood")
+  # Descriptions of version 0.22.0 do not hold these settings.
+  info <- readRDS(paste0(path, ".info"))
+  info$control <- NULL
+  saveRDS(info, paste0(path, ".info"))
+  expect_identical(suppressMessages(
+    .ctmaCheckpointFile(ck_request(path), with_control(laplace_onestep = TRUE))), path)
 })

@@ -16,10 +16,9 @@
 }
 
 # Map the moderator values as they entered ctmaFit() onto the values the fitted
-# model actually sees. `catsToCompare` shifts category values (the compared
-# categories become the most extreme ones, which can reorder them) and
-# `transfMod` transforms them, so the plot and table layers cannot recover that
-# pair on their own. Returns one list(from, to) per moderator column, or NULL
+# model actually sees. `transfMod` transforms them, and fits of earlier versions
+# with `catsToCompare` hold shifted category values, so the plot and table
+# layers cannot recover that pair on their own. Returns one list(from, to) per moderator column, or NULL
 # per column when the values are unchanged.
 .ctmaModeratorCategoryMap <- function(input, fitted) {
   input <- as.matrix(input)
