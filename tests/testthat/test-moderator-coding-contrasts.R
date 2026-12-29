@@ -38,12 +38,9 @@ test_that("a categorical contrast fit stores its moderator coding", {
   expect_identical(entry$study_level, TRUE)
   expect_length(entry$predictors, 1L)
 
-  # ctmaFit() makes the compared categories the largest ones: with the values
-  # 1, 1, 2, 2, 1, 1 the offset is max(abs) + min(abs) = 3, so 1 -> -2 and
-  # 2 -> -1, and the dummies are built for the sorted fitted values.
-  expect_equal(sort(entry$categories), c(-2, -1))
-  expect_equal(entry$categoryMap$from, c(1, 2))
-  expect_equal(entry$categoryMap$to, c(-2, -1))
+  # A contrast changes the order of the categories, never their values.
+  expect_equal(entry$categories, c(1, 2))
+  expect_null(entry$categoryMap)
   expect_equal(entry$scale, 1)
 
   # The fitted predictor column is the centred dummy. A dummy in {0, 1}
@@ -66,8 +63,7 @@ test_that("the categorical translator accepts the original category values", {
   # Category 1 is the reference (all dummies zero), category 2 sets its dummy.
   expect_equal(translate(1), -entry$center)
   expect_equal(translate(2), 1 - entry$center)
-  # Fitted values are accepted as well, and unknown values are refused.
-  expect_equal(translate(-2), -entry$center)
+  # Unknown values are refused.
   expect_error(translate(3), "categories")
 })
 

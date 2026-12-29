@@ -116,11 +116,12 @@
   categories <- entry[["categories"]]
   if (is.null(categories)) return(numeric())
   values <- suppressWarnings(as.numeric(categories))
-  values[is.finite(values)]
+  # A contrast puts the compared categories first.
+  sort(values[is.finite(values)])
 }
 
 # Map original category values onto the coded TI predictors (one dummy per
-# category except the lowest) of a categorical moderator. Returns NULL for continuous moderators, whose mod.values are
+# category except the reference) of a categorical moderator. Returns NULL for continuous moderators, whose mod.values are
 # already expressed in fitted (standardized) units.
 .ctmaPlotNativeTranslator <- function(coding, moderator) {
   if (!length(coding) || !length(moderator)) return(NULL)

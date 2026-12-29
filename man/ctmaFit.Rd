@@ -76,13 +76,13 @@ ctmaFit(
 
 \item{binaries}{which manifest is a binary. Still experimental}
 
-\item{catsToCompare}{when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal. The compared categories are recoded internally so that they become the most extreme values; the fit's \code{moderatorCoding} records that mapping, so \code{ctmaPlot()} and \code{ctmaTables()} still accept the original category values.}
+\item{catsToCompare}{when performing contrasts for categorical moderators, the categories (values, not positions) for which effects are set equal. At least two different values are required. The lowest compared category becomes the reference category; category values are not changed.}
 
 \item{chains}{number of chains to sample, during HMC or post-optimization importance sampling.}
 
 \item{cint}{default 'auto' (= 0). Are set free if random intercepts model with varying cints is requested (by indVarying='cint')}
 
-\item{cluster}{vector with cluster variables (e.g., countries). Has to be set up carfully. Will be included in \code{\link{ctmaPrep}} in later 'CoTiMA' versions.}
+\item{cluster}{vector with cluster variables (e.g., countries). Has to be set up carfully. Clusters affect drift effects that are invariant across primary studies; all other differences between clusters are already covered by the study effects. Will be included in \code{\link{ctmaPrep}} in later 'CoTiMA' versions.}
 
 \item{coresToUse}{number of cores. A positive value is the number of cores to use, a
 negative value is subtracted from the available cores (\code{-1} uses all but
@@ -170,7 +170,7 @@ nonzero baseline log odds with centered initial latent means.}
 
 \item{mod.type}{'cont' (continuous) or 'cat' (categorical). One value applies to all moderators; a vector with one type per moderator, in the order of \code{mod.number}, combines both types in a single model, e.g. \code{mod.number = c(1, 2), mod.type = c("cat", "cont")}.}
 
-\item{moderatedDrift}{labels for drift effects that are moderated (default = all drift effects)}
+\item{moderatedDrift}{labels for drift effects that are moderated (default = all drift effects). Study-level moderators cannot affect drift effects that vary freely between studies (see \code{invariantDrift}), because the study dummies already explain all differences; by default these effects are left out, and naming one of them is an error.}
 
 \item{modsToCompare}{when performing contrasts for categorical moderators, the moderator numbers (position in mod.number) that is used. The default is the first categorical moderator.}
 
@@ -363,7 +363,8 @@ checkpoint of the same data, model, start values and ctsem version. The
 file is removed once the fit is complete. \code{"new"} starts afresh and
 saves; an earlier automatic checkpoint is renamed, not deleted. A file
 path uses exactly this file, continues from it if it exists, and keeps
-it; the fit stops if the file belongs to other data or another model.
+it; the fit stops if the file belongs to other data or another model, or
+if its description (the file ending in \code{.info}) is missing.
 \code{FALSE} starts afresh and saves nothing. The state is saved every 60
 seconds; change this with
 \code{backendArgs = list(optimcontrol = list(checkpoint_every = 300))}.}

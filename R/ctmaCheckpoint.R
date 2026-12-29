@@ -56,6 +56,8 @@
     if (identical(checkpoint, "new") && is.null(inner)) "new" else "path"
   request$path <- if (identical(request$mode, "path"))
     .ctmaCheckpointAbsolute(checkpoint)
+  # A file set in backendArgs may come from ctsem itself, without a description.
+  request$undescribed <- !is.null(inner)
   request$label <- label
   request$directory <- NULL
   request$files <- character()
@@ -118,16 +120,23 @@
 
 # `target` identifies data and model, `call` additionally the start values and
 # the ctsem version. An automatic file is named by `call`; a file the user
-# names is compared by `target`.
+# names is compared by `target` and `control`, the optimiser settings that
+# change the objective; all others may differ between a fit and its continuation.
 .ctmaCheckpointFingerprint <- function(args) {
   target <- .ctmaCheckpointHash(.ctmaCheckpointPlain(args[intersect(
     c("datalong", "model", "intoverpop", "priors", "stationary",
       "sameInitialTimes", "popblocks"), names(args))]))
+  control <- args[["optimcontrol"]]
+  control <- control[sort(intersect(c("laplace_onestep", "laplace_soft_directions",
+    "saem", "tipredMissing", "tipredMissingIncludeOutcome"), names(control)))]
+  control <- if (length(control)) .ctmaCheckpointHash(.ctmaCheckpointPlain(control)) else ""
   sha <- utils::packageDescription("ctsem")$RemoteSha
-  call <- .ctmaCheckpointHash(list(target, as.numeric(args$inits),
+  # Without such settings the name is the one of earlier versions.
+  call <- .ctmaCheckpointHash(c(list(target, as.numeric(args$inits),
     as.character(utils::packageVersion("ctsem")),
-    if (is.null(sha)) "" else as.character(sha)))
-  list(target = target, call = call)
+    if (is.null(sha)) "" else as.character(sha)),
+    if (nzchar(control)) list(control)))
+  list(target = target, control = control, call = call)
 }
 
 # "fit.rds" -> "fit_study3.rds"
@@ -141,11 +150,18 @@
 .ctmaCheckpointInfo <- function(path) paste0(path, ".info")
 
 # The checkpoint, its Hessian, its description, and what an interrupted write
-# may have left behind.
+# may have left behind: ctsem writes to tempfile("<name>.") first, i.e. a suffix
+# of hexadecimal digits. Every other file is the user's, e.g. "<name>.backup" or
+# "<name>.20261228", so a suffix without a letter does not count.
 .ctmaCheckpointFiles <- function(path) {
   found <- list.files(dirname(path), all.files = TRUE, no.. = TRUE)
-  file.path(dirname(path), found[found == basename(path) |
-    startsWith(found, paste0(basename(path), "."))])
+  own <- paste0(basename(path), c("", ".hessian", ".info"))
+  partial <- vapply(found, function(name) any(vapply(own[1:2], function(stem) {
+    if (!startsWith(name, paste0(stem, "."))) return(FALSE)
+    suffix <- substring(name, nchar(stem) + 2L)
+    grepl("^[0-9a-f]{9,}$", suffix) && grepl("[a-f]", suffix)
+  }, logical(1))), logical(1))
+  file.path(dirname(path), found[found %in% own | partial])
 }
 
 # Move a checkpoint aside. It keeps its description, so that it can still be
@@ -223,6 +239,12 @@
     info <- tryCatch(suppressWarnings(readRDS(.ctmaCheckpointInfo(path))),
       error = function(e) NULL)
     if (is.null(info$target)) {
+      if (own && !isTRUE(request$undescribed)) stop(
+        "No description (", basename(.ctmaCheckpointInfo(path)), ") was found ",
+        "beside this checkpoint, so it cannot be checked whether it belongs to ",
+        "the same data and model: ", path, "\nName another file, or, if you are ",
+        "sure that it belongs to this analysis, use backendArgs = ",
+        "list(optimcontrol = list(checkpoint = \"<file>\")).", call. = FALSE)
       .ctmaCheckpointSay("No description was found beside this checkpoint, so it could not be checked whether it belongs to the same data:",
         path)
     } else if (!identical(info$target, id$target)) {
@@ -231,6 +253,10 @@
         if (!is.null(study)) paste0("\nPseudo raw data are drawn at random: ",
           "call set.seed() with the same value before each ctmaInit()."),
         call. = FALSE)
+    } else if (!is.null(info$control) && !identical(info$control, id$control)) {
+      stop("The checkpoint was saved with other settings in optimcontrol that ",
+        "change the likelihood: ", path, "\nName another file in the argument ",
+        "checkpoint, or remove this one.", call. = FALSE)
     }
     .ctmaCheckpointSay(
       paste0("Checkpoint found. The fit continues from the state saved on ",
@@ -242,7 +268,7 @@
         "To start afresh instead, set checkpoint = \"new\".")
   } else {
     saveRDS(list(format = "CoTiMA2 checkpoint description", target = id$target,
-      call = id$call, cotima = as.character(utils::packageVersion("CoTiMA2")),
+      control = id$control, call = id$call, cotima = as.character(utils::packageVersion("CoTiMA2")),
       created = Sys.time()), .ctmaCheckpointInfo(path))
     if (!request$announced) .ctmaCheckpointSay(
       if (is.null(study)) "The state of this fit is saved regularly while it runs, in:" else
