@@ -1364,7 +1364,11 @@ The main arguments are:
 ordinary pooled \code{ctmaFit()} models fitted with \code{WEC=TRUE}.  Its
 heterogeneity estimate is not the hierarchical variance component estimated
 by \code{ctmaReFit()}.  Instead, it uses the reconstructed study deviations
-and their standard errors:
+and their standard errors.  It can only be used with saved fits: in the
+moderated model, the study effects already explain all differences between
+studies, so the moderator effects are not identified, and \code{ctmaFit()}
+stops for new models of this kind.  Do not interpret results from saved fits;
+use \code{ctmaReRedHet()} instead:
 
 <<red-het, purl=FALSE>>=
 redHet <- ctmaRedHet(

@@ -189,3 +189,17 @@ files. Details belong in the current `HANDOVER-*.md`.
   `R/ctmaPlotCtsemMod.R`, `R/zzz.R`, `man/ctmaJuliaFit.Rd`. Expect merge
   conflicts on banner lines in these files; resolve them in favour of
   `.ctmaSay()`. Details: `HANDOVER-console-output-20261216.md`.
+- 2026-12-29 (Claude), for DeepSeek and Nemotron: the User Guide is up to date
+  with release 0.22.1 and merged into `main` on 2026-12-29. `inst/doc` holds the same source and a new PDF; the copies there
+  dated from 0.15.x. Edit `vignettes/CoTiMA2_User_Guide_0.14.67.Rnw` only and
+  copy source and PDF to `inst/doc` after a build. Changes since 0.21.0:
+  - new section "Save and continue long fits" and the argument `checkpoint`;
+  - `catsToCompare`: at least two categories, zero and negative values allowed;
+  - `cluster` and study-level moderators affect drift effects that are invariant
+    across studies only;
+  - `ctmaRedHet()` needs a moderated model that `ctmaFit()` no longer accepts,
+    because its moderator effects are not identified; the guide refers to
+    `ctmaReRedHet()`. Christian decided on 2026-12-29 that this stays so;
+  - table rows for `checkpoint`, `stationaryVariance` and `excludeStudies`.
+  Please bring the new `main` into your work branch before editing the guide,
+  `R/ctmaFit.R`, `R/ctmaModeratorTypes.R` or `R/ctmaCheckpoint.R`.
