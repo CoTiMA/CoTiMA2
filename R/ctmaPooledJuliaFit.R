@@ -133,7 +133,9 @@
 #' coefficients or covariance matrix. The stored \code{$summary} element carries
 #' \code{loglik}, \code{minus2ll}, \code{n.parameters}, the optimal time lag
 #' fields, \code{max.effects} and \code{estimates}, the parameter table that Stan
-#' fits have always exposed under that name. It further carries the fields of
+#' fits have always exposed under that name. \code{summary()} adds
+#' \code{effect.timing}, the table of signed maximum effects, optimal time lags
+#' and half-times of emergence and decay described in \code{\link{ctmaOTL}}. It further carries the fields of
 #' the original CoTiMA summary in their established order: \code{model},
 #' \code{scaledTime}, \code{randomIntercepts}, \code{mod.effects},
 #' \code{estimates_original_time_scale} (DRIFT and DIFFUSIONcov rows, multiplied by
@@ -179,6 +181,7 @@ summary.CoTiMAPooledJuliaFit <- function(object, ..., pointEstimate = NULL) {
   # pooled container holds the values ctmaFit() computed before the backend
   # dispatch, so report them here as the Stan summaries do.
   answer <- .ctmaPooledOtlFields(object$summary, answer)
+  answer <- .ctmaAddEffectTiming(answer, object)
   .ctmaAddSummaryTimeScales(answer, object, "native", interval)
 }
 

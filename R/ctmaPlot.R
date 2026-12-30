@@ -24,6 +24,7 @@
 #' @param type Plot type(s) of the curves (\code{"l"}, \code{"b"}, \code{"o"}, \code{"p"}, ...), recycled like \code{col}. Overrides \code{fit\$type}. In \code{style = "ctsem"} point symbols are drawn at 13 positions of the fine interval grid. Funnel plots draw with it directly; power plots use it when the fit carries no pow.type. A forest plot keeps a type = "n" canvas because it draws rectangles and intervals.
 #' @param pch Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}. Funnel plots use it for the study points.
 #' @param funnelMaxSE Upper limit of the standard error axis of funnel plots. \code{NULL} (default) shows all studies. A positive number omits studies with a larger SE, and \code{"auto"} omits studies whose SE exceeds the third quartile by more than three interquartile ranges, separately for each effect. The omitted studies are named with their SE in the plot and in a message. The aggregated effect shown is still based on all studies.
+#' @param plotTiming If \code{TRUE}, every plotted cross-effect is marked with its optimal time lag (OTL, dashed vertical line), its half-time of emergence (HTE, dotted) and the lag OTL + HTD at which it has decayed to half (dot-dashed), with a horizontal line at half of the signed maximum effect and a point on the curve at each lag. The values are those of \code{\link{ctmaOTL}}; moderated fits get one set per moderator value. Curves of single primary studies are not marked, and lags beyond the plotted time range are named in a message. Default \code{FALSE}. Drift plots only.
 #' @param ... further arguments; currently not used for the plots (use the named plotting arguments above)
 #'
 #' @importFrom crayon red
@@ -77,12 +78,15 @@ ctmaPlot <- function(
     type=NULL,
     pch=NULL,
     funnelMaxSE=NULL,
+    plotTiming=FALSE,
     ...
 )
 {  # begin function definition (until end of file)
   .ctmaCheckRetiredArguments(match.call(expand.dots = FALSE), "ctmaPlot", allow_other = TRUE)
   style <- match.arg(style)
   .ctmaCheckFunnelLimit(funnelMaxSE)
+  if (!is.logical(plotTiming) || length(plotTiming) != 1L || is.na(plotTiming)) stop(
+    "plotTiming must be TRUE or FALSE.", call. = FALSE)
 
   par.original <- par("new"); par.original
   on.exit(par(new=par.original))
@@ -678,47 +682,26 @@ ctmaPlot <- function(
               }
 
               if (ctmaFitObject[[g]]$mod.type == "cat") {
-                if (counter == 1) {
-                  DRIFTCoeff[[g]][[counter]] <- tmp1 # copy main effects (= comparison group)
-                  DRIFThi[[g]][[counter]] <- tmp1 #+ .01 * tmp2
-                  DRIFTlo[[g]][[counter]] <- tmp1 #- .01 * tmp2
-                } else {
-                  n.mod.tmp <- length(mod.values[[g]])-1; n.mod.tmp
-                  # added CHD 10 Nov 2022 to accound for possible modelling of means
-                  tmp11 <- ctmaFitObject[[g]]$studyFitList$ctstanmodelbase$pars$matrix
-                  tmp11 <- which(tmp11 == "MANIFESTMEANS"); tmp11
-                  #is.na(ctmaFitObject[[g]]$studyFitList$ctstanmodelbase$pars$param[tmp11])
-                  tmp11 <- is.na(ctmaFitObject[[g]]$studyFitList$ctstanmodelbase$pars$param[tmp11]); tmp11
-                  offset <- length(which(tmp11 == FALSE)); offset
-                  #if (!(is.null(ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull))) {
-                  #  tmp2 <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull$TIPREDEFFECT[,1:(nlatent^2),
-                  #                                                                                   n.TIpreds+(n.mod.tmp*(mod.number-1)+counter)-1]; tmp2
-                  #} else {
-                  #  tmp2 <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedpars$TIPREDEFFECT[,1:(nlatent^2),
-                  #                                                                               n.TIpreds+(n.mod.tmp*(mod.number-1)+counter)-1]; tmp2
-                  #}
-                  # CHD changed 10 Nov 2022
-                  effectIndex <- .ctmaPlotPredictorIndex(ctmaFitObject[[g]], mod.number)
-                  effectIndex <- if (is.null(effectIndex)) n.TIpreds+(n.mod.tmp*(mod.number-1)+counter)-1 else
-                    effectIndex[counter-1]
-                  if (!(is.null(ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull))) {
-                    tmp2 <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull$TIPREDEFFECT[,(offset+1):(offset+nlatent^2),
-                                                                                                     effectIndex]; tmp2
-                  } else {
-                    tmp2 <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedpars$TIPREDEFFECT[,(offset+1):(offset+nlatent^2),
-                                                                                                 effectIndex]; tmp2
-                  }
-
-                  if (!(is.matrix(tmp2))) { # 29. Aug. 2022
-                    tmp2 <- matrix(tmp2, nlatent, nlatent, byrow=TRUE); tmp2
-                  } else {
-                    tmp2 <- matrix(apply(tmp2, 2, mean), nlatent, nlatent, byrow=TRUE); tmp2 # new 18.7. 2022
-                  }
-                  DRIFTCoeff[[g]][[counter]] <- tmp1 + tmp2; DRIFTCoeff[[g]][[counter]]
-                  # compute matrices required  for linearizedTIpredEffect (JUST AS A CHECK)
-                  DRIFThi[[g]][[counter]] <- tmp1 + .01 * tmp2
-                  DRIFTlo[[g]][[counter]] <- tmp1 - .01 * tmp2
-                }
+                n.mod.tmp <- length(mod.values[[g]])-1; n.mod.tmp
+                dummyIndex <- .ctmaPlotPredictorIndex(ctmaFitObject[[g]], mod.number)
+                if (is.null(dummyIndex)) dummyIndex <- n.TIpreds + n.mod.tmp*(mod.number-1) + seq_len(n.mod.tmp)
+                effects <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedparsfull$TIPREDEFFECT
+                if (is.null(effects)) effects <- ctmaFitObject[[g]]$studyFitList$stanfit$transformedpars$TIPREDEFFECT
+                if (length(dim(effects)) != 3L || max(dummyIndex) > dim(effects)[3]) stop(
+                  "The requested moderator has no retained TIPREDEFFECT draws.", call. = FALSE)
+                # raw effects of the dummies: drift effects (row-wise) x dummies
+                tmp2 <- matrix(apply(effects[, tmp1c, dummyIndex, drop = FALSE], c(2L, 3L), mean),
+                               ncol = length(dummyIndex))
+                # The dummies are centred if scaleMod = TRUE, so that the main effects belong
+                # to the average of the sample and not to the comparison group.
+                centre <- .ctmaPlotDummyCentre(ctmaFitObject[[g]], dummyIndex)
+                tmp1 <- tmp1 - matrix(tmp2 %*% centre, nlatent, nlatent, byrow=TRUE)
+                tmp2 <- if (counter == 1) matrix(0, nlatent, nlatent) else # comparison group
+                  matrix(tmp2[, counter-1], nlatent, nlatent, byrow=TRUE)
+                DRIFTCoeff[[g]][[counter]] <- tmp1 + tmp2
+                # compute matrices required  for linearizedTIpredEffect (JUST AS A CHECK)
+                DRIFThi[[g]][[counter]] <- tmp1 + .01 * tmp2
+                DRIFTlo[[g]][[counter]] <- tmp1 - .01 * tmp2
                 names(DRIFTCoeff[[g]][[counter]]) <- paste0("Moderator Value = ", mod.values[[g]][counter])
               }
               counter <- counter +1
@@ -929,7 +912,7 @@ ctmaPlot <- function(
           autoCols = autoCols, crossCols = crossCols,
           moderated = vapply(ctmaFitObject, function(x)
             !is.null(x$modelResults$MOD), logical(1)),
-          modValues = mod.values, styleArgs = styleArgs)
+          modValues = mod.values, styleArgs = styleArgs, plotTiming = plotTiming)
       } else {
 
       ## PLOT (auto effects)
@@ -1184,6 +1167,8 @@ ctmaPlot <- function(
           # plot y-axis
           graphics::par(new=T)
           plot(c(0,0), type="l", col="white", lwd=1.5, xlim = c(xMin, xMax), ylim = c(yMinCross, yMaxCross), xaxt='n', ann=FALSE, las=1)
+          if (isTRUE(plotTiming)) .ctmaPlotTimingEffect(DriftForPlot, j, n.latent,
+            ctmaFitObject)
 
           xLabels <- xLabelsBckup; xLabels
           axis <- .ctmaPlotAxis(xLabels, c(xMin, xMax))
@@ -1385,6 +1370,22 @@ ctmaPlot <- function(
   # In the order of the dummies, which contrasts can change.
   vapply(entry$categories[-1L], .ctmaNativeCategoryLabel, numeric(1),
     map = entry$categoryMap)
+}
+
+# Value subtracted from each 0/1 dummy of a categorical moderator before fitting.
+# ctmaFit() centres the dummies if scaleMod = TRUE. A centred dummy keeps two
+# values, minus its mean and one minus its mean, so the centre can be read from
+# the fitted data, also for fits saved by earlier versions.
+.ctmaPlotDummyCentre <- function(fit, index) {
+  data <- fit$studyFitList$standata$tipredsdata
+  if (is.null(data)) data <- fit$studyFitList$data$tipredsdata
+  if (is.null(data) || ncol(data) < max(index)) {
+    if (isTRUE(fit$argumentList$scaleMod)) warning(
+      "The fit does not contain the moderator values, so the centring of the ",
+      "categories is unknown and the curves of the categories may be wrong.", call. = FALSE)
+    return(numeric(length(index)))
+  }
+  -unname(apply(as.matrix(data)[, index, drop = FALSE], 2L, min))
 }
 
 .ctmaPlotAverageLags <- function(x, n) {

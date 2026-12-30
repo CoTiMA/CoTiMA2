@@ -26,6 +26,7 @@ ctmaPlot(
   type = NULL,
   pch = NULL,
   funnelMaxSE = NULL,
+  plotTiming = FALSE,
   ...
 )
 }
@@ -70,6 +71,8 @@ ctmaPlot(
 \item{pch}{Point symbol(s) of the curves for \code{type} \code{"b"}, \code{"o"} or \code{"p"}, recycled like \code{col}. The study markers keep their own \code{fit\$dot.pch}. Funnel plots use it for the study points.}
 
 \item{funnelMaxSE}{Upper limit of the standard error axis of funnel plots. \code{NULL} (default) shows all studies. A positive number omits studies with a larger SE, and \code{"auto"} omits studies whose SE exceeds the third quartile by more than three interquartile ranges, separately for each effect. The omitted studies are named with their SE in the plot and in a message. The aggregated effect shown is still based on all studies.}
+
+\item{plotTiming}{If \code{TRUE}, every plotted cross-effect is marked with its optimal time lag (OTL, dashed vertical line), its half-time of emergence (HTE, dotted) and the lag OTL + HTD at which it has decayed to half (dot-dashed), with a horizontal line at half of the signed maximum effect and a point on the curve at each lag. The values are those of \code{\link{ctmaOTL}}; moderated fits get one set per moderator value. Curves of single primary studies are not marked, and lags beyond the plotted time range are named in a message. Default \code{FALSE}. Drift plots only.}
 
 \item{...}{further arguments; currently not used for the plots (use the named plotting arguments above)}
 }

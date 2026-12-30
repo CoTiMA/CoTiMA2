@@ -69,7 +69,9 @@
   use_mode <- point_available && !identical(pointEstimate, "mean")
   samples <- if (use_mode) matrix(as.numeric(raw_point), nrow = 1L) else raw
 
-  evaluate <- function(values) {
+  # `draws = TRUE` returns one array draws x rows x columns per value instead of
+  # the point estimate; ctmaOTL() uses it for intervals at moderator values.
+  evaluate <- function(values, draws = FALSE) {
     values <- as.numeric(values)
     if (!length(values) || any(!is.finite(values))) stop(
       "mod.values must be finite numbers for native conditional drift plots.",
@@ -84,10 +86,11 @@
         dimnames = list(NULL, predictors))
       profile[1L, moderators] <- coded
       drift <- getFromNamespace(".ctBackendPopArrays", "ctsem")(native,
-        samples = samples, tipreds = profile)$pop_DRIFT
+        samples = if (isTRUE(draws)) raw else samples, tipreds = profile)$pop_DRIFT
       if (length(dim(drift)) != 3L || any(!is.finite(drift))) stop(
         "The native engine did not return a finite conditional DRIFT matrix.",
         call. = FALSE)
+      if (isTRUE(draws)) return(drift)
       matrix(apply(drift, c(2L, 3L), mean), nrow = dim(drift)[2L])
     })
   }

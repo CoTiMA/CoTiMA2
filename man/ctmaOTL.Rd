@@ -2,7 +2,7 @@
 % Please edit documentation in R/ctmaOTL.R
 \name{ctmaOTL}
 \alias{ctmaOTL}
-\title{Numerically determine optimal time lags}
+\title{Optimal time lag and half-times of emergence and decay}
 \usage{
 ctmaOTL(
   ctmaFitFit = NULL,
@@ -11,53 +11,135 @@ ctmaOTL(
   undoTimeScaling = NULL,
   digits = 4,
   CI = FALSE,
-  confidence = 0.95
+  confidence = 0.95,
+  mod.values = NULL,
+  mod.number = 1
 )
 }
 \arguments{
 \item{ctmaFitFit}{A fit object created with \code{ctmaFit()}.}
 
-\item{timeRange}{Numeric vector of candidate time lags. For a fit, the
-default comprises 101 points from zero to three times the largest observed
-lag.}
+\item{timeRange}{Optional numeric vector of candidate time lags. If it is
+supplied, \code{optimalCrossLag} and \code{maxCrossEffect} are searched on
+this grid only, and a warning is given when an optimum lies on its upper
+boundary. If it is omitted, both are determined over all lags. The table
+\code{effect.timing} never depends on the grid.}
 
 \item{driftMat}{A square drift matrix, list of such matrices, or a
 three-dimensional array in draw-by-row-by-column order. Supply this or
-\code{ctmaFitFit}, not both.}
+\code{ctmaFitFit}, not both. Rows are the affected and columns the causing
+constructs.}
 
 \item{undoTimeScaling}{Use original-time units for a fit (default TRUE).}
 
 \item{digits}{Number of digits used for rounding.}
 
-\item{CI}{If TRUE, calculate draw-wise median OTLs and intervals.}
+\item{CI}{If TRUE, calculate draw-wise medians and intervals.}
 
 \item{confidence}{Confidence level; defaults to 0.95.}
+
+\item{mod.values}{Optional moderator values at which \code{effect.timing} is
+evaluated, as in \code{\link{ctmaPlot}}: values on the fitted (by default
+standardised) scale for a continuous and category values for a categorical
+moderator. Available for \code{ctsemjulia} and Stan fits.}
+
+\item{mod.number}{Position of the moderator that \code{mod.values} refers to.
+All other moderators stay at zero on the fitted scale.}
 }
 \value{
-A list with the grid, mean drift matrix, maximum absolute
+A list with the grid (if any), mean drift matrix, maximum absolute
 cross-effects, and OTLs. The OTL matrices carry the latent variable names as
-\code{dimnames}, taken from the supplied drift matrix or draw array and
-otherwise set to \code{V1}, \code{V2}, ... With \code{CI = TRUE}, it also contains
-\code{optimalCrossLagCI}, \code{maxCrossEffectCI}, \code{confidence},
-\code{nDriftDraws}, and \code{uncertaintySource}.
+\code{dimnames}, taken from the fit, the supplied drift matrix or the draw
+array and otherwise set to \code{V1}, \code{V2}, ... The element
+\code{effect.timing} is a data frame with one row per directed effect:
+\code{effect}, \code{from}, \code{to}, the signed maximum effect \code{max},
+\code{otl}, \code{hte}, \code{htd}, the lag \code{end} = OTL + HTD,
+\code{status} and \code{note}; with \code{mod.values} also \code{moderator}.
+With \code{CI = TRUE}, it has further columns ending in \code{_lower},
+\code{_upper} and \code{_median} and the proportion \code{computable}, and
+the list also contains \code{optimalCrossLagCI}, \code{maxCrossEffectCI},
+\code{confidence}, \code{nDriftDraws}, and \code{uncertaintySource}.
 }
 \description{
-Numerically searches a grid of time lags for the largest
-absolute cross-effect implied by a continuous-time drift matrix. The OTL in
-a standard CoTiMA summary uses the mean estimated drift matrix only. With
-\code{CI = TRUE}, the search is repeated for transformed drift draws.
+Computes when the cross-effects implied by a continuous-time
+drift matrix emerge, peak and fade: the optimal time lag (OTL; Dormann &
+Griffin, 2015), the half-time of emergence (HTE) and the half-time of decay
+(HTD), together with the signed maximum effect. A standard CoTiMA summary
+reports the same characteristics; \code{ctmaOTL()} adds medians, other
+confidence levels, moderator values and arbitrary drift matrices.
 }
 \details{
-For ML/MAP fits, intervals use the approximate transformed draws
-stored by ctsem (normally Hessian-based); for Bayesian fits they are
-posterior credible intervals. Precision is limited by \code{timeRange}.
-An optimum on its boundary suggests using a wider grid.
+For a drift matrix \eqn{A} the discrete-time effect of construct \eqn{j} on
+construct \eqn{i} after a lag \eqn{t} is
+\eqn{f(t) = [\exp(At)]_{ij}}{f(t) = [exp(At)]_ij}: the expected change in
+\eqn{i} at lag \eqn{t} after a change of one unit in \eqn{j} alone at lag
+zero. This is the model-implied \emph{total} effect. It includes all indirect
+and reciprocal paths and is not a function of the single drift parameter
+\eqn{a_{ij}}{a_ij}; an effect that is only transmitted by a third construct
+has an OTL although its drift parameter is zero.
+\describe{
+  \item{OTL}{The lag \eqn{t \ge 0}{t >= 0} at which \eqn{|f(t)|} is largest.
+    Of several equal maxima the earliest is reported.}
+  \item{HTE}{The earliest lag at which \eqn{|f(t)|} reaches half of
+    \eqn{|f(OTL)|}. It tells how fast an effect builds up.}
+  \item{HTD}{The time that passes \emph{after the OTL} until \eqn{|f(t)|}
+    first falls to half of \eqn{|f(OTL)|}. The corresponding lag is
+    \eqn{OTL + HTD}. It tells how long an effect lasts.}
+}
+HTE and HTD are defined relative to the maximum effect. They are not the
+conventional half-life \eqn{\log(2)/rate}{log(2)/rate} of an exponential
+process. An oscillating effect may exceed half of its maximum again later;
+HTD refers to the first time it falls to half.
+
+With two constructs, both cross-effects are proportional to the same function
+of time. OTL, HTE and HTD are then \emph{always identical in both
+directions}, whatever the data; only the maximum effects differ. Directions
+can differ in their timing with three or more constructs, and one direction
+can differ between moderator values.
+
+All values are found by numerical root finding on the exact trajectory over
+all lags, not on a grid. They are \code{NA} when an effect is zero at every
+lag or when the constructs involved do not form a stable system, so that no
+finite maximum exists; the column \code{note} gives the reason. It also
+mentions lags beyond the longest observed interval, which are extrapolations.
+
+With \code{CI = TRUE} the complete trajectory and all characteristics are
+recomputed for every joint draw of the drift matrix. For ML/MAP fits the
+draws are the approximate transformed draws stored by ctsem (normally
+Hessian-based); for Bayesian fits they are posterior draws. Draws without a
+defined OTL are left out of the intervals; \code{computable} is the
+proportion of usable draws. The note warns when the sign of the maximum
+effect is uncertain or when a second local maximum competes with the global
+one, because time intervals are then difficult to interpret. An effect close
+to zero can have precise time intervals and still be negligible.
+
+The functions apply to continuous-time models, the only type that
+\code{ctmaFit()} estimates.
 }
 \examples{
+# f(t) = t * exp(-t): OTL = 1, HTE = 0.232, HTD = 1.678
+drift <- matrix(c(-1, 0,
+                   1, -1), 2, 2, byrow = TRUE)
+ctmaOTL(driftMat = drift)$effect.timing
+
+# V1 affects V3 only through V2: the total effect peaks at 10 * log(2)
+chain <- matrix(c(-.2,   0,   0,
+                   .3, -.4,   0,
+                    0,  .3, -.3), 3, 3, byrow = TRUE)
+ctmaOTL(driftMat = chain)$effect.timing
 \dontrun{
 OTL <- ctmaOTL(ctmaFitFit = CoTiMA::CoTiMAFullFit_6_new)
-OTL_CI <- ctmaOTL(ctmaFitFit = CoTiMA::CoTiMAFullFit_6_new,
-                  CI = TRUE, confidence = .95)
+# Fits that store drift draws
+ctmaOTL(fit, CI = TRUE, confidence = .90)
+ctmaOTL(fit, CI = TRUE, mod.values = c(-1, 0, 1))
 }
 
+}
+\references{
+Dormann, C., & Griffin, M. A. (2015). Optimal time lags in panel
+studies. \emph{Psychological Methods, 20}(4), 489-505.
+\doi{10.1037/met0000041}
+}
+\seealso{
+\code{\link{ctmaPlot}} with \code{plotTiming = TRUE}
 }

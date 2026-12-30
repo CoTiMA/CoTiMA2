@@ -25,6 +25,11 @@
 #' note is printed and retained in \code{estimand_interpretation}.
 #' Julia primary-study fits additionally print separate stored fit checks;
 #' use \code{ctmaFitDiagnostics(object)} to retrieve these diagnostics.
+#' Pooled fits that report the optimal time lag (OTL) additionally contain
+#' \code{effect.timing}, a table of the signed maximum effect, the OTL, the
+#' half-time of emergence (HTE) and the half-time of decay (HTD) of every
+#' directed cross-effect, with 95\% intervals when the fit stores drift draws;
+#' see \code{\link{ctmaOTL}} for the definitions.
 #' Identification notes are displayed as a compact study table and a single
 #' explanation per flag. Full messages remain available with
 #' \code{as.character(object$summary$identification_notes)} or
@@ -89,6 +94,7 @@ summary.CoTiMAFit <- function(
   # ctmaEqual(), ctmaAllInvFit() and ctmaPower() are conventional fits.
   kind <- if (.ctmaStudyFitIsPerStudy(object) &&
     length(object$n.studies) == 1L) "initialization" else "conventional"
+  object$summary <- .ctmaAddEffectTiming(object$summary, object)
   object$summary <- .ctmaAddSummaryTimeScales(object$summary, object, kind)
   print(object$summary)
   if (.ctmaHasJuliaFit(object)) {
@@ -96,9 +102,9 @@ summary.CoTiMAFit <- function(
   }
   if (!is.null(object$summary$opt.lag.orig.time)) {
     .ctmaNote(
-      "Note: The reported optimal time lag (OTL) uses the stored point-estimate ",
-      "drift matrix. For draw-based median OTLs and ",
-      "uncertainty intervals, use ctmaOTL(fit, CI = TRUE)."
+      "Note: The reported optimal time lag (OTL) and the half-times of emergence ",
+      "(HTE) and decay (HTD) use the stored point-estimate drift matrix. For ",
+      "draw-based medians and other confidence levels, use ctmaOTL(fit, CI = TRUE)."
     )
   }
   invisible(object$summary)

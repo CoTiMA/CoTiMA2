@@ -350,7 +350,27 @@ $max.effects
 
 \noindent \emph{Figure }\emph{9}\emph{.} Second Part of \code{summary}(\code{CoTiMAFullFit\_3}\code{)}
 
-The previous output in Figure 8 informed us that the effect of V1toV2 is located in Row 2 and Column 1 and, conversely, the effect of V2toV1 is located in Row 1 and Column 2. In this case, the optimal lag is two quarters for both effects, where the effects (see \code{\$max.effects}) become .1468 for V2toV1 and .3036 for V1toV2. The former seems to be much smaller than the latter, and we explain later how to test if the difference between the two effects is statistically significant. The OTL reported by \code{summary()} is a numerical point estimate based on the mean estimated drift matrix only. To incorporate parameter uncertainty, use \code{ctmaOTL(CoTiMAFullFit\_3, CI = TRUE)}. This repeats the numerical search for every available transformed drift draw and returns the median OTL and its uncertainty interval. For ML or MAP estimation this is an approximate, normally Hessian-based interval; for Bayesian estimation it is a posterior credible interval. The resolution and range of the result depend on the \code{timeRange} grid.
+The previous output in Figure 8 informed us that the effect of V1toV2 is located in Row 2 and Column 1 and, conversely, the effect of V2toV1 is located in Row 1 and Column 2. In this case, the optimal lag is 1.6 quarters for both effects, where the effects (see \code{\$max.effects}) become .1527 for V1toV2 and .3126 for V2toV1. The former seems to be much smaller than the latter, and we explain later how to test if the difference between the two effects is statistically significant. The OTL reported by \code{summary()} is a numerical point estimate based on the mean estimated drift matrix only. To incorporate parameter uncertainty, use \code{ctmaOTL(CoTiMAFullFit\_3, CI = TRUE)}. This repeats the numerical search for every available transformed drift draw and returns the median OTL and its uncertainty interval. For ML or MAP estimation this is an approximate, normally Hessian-based interval; for Bayesian estimation it is a posterior credible interval. The search covers all lags; only a grid supplied in \code{timeRange} restricts it.
+
+The OTL tells when an effect is largest, but not how fast it builds up or how long it lasts. \code{summary()} therefore also prints the table \code{effect.timing} with two further characteristics. The \emph{half-time of emergence} (HTE) is the earliest lag at which half of the maximum effect is reached. The \emph{half-time of decay} (HTD) is the time that passes after the OTL until the effect has first fallen to half of its maximum, that is, at the lag OTL + HTD. The table also shows the maximum effect with its sign, whereas \code{\$max.effects} contains absolute values. For \code{CoTiMAFullFit\_3} it reads:
+
+% GUIDE_AUDIT_KIND: output
+\begin{lstlisting}[language={}]
+ Effect   Maximum effect OTL  HTE  HTD
+ V1 -> V2 0.1527         1.60 0.34 3.71
+ V2 -> V1 0.3126         1.60 0.34 3.71
+\end{lstlisting}
+
+If the fit contains draws of the drift matrix, intervals are added in brackets. OTL, HTE, and HTD are computed from the complete trajectory of every draw. Four points are important for the interpretation:
+
+\begin{itemize}
+\item All values describe the model-implied \emph{total} effect of one construct on another, including indirect and reciprocal paths. They are not properties of a single drift coefficient.
+\item HTE and HTD are relative to the maximum effect. They are not the conventional half-life of an exponential decay.
+\item With two constructs, OTL, HTE, and HTD are \emph{always identical in both directions}, whatever the data. Only the maximum effects differ. A comparison of the timing of the two directions is informative with three or more constructs only. The timing of one direction can also be compared between moderator values, using \code{ctmaOTL(fit, mod.values = c(-1, 0, 1), CI = TRUE)} with a \code{ctsemjulia} or Stan fit; for a categorical moderator, category values are given instead.
+\item Lags beyond the longest observed interval are extrapolations. The notes below the table name them, as well as effects for which no OTL exists because the system is not stable.
+\end{itemize}
+
+The argument \code{plotTiming = TRUE} of \code{ctmaPlot()} (or \code{plot()}) marks the three lags and half of the maximum effect in the figures of the cross-effects.
 
 Effects in continuous time are difficult to interpret. Therefore, they are usually translated into discrete time effects. More specifically, they are usually translated into the cross-lagged regression coefficients that can be expected across a range of different time intervals. This is achieved when plotting a CoTiMA fit-object (or several of the CoTiMA fit-objects in the same plot). Figure 10 shows how to plot both the effects of the three separately fitted primary studies and the aggregated effect into single figures. Actually, since there are four effects (auto effect V1toV1\emph{,} auto effect V2toV2\emph{,} cross effect V1toV2\emph{,} and cross effect V2toV1), four figures will be created.
 
