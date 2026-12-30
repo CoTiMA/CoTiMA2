@@ -20,6 +20,7 @@ constructs; the initial perturbation is one unit in construct j alone.
 | File | Content |
 |---|---|
 | `R/ctmaEffectTiming.R` | the only numerical core `.ctmaEffectTiming(drift, from, to)`, the table over effects and draws `.ctmaTimingTable()`, print method, summary adapter `.ctmaAddEffectTiming()` |
+| `R/ctmaTimingStan.R` | conditional drift matrices of Stan fits at moderator values, `.ctmaTimingStanConditional()`; draw-wise computation by the existing `.ctmaModeratorStanDrift()` |
 | `R/ctmaPlotTiming.R` | marks of `ctmaPlot(plotTiming = TRUE)` |
 | `tests/testthat/test-effect-timing.R` | analytical, brute-force, special-case, uncertainty, summary and plot tests |
 
@@ -66,12 +67,17 @@ for the user.
 
 ## 6. Open points
 
-- `mod.values` in `ctmaOTL()` is not available for Stan fits: their conditional
-  drift matrices are computed inside `ctmaPlot()` and would have to be moved to a
-  function of their own. Workaround: pass the matrices in `driftMat`.
-  `plotTiming` works for Stan fits that `ctmaPlot()` can draw. The bundled
-  `CoTiMAMod1onFullFit_6` and `CoTiMAMod2on23Fit_6` cannot be plotted at all
-  ("lacks a complete retained DRIFT parameter mapping"), with or without marks.
+- `ctmaPlot()` draws Stan fits with a categorical moderator from uncentred
+  dummies. With `scaleMod = TRUE` (default) the dummies were centred before
+  fitting, so its curves, and the marks of `plotTiming`, belong to other
+  drift matrices than `ctmaOTL(mod.values = )`, which uses the centred coding.
+  The error predates this branch and was left unchanged. Continuous moderators
+  are not affected. `.ctmaTimingStanConditional()` could replace the computation
+  in `ctmaPlot()`.
+- `mod.values` needs the ctsem object of the fit. The bundled moderated fits
+  contain only summaries; `CoTiMAMod1onFullFit_6` and `CoTiMAMod2on23Fit_6`
+  cannot be plotted either. Stan fits without stored moderator coding (before
+  0.14.69.9001) are supported for continuous moderators without clusters.
 - The bundled example fits store no drift draws, so they show no intervals.
 - Draws whose global maximum jumps between two local maxima are flagged
   (`competing`), but the interval is still a single one.
@@ -82,10 +88,14 @@ for the user.
 
 ## 7. Checks
 
-- Full suite on the Mac (two processes): 123 files, 4723 assertions, 0 failures,
+- Full suite on the Mac (two processes): 123 files, 4750 assertions, 0 failures,
   1 skipped. No `R CMD check`.
 - Real moderated `ctsemjulia` fit (1000 draws), read only: summary, `ctmaOTL()`
   with intervals and at both categories, both plot styles.
+- Two real Stan fits (`CoTiMAInitFit_6`, continuous and categorical moderator,
+  200 draws): the conditional drift matrices equal the stored `pop_DRIFT` at the
+  zero profile and the subject-level DRIFT of the Stan program in every study
+  (deviation 0).
 
 ## 8. Examples
 

@@ -24,7 +24,7 @@
 #' @param mod.values Optional moderator values at which \code{effect.timing} is
 #' evaluated, as in \code{\link{ctmaPlot}}: values on the fitted (by default
 #' standardised) scale for a continuous and category values for a categorical
-#' moderator. Available for \code{ctsemjulia} fits.
+#' moderator. Available for \code{ctsemjulia} and Stan fits.
 #' @param mod.number Position of the moderator that \code{mod.values} refers to.
 #' All other moderators stay at zero on the fitted scale.
 #'
@@ -333,7 +333,7 @@ ctmaOTL <- function(ctmaFitFit = NULL, timeRange = NULL, driftMat = NULL,
   } else if (!is.null(ctmaFitFit) && (length(ctmaFitFit$argumentList$mod.number) ||
       length(ctmaFitFit$moderatorCoding))) {
     notes <- paste0("Moderated fit: the values hold where every moderator is zero ",
-      "on the fitted scale.", if (.ctmaPlotIsNativePooled(ctmaFitFit))
+      "on the fitted scale.", if (.ctmaTimingHasEngine(ctmaFitFit))
         " Use 'mod.values' for other values.")
   }
   if (n.latent == 2L) notes <- c(notes, paste(
@@ -347,18 +347,20 @@ ctmaOTL <- function(ctmaFitFit = NULL, timeRange = NULL, driftMat = NULL,
 }
 
 # Timing at given moderator values. The conditional drift matrices come from the
-# evaluator that ctmaPlot() uses for its moderator curves, so table and figure
-# describe the same trajectories.
+# evaluator that ctmaPlot() uses for its moderator curves (ctsemjulia) or from
+# .ctmaTimingStanConditional() (Stan).
 .ctmaTimingModerated <- function(fit, mod.values, mod.number, factor, CI,
                                  n.latent, latentNames, confidence, longest) {
   if (!is.numeric(mod.values) || !length(mod.values) || any(!is.finite(mod.values))) {
     stop("'mod.values' must be finite numbers.", call. = FALSE)
   }
   evaluate <- if (.ctmaPlotIsNativePooled(fit))
-    suppressMessages(.ctmaPlotNativePooled(fit, mod.number))$modelResults$MODconditional else NULL
+    suppressMessages(.ctmaPlotNativePooled(fit, mod.number))$modelResults$MODconditional else
+    .ctmaTimingStanConditional(fit, mod.number)
   if (!is.function(evaluate)) {
-    stop("'mod.values' needs a ctsemjulia fit whose DRIFT is moderated. For other ",
-      "fits supply the conditional drift matrices in 'driftMat'.", call. = FALSE)
+    stop("'mod.values' needs a complete ctsemjulia or Stan fit whose DRIFT is ",
+      "moderated. Otherwise supply the conditional drift matrices in 'driftMat'.",
+      call. = FALSE)
   }
   points <- evaluate(mod.values)
   draws <- if (CI) evaluate(mod.values, draws = TRUE) else NULL

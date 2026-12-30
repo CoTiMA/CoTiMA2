@@ -366,7 +366,7 @@ If the fit contains draws of the drift matrix, intervals are added in brackets. 
 \begin{itemize}
 \item All values describe the model-implied \emph{total} effect of one construct on another, including indirect and reciprocal paths. They are not properties of a single drift coefficient.
 \item HTE and HTD are relative to the maximum effect. They are not the conventional half-life of an exponential decay.
-\item With two constructs, OTL, HTE, and HTD are \emph{always identical in both directions}, whatever the data. Only the maximum effects differ. A comparison of the timing of the two directions is informative with three or more constructs only. The timing of one direction can also be compared between moderator values, using \code{ctmaOTL(fit, mod.values = c(-1, 0, 1), CI = TRUE)} with a \code{ctsemjulia} fit.
+\item With two constructs, OTL, HTE, and HTD are \emph{always identical in both directions}, whatever the data. Only the maximum effects differ. A comparison of the timing of the two directions is informative with three or more constructs only. The timing of one direction can also be compared between moderator values, using \code{ctmaOTL(fit, mod.values = c(-1, 0, 1), CI = TRUE)} with a \code{ctsemjulia} or Stan fit; for a categorical moderator, category values are given instead.
 \item Lags beyond the longest observed interval are extrapolations. The notes below the table name them, as well as effects for which no OTL exists because the system is not stable.
 \end{itemize}
 

@@ -311,3 +311,95 @@ test_that("plotTiming marks the lags and is off by default", {
   expect_message(.ctmaPlotTimingMarks(t(drift), 2L, 2L, label = "V2toV1"),
     "no effect")
 })
+
+# A complete Stan fit reduced to the parts that define its conditional DRIFT:
+# four drift parameters, one study dummy (TI1, no effect on DRIFT) and the
+# predictors of one moderator. The diagonal uses ctsem's softplus transform.
+.stan_timing_fit <- function(coding, effects, draws = 30L, scaleTime = 1) {
+  main <- c(.1, .3, .4, .2)
+  predictors <- paste0("TI", seq_len(1L + ncol(effects)))
+  pars <- data.frame(matrix = "DRIFT", row = c(1, 1, 2, 2), col = c(1, 2, 1, 2),
+    param = c("V1toV1", "V2toV1", "V1toV2", "V2toV2"), value = NA, indvarying = FALSE)
+  for (name in predictors) pars[[paste0(name, "_effect")]] <- name != "TI1"
+  code <- unname(getFromNamespace(if (exists(".ctMatricesList",
+    asNamespace("ctsem"), inherits = FALSE)) ".ctMatricesList" else
+      "ctStanMatricesList", "ctsem")()$all["DRIFT"])
+  diagonal <- c(TRUE, FALSE, FALSE, TRUE)
+  raw <- c(main, t(effects))
+  set.seed(1)
+  engine <- structure(list(
+    ctstanmodelbase = list(n.latent = 2L, TIpredNames = predictors, pars = pars),
+    standata = list(nparams = 4L, nindvarying = 0L, nindvaryingoffdiagonals = 0L,
+      intoverpop = 1L, nsubjects = 1L, ntipredeffects = length(effects), priors = 0L,
+      TIPREDEFFECTsetup = cbind(0L, matrix(seq_along(effects), 4L, byrow = TRUE))),
+    setup = list(extratforms = NULL,
+      popsetup = data.frame(row = pars$row, col = pars$col, param = 1:4,
+        transform = as.integer(diagonal), matrix = code, copyrow = 0L),
+      popvalues = data.frame(value = 99999, multiplier = ifelse(diagonal, -2, 1),
+        meanscale = ifelse(diagonal, -2, 1), offset = 0, inneroffset = 0)),
+    stanfit = list(rawest = raw, rawposterior =
+      matrix(raw, draws, length(raw), byrow = TRUE) + stats::rnorm(draws * length(raw), 0, .01))
+  ), class = "ctStanFit")
+  engine$stanfit$transformedpars <- list(pop_DRIFT = .ctmaModeratorStanDrift(engine,
+    engine$stanfit$rawposterior, stats::setNames(numeric(length(predictors)), predictors)))
+  structure(list(studyFitList = engine, n.latent = 2L, moderatorCoding = coding,
+    argumentList = list(scaleTime = scaleTime, optimize = TRUE, priors = FALSE,
+      mod.number = 1, mod.type = if (is.null(coding[[1L]]$categories)) "cont" else "cat"),
+    modelResults = list(DRIFT = c(-1, .3, .4, -1),
+      DRIFToriginal_time_scale = c(-1, .3, .4, -1) * scaleTime)), class = "CoTiMAFit")
+}
+.stan_timing_drift <- function(raw) .drift(-2 * log1p(exp(-2 * raw[1])), raw[2],
+  raw[3], -2 * log1p(exp(-2 * raw[4])))
+
+test_that("Stan fits give the timing at values of a continuous moderator", {
+  effects <- matrix(c(.2, .1, -.1, .3), 4L)
+  coding <- list(list(name = "Age", predictors = "TI2", center = 40, scale = 8))
+  fit <- .stan_timing_fit(coding, effects, scaleTime = .5)
+  timing <- .quiet_otl(fit, undoTimeScaling = TRUE, mod.values = c(-1, 0, 1),
+    CI = TRUE)$effect.timing
+  expect_equal(timing$moderator, rep(c(-1, 0, 1), each = 2))
+  for (value in c(-1, 0, 1)) {
+    expected <- .ctmaTimingTable(
+      .stan_timing_drift(c(.1, .3, .4, .2) + value * effects) * .5)
+    got <- timing[timing$moderator == value, ]
+    for (key in c("max", "otl", "hte", "htd"))
+      expect_equal(got[[key]], expected[[key]], tolerance = 1e-8)
+  }
+  expect_true(all(timing$otl_lower < timing$otl & timing$otl < timing$otl_upper))
+  # Fitted time units are not rescaled.
+  fitted <- .quiet_otl(fit, undoTimeScaling = FALSE, mod.values = 1)$effect.timing
+  expect_equal(fitted$otl, timing$otl[5:6] / 2, tolerance = 1e-8)
+
+  # Older fits without stored coding, and fits that cannot be assigned.
+  old <- fit
+  old$moderatorCoding <- NULL
+  expect_equal(.quiet_otl(old, undoTimeScaling = TRUE, mod.values = 1)$effect.timing$otl,
+    timing$otl[5:6], tolerance = 1e-8)
+  old$argumentList$mod.type <- "cat"
+  expect_error(.quiet_otl(old, undoTimeScaling = TRUE, mod.values = 1), "no moderator coding")
+  expect_error(.quiet_otl(fit, undoTimeScaling = TRUE, mod.values = 1, mod.number = 2),
+    "mod.number")
+  fixed <- fit
+  fixed$studyFitList$ctstanmodelbase$pars$TI2_effect <- FALSE
+  expect_error(.quiet_otl(fixed, undoTimeScaling = TRUE, mod.values = 1), "no effect on DRIFT")
+  summaryOnly <- fit
+  summaryOnly$studyFitList <- NULL
+  expect_error(.quiet_otl(summaryOnly, undoTimeScaling = TRUE, mod.values = 1), "complete")
+})
+
+test_that("Stan fits use the centred coding of a categorical moderator", {
+  effects <- cbind(c(.2, .1, -.1, .3), c(-.1, .2, .1, .1))
+  center <- c(.5, .2)
+  coding <- list(list(name = "Type", predictors = c("TI2", "TI3"), center = center,
+    scale = 1, categories = c(1, 2, 5)))
+  fit <- .stan_timing_fit(coding, effects)
+  timing <- .quiet_otl(fit, undoTimeScaling = TRUE, mod.values = c(1, 2, 5))$effect.timing
+  dummies <- list(c(0, 0), c(1, 0), c(0, 1))
+  for (k in 1:3) {
+    expected <- .ctmaTimingTable(.stan_timing_drift(
+      c(.1, .3, .4, .2) + as.vector(effects %*% (dummies[[k]] - center))))
+    expect_equal(timing$otl[2 * k - 1:0], expected$otl, tolerance = 1e-8)
+    expect_equal(timing$max[2 * k - 1:0], expected$max, tolerance = 1e-8)
+  }
+  expect_error(.quiet_otl(fit, undoTimeScaling = TRUE, mod.values = 3), "categories")
+})

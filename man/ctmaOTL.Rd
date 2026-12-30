@@ -41,7 +41,7 @@ constructs.}
 \item{mod.values}{Optional moderator values at which \code{effect.timing} is
 evaluated, as in \code{\link{ctmaPlot}}: values on the fitted (by default
 standardised) scale for a continuous and category values for a categorical
-moderator. Available for \code{ctsemjulia} fits.}
+moderator. Available for \code{ctsemjulia} and Stan fits.}
 
 \item{mod.number}{Position of the moderator that \code{mod.values} refers to.
 All other moderators stay at zero on the fitted scale.}

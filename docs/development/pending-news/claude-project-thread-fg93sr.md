@@ -7,7 +7,7 @@
   stores drift draws. With two constructs OTL, HTE and HTD are always identical
   in both directions. All values describe model-implied total effects.
 - `ctmaOTL()` returns the same table, optionally at moderator values
-  (`mod.values`, `mod.number`; `ctsemjulia` fits only). `CI = TRUE` also works
+  (`mod.values`, `mod.number`; `ctsemjulia` and Stan fits). `CI = TRUE` also works
   for `ctsemjulia` fits. `timeRange` is optional for drift matrices.
 - `ctmaPlot(plotTiming = TRUE)` marks OTL, HTE and OTL + HTD in the figures of
   the cross-effects. The default is `FALSE`.

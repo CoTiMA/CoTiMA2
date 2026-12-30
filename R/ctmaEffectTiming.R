@@ -360,7 +360,7 @@ print.ctmaEffectTiming <- function(x, ...) {
   notes <- character()
   if (length(fit$argumentList$mod.number) || length(fit$moderatorCoding))
     notes <- c(notes, paste0("Moderated fit: the values hold where every moderator ",
-      "is zero on the fitted scale.", if (.ctmaPlotIsNativePooled(fit))
+      "is zero on the fitted scale.", if (.ctmaTimingHasEngine(fit))
         " Use ctmaOTL(fit, mod.values = ...) for other values."))
   invariant <- fit$argumentList$invariantDrift
   if (length(invariant) && length(unlist(invariant)) < n^2)
