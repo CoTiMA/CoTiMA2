@@ -219,3 +219,37 @@ test_that("continuous moderator curves average draws and select only mod.number"
     expect_equal(as.numeric(r$local$plotPairs[[1]][3,1,-1]),as.numeric(t(OpenMx::expm(a))),tolerance=1e-10)
   }
 })
+
+test_that("categorical moderator curves account for centred dummies", {
+  labels <- c("V1toV1","V2toV1","V1toV2","V2toV2")
+  main <- c(-1,.1,.2,-1.2); effects <- array(0,c(2,5,4))
+  # the first parameter is a T0MEAN: effects belong to the DRIFT rows only
+  effects[,1,] <- 9
+  effects[1,-1,3:4] <- cbind(c(-.3,.05,.02,.1),c(.4,-.1,.03,.2))
+  effects[2,-1,3:4] <- effects[1,-1,3:4]*3
+  mean_effects <- effects[1,-1,3:4]*2
+  # TI1 and TI2 are study dummies, TI3 and TI4 stand for the categories 1 and 2
+  dummies <- cbind(rep(0:1,c(5,3)),rep(c(0,1,0),c(2,3,3)),rep(c(0,1,0),c(2,3,3)),rep(0:1,c(5,3)))
+  curve <- function(v) {
+    m <- matrix(v,2,byrow=TRUE); diag(m) <- -exp(diag(m)); m
+  }
+  for(centred in c(TRUE,FALSE)) {
+    x <- .plot_fixture(studies=3)
+    x$parameterNames$DRIFT <- labels; x$mod.type <- "cat"
+    x$modelResults$MOD <- matrix(.01,2,4)
+    x$summary$mod.effects <- matrix(0,2,1,dimnames=list(paste(1:2,"(category value)"),NULL))
+    data <- dummies
+    if(centred) data[,3:4] <- scale(data[,3:4],scale=FALSE)
+    x$studyFitList <- list(standata=list(tipredsdata=data),
+      ctstanmodelbase=list(pars=data.frame(matrix=c("T0MEANS",rep("DRIFT",4)),
+        param=c("T0m",labels),transform=c("param","-exp(param)","param","param","-exp(param)"))),
+      stanfit=list(rawest=c(5,main),transformedparsfull=list(TIPREDEFFECT=effects)))
+    r <- .plot_run(x,timeRange=c(1,4,1))
+    base <- main-if(centred) as.numeric(mean_effects%*%colMeans(dummies[,3:4])) else 0
+    expected <- list(curve(base),curve(base+mean_effects[,1]),curve(base+mean_effects[,2]))
+    for(h in 1:3) expect_equal(as.numeric(r$local$DriftForPlot[[1]][[h]]),
+      as.numeric(t(expected[[h]])),tolerance=1e-10)
+  }
+  x$studyFitList$standata <- NULL; x$argumentList$scaleMod <- TRUE
+  expect_warning(.ctmaPlotDummyCentre(x,3:4),"centring")
+})

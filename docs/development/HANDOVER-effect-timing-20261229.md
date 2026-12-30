@@ -67,13 +67,6 @@ for the user.
 
 ## 6. Open points
 
-- `ctmaPlot()` draws Stan fits with a categorical moderator from uncentred
-  dummies. With `scaleMod = TRUE` (default) the dummies were centred before
-  fitting, so its curves, and the marks of `plotTiming`, belong to other
-  drift matrices than `ctmaOTL(mod.values = )`, which uses the centred coding.
-  The error predates this branch and was left unchanged. Continuous moderators
-  are not affected. `.ctmaTimingStanConditional()` could replace the computation
-  in `ctmaPlot()`.
 - `mod.values` needs the ctsem object of the fit. The bundled moderated fits
   contain only summaries; `CoTiMAMod1onFullFit_6` and `CoTiMAMod2on23Fit_6`
   cannot be plotted either. Stan fits without stored moderator coding (before
@@ -86,10 +79,22 @@ for the user.
   `opt.lag.orig.time` always did, and `ctmaOTL()` uses `modelResults$DRIFT`. With
   the point estimate `"mean"` the two can differ slightly.
 
-## 7. Checks
+## 7. Correction of `ctmaPlot()` for categorical moderators (2026-12-30)
 
-- Full suite on the Mac (two processes): 123 files, 4750 assertions, 0 failures,
-  1 skipped. No `R CMD check`.
+`ctmaPlot()` drew Stan fits with a categorical moderator from uncentred dummies,
+although `ctmaFit()` centres them if `scaleMod = TRUE`. All categories were
+wrong (auto effects of a real fit: -0.3686 instead of -0.1870 for category 1,
+-2.0401 instead of -1.2398 for category 2). `.ctmaPlotDummyCentre()` in
+`R/ctmaPlot.R` now reads the centre from the fitted predictor values, which also
+works for saved fits. The effects are taken from the DRIFT rows of the parameter
+table instead of an offset derived from the manifest means. The curves of the
+real fit equal `.ctmaTimingStanConditional()`. The same correction was made in
+the package CoTiMA (branch `claude/plot-category-curves`).
+
+## 8. Checks
+
+- Full suite on the Mac (two processes): 123 files, 4757 assertions, 0 failures,
+  1 skipped.
 - Real moderated `ctsemjulia` fit (1000 draws), read only: summary, `ctmaOTL()`
   with intervals and at both categories, both plot styles.
 - Two real Stan fits (`CoTiMAInitFit_6`, continuous and categorical moderator,
@@ -97,7 +102,7 @@ for the user.
   zero profile and the subject-level DRIFT of the Stan program in every study
   (deviation 0).
 
-## 8. Examples
+## 9. Examples
 
 ```r
 pkgload::load_all("<worktree>")

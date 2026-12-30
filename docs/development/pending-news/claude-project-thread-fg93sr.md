@@ -21,3 +21,12 @@
   if an optimum lies on its upper boundary.
 - `ctmaOTL()` labels its matrices with the construct names of the fit, as
   `summary()` does.
+
+## Plots of categorical moderators
+
+- `ctmaPlot()` drew wrong curves for Stan fits with a categorical moderator if
+  `scaleMod = TRUE` (the default). `ctmaFit()` then centres the category
+  dummies, but the plot treated them as uncentred, so the curves of all
+  categories, including the reference category, were shifted. Redraw such
+  figures; the fits need not be repeated. Tables, estimates, continuous
+  moderators, `ctsemjulia` fits and `scaleMod = FALSE` are not affected.
